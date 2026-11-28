@@ -4,11 +4,10 @@
 
 MacroMapper is a personal nutrition tracker inspired by MyFitnessPal's quick
 daily logging. Log food manually or describe a meal, review an editable AI
-estimate with sources, and decide what enters your private diary.
-
-Food logging, the reusable catalog, and AI meal review are implemented;
-activity and goals remain planned. The application provides nutrition
-information rather than medical or prescriptive dietary advice.
+estimate with sources, and decide what enters your private diary. Food logging,
+the reusable catalog, and AI meal review are available today. Activity tracking
+and goals are planned. The app provides nutrition information rather than
+medical or prescriptive dietary advice.
 
 ## ✨ Features
 
@@ -26,11 +25,11 @@ information rather than medical or prescriptive dietary advice.
 
 ## 📚 Documentation
 
-- [Backend](backend/README.md) — setup, APIs, authentication, email, and MCP.
-- [Frontend](frontend/README.md) — setup, pages, components, and tests.
-- [Deployment](deploy/README.md) — local Docker, configuration, and live-server guides.
-- [GitHub setup and workflows](.github/_README.md) — first-PR setup and automation.
-- [Changelog](CHANGELOG.md) — project updates.
+- **[Backend](backend/README.md):** Explore the APIs.
+- **[Frontend](frontend/README.md):** Build and test the UI.
+- **[Deployment](deploy/README.md):** Run Docker locally or deploy.
+- **[GitHub setup](.github/_README.md):** Configure CI.
+- **[Changelog](CHANGELOG.md):** See what changed.
 
 ## ✍️ A note from the author
 
