@@ -157,7 +157,7 @@ recreate the backend. Console email and catalog-only work need no provider key.
 The example keeps a 45-second local AI budget; the backend allows at most 110
 seconds, leaving room inside the 120-second proxy timeout. Production uses a
 separate key and private release inputs. See the
-[credential guide](../.github/_README.md#application-credentials).
+[credential guide](../docs/SETUP.md#application-credentials).
 
 <a id="vite-build-interface"></a>
 
@@ -228,7 +228,7 @@ The existing validator renders all profiles with synthetic env values and reject
 public local bindings, backend exposure, automatic SQLite bind-path creation,
 mismatched exact proxy trust and inconsistent HTTPS origins. It never starts
 application containers or reads private local env/database/certificate contents.
-See [workflow checks and validation](../.github/workflows/README.md#-checks-and-diagnostics).
+See [workflow checks and validation](../docs/SETUP.md#-verify-locally).
 
 
 <a id="-further-reading"></a>
