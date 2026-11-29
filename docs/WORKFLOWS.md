@@ -100,7 +100,7 @@ flowchart TD
 ```mermaid
 flowchart TD
     push["Push to env-prod"] --> pre["Verify pinned release source and deployment target"]
-    retry["Manual deploy on env-prod"] --> pre
+    retry["Manually deploy the app from env-prod"] --> pre
     pre --> images["Build backend and frontend images<br/>and record immutable digests"]
     images --> bundle["Upload the release bundle over verified SSH"]
     bundle --> start["Back up the database, run migrations<br/>and start the app services"]
