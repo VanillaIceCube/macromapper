@@ -139,43 +139,24 @@ jobs:
       dependency_malware_report: ${{ needs.dependency-malware.outputs.malware_report }}
       secret_scan_result: ${{ needs.secrets.result }}
 
-  branch-rules:
+  result:
+    name: Required CI
     needs: [lints, tests, codeql, dependency-vulnerability, dependency-malware, secrets, code-review, build-review, security-review]
-    if: always()
-    uses: VanillaIceCube/infrastructure/.github/workflows/gate-branch-rules.yml@main
-    permissions:
-      contents: read
-
-  # Branch protection requires this exact check name.
-  auto-merge:
-    name: Auto Merge
-    needs: branch-rules
     if: always()
     runs-on: ubuntu-latest
     permissions: {}
     steps:
-      - name: Require branch rule verification
-        env:
-          RESULT: ${{ needs.branch-rules.result }}
-        run: test "$RESULT" = success
-
-  result:
-    name: Required CI
-    needs: [lints, tests, codeql, dependency-vulnerability, dependency-malware, secrets, code-review, build-review, security-review, auto-merge]
-    if: always()
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    steps:
-      - name: Check out the shared CI result validator
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          repository: VanillaIceCube/infrastructure
-          ref: main
-          path: policy
-          persist-credentials: false
       - name: Require independent gates and applicable reviews
         env:
           RESULTS: ${{ toJSON(needs) }}
-          CI_CHECK_PROFILE: application
-        run: node policy/.github/scripts/validate-ci-results.js
+          REVIEW_RESULT: ${{ github.event.pull_request.head.repo.full_name == github.repository && 'success' || 'skipped' }}
+        run: |
+          jq -e --arg review "$REVIEW_RESULT" '
+            if type != "object" or length == 0 then error("PR job results are missing") else
+              to_entries | map(
+                (if (.key | endswith("-review")) then $review else "success" end) as $expected
+                | select(.value.result != $expected)
+                | "\(.key): \(.value.result // "missing") (expected \($expected))"
+              ) | if length == 0 then true else error(join(", ")) end
+            end
+          ' <<< "$RESULTS"

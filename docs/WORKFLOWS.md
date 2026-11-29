@@ -23,8 +23,6 @@ flowchart TD
         security_review["AI Security Review<br/>RoboCop reviews scanner evidence"]
     end
     subgraph outcome["CI result"]
-        branch_rules["Verify branch rules<br/>Check rule access on same-repo PRs"]
-        auto_merge["Auto Merge<br/>Report the branch-rule result"]
         result["Required CI<br/>Require all gates and applicable reviews"]
     end
     pr --> lints
@@ -36,9 +34,7 @@ flowchart TD
     pr --> code_review
     lints & tests --> build_review
     codeql & dependency_vulnerability & dependency_malware & secrets --> security_review
-    lints & tests & codeql & dependency_vulnerability & dependency_malware & secrets & code_review & build_review & security_review --> branch_rules
-    branch_rules --> auto_merge
-    lints & tests & codeql & dependency_vulnerability & dependency_malware & secrets & code_review & build_review & security_review & auto_merge --> result
+    lints & tests & codeql & dependency_vulnerability & dependency_malware & secrets & code_review & build_review & security_review --> result
     result --> pr_status["PR status<br/>Checks and review results"]
 ```
 
