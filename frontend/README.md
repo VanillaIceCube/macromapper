@@ -250,9 +250,9 @@ Use `package.json` for supported dependency ranges and `package-lock.json` for i
 The flat ESLint configuration uses Vitest globals, matching the configured test
 runner.
 
-Keep `showPicker()` synchronous inside the user handler, with its existing click
-fallback. Preserve the nonempty-date guard, responsive navigation bounds and
-Today behavior.
+The Meal Diary calendar opens from the visible date button. When changing the
+date controls, verify the open calendar stays in the viewport after selecting a
+date and returning to Today.
 
 The scoped `minimatch` override applies to the lint toolchain. Inspect `npm ls minimatch glob --all` after a clean install and run lint, tests and the production build when changing it. [Shared override rationale](https://github.com/VanillaIceCube/fullstack-template/blob/main/frontend/README.md#minimatch-override)
 

@@ -11,6 +11,7 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- Open the Meal Diary calendar from its date button and keep it within the phone viewport. [#255](https://github.com/VanillaIceCube/macromapper/issues/255)
 - Show account Settings in the navigation drawer only while signed in.
 
 ## 2026-11-28

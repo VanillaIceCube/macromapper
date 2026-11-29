@@ -1,7 +1,7 @@
 import useSession, { useSessionGuard } from '../../hooks/authentication/useSession';
 import AddIcon from '@mui/icons-material/Add';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
-import CalendarMonthOutlinedIcon from '@mui/icons-material/CalendarMonthOutlined';
+import DiaryDatePicker from '../../components/diary/DiaryDatePicker';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import RefreshIcon from '@mui/icons-material/Refresh';
@@ -32,16 +32,15 @@ import { formatNutritionAmount as formatAmount } from '../../utils/nutritionForm
 import DiaryMealCard from '../../components/diary/DiaryMealCard';
 import MealEditorDialog from '../../components/meal-editor/MealEditorDialog';
 
-const localDate = () => {
-  const now = new Date();
-  const offset = now.getTimezoneOffset() * 60_000;
-  return new Date(now.getTime() - offset).toISOString().slice(0, 10);
+const localDate = (value = new Date()) => {
+  const offset = value.getTimezoneOffset() * 60_000;
+  return new Date(value.getTime() - offset).toISOString().slice(0, 10);
 };
 
 const shiftDate = (date, days) => {
   const value = new Date(`${date}T12:00:00`);
   value.setDate(value.getDate() + days);
-  return value.toISOString().slice(0, 10);
+  return localDate(value);
 };
 
 const diaryDateParts = (date) => {
@@ -77,7 +76,7 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
   const [error, setError] = useState('');
   const [mealEditor, setMealEditor] = useState({ open: false, meal: null, launchMode: 'add' });
   const [pendingDelete, setPendingDelete] = useState(null);
-  const dateInputRef = useRef(null);
+  const dateControlRef = useRef(null);
   const diaryRequestIdRef = useRef(0);
   const isSignedIn = Boolean(useSession().accessToken);
   const isCurrentSession = useSessionGuard();
@@ -194,7 +193,7 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
               spacing={0.75}
               sx={{
                 alignItems: 'center',
-                alignSelf: { xs: 'flex-start', md: 'flex-end' },
+                alignSelf: 'flex-end',
               }}
             >
               <Box data-testid="return-to-today-slot" sx={{ width: 44, height: 44, flexShrink: 0 }}>
@@ -215,6 +214,7 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
                 )}
               </Box>
               <Paper
+                ref={dateControlRef}
                 data-testid="diary-date-control"
                 elevation={0}
                 sx={{
@@ -235,50 +235,12 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
                   >
                     <ChevronLeftIcon />
                   </IconButton>
-                  <Box sx={{ position: 'relative', display: 'flex' }}>
-                    <Button
-                      aria-label={`choose diary date, current date ${date}`}
-                      startIcon={<CalendarMonthOutlinedIcon />}
-                      onClick={() => {
-                        if (dateInputRef.current?.showPicker) {
-                          dateInputRef.current.showPicker();
-                        } else {
-                          dateInputRef.current?.click();
-                        }
-                      }}
-                      sx={{
-                        minWidth: { xs: 126, sm: 142 },
-                        minHeight: 40,
-                        px: 1.25,
-                        color: 'var(--surface-text)',
-                        fontWeight: 800,
-                      }}
-                    >
-                      {isToday ? 'Today' : compactDiaryDate(date)}
-                    </Button>
-                    <Box
-                      component="input"
-                      ref={dateInputRef}
-                      aria-label="diary date"
-                      type="date"
-                      value={date}
-                      onChange={(event) => {
-                        if (event.target.value) setDate(event.target.value);
-                      }}
-                      tabIndex={-1}
-                      sx={{
-                        position: 'absolute',
-                        inset: 0,
-                        width: '100%',
-                        height: '100%',
-                        boxSizing: 'border-box',
-                        p: 0,
-                        border: 0,
-                        opacity: 0,
-                        pointerEvents: 'none',
-                      }}
-                    />
-                  </Box>
+                  <DiaryDatePicker
+                    controlRef={dateControlRef}
+                    date={date}
+                    label={isToday ? 'Today' : compactDiaryDate(date)}
+                    onSelect={(day) => setDate(localDate(day))}
+                  />
                   <IconButton
                     aria-label="next day"
                     onClick={() => setDate((current) => shiftDate(current, 1))}
