@@ -336,6 +336,39 @@ describe('DiaryPage', () => {
     expect(fetchDailyDiary).toHaveBeenCalledOnce();
   });
 
+  test('reopens the calendar on the selected month after navigating across a month boundary', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 3, 30, 12));
+    try {
+      const user = userEvent.setup();
+      fetchDailyDiary.mockResolvedValue({ meals: [], totals: [] });
+      renderWithProviders(<DiaryPage />);
+      await screen.findByRole('heading', { name: 'Nothing logged yet' });
+      const trigger = screen.getByRole('button', { name: /^choose diary date/ });
+
+      await user.click(trigger);
+      expect(screen.getByRole('grid', { name: 'April 2026' })).toBeVisible();
+      await user.click(screen.getByRole('button', { name: /previous month/i }));
+      expect(screen.getByRole('grid', { name: 'March 2026' })).toBeVisible();
+      await user.keyboard('{Escape}');
+
+      await user.click(screen.getByRole('button', { name: 'next day' }));
+      await user.click(trigger);
+      const may = screen.getByRole('grid', { name: 'May 2026' });
+      expect(within(may).getByRole('button', { name: /May 1st, 2026, selected/ })).toBeVisible();
+      await user.keyboard('{Escape}');
+
+      await user.click(screen.getByRole('button', { name: 'return to today' }));
+      await user.click(trigger);
+      const april = screen.getByRole('grid', { name: 'April 2026' });
+      expect(
+        within(april).getByRole('button', { name: /April 30th, 2026, selected/ }),
+      ).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   test('centers saved food metadata beside the full food context at table widths', async () => {
     fetchDailyDiary.mockResolvedValue({ meals: [meal], totals: [] });
     renderWithProviders(<DiaryPage />);

@@ -5,8 +5,8 @@ import { Button, Popover } from '@mui/material';
 import { useState } from 'react';
 
 export default function DiaryDatePicker({ controlRef, date, label, onSelect }) {
-  const [anchor, setAnchor] = useState(null);
-  const open = Boolean(anchor);
+  const [visibleMonth, setVisibleMonth] = useState(null);
+  const open = visibleMonth !== null;
   const selected = new Date(`${date}T12:00:00`);
 
   return (
@@ -17,7 +17,7 @@ export default function DiaryDatePicker({ controlRef, date, label, onSelect }) {
         aria-expanded={open}
         aria-controls={open ? 'diary-calendar' : undefined}
         startIcon={<CalendarMonthOutlinedIcon />}
-        onClick={() => setAnchor(controlRef.current)}
+        onClick={() => setVisibleMonth(selected)}
         sx={{
           minWidth: { xs: 126, sm: 142 },
           minHeight: 40,
@@ -31,8 +31,8 @@ export default function DiaryDatePicker({ controlRef, date, label, onSelect }) {
       <Popover
         open={open}
         transitionDuration={0}
-        anchorEl={anchor}
-        onClose={() => setAnchor(null)}
+        anchorEl={() => controlRef.current}
+        onClose={() => setVisibleMonth(null)}
         anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
         transformOrigin={{ vertical: 'top', horizontal: 'right' }}
         slotProps={{
@@ -61,11 +61,12 @@ export default function DiaryDatePicker({ controlRef, date, label, onSelect }) {
           navLayout="after"
           startMonth={new Date(selected.getFullYear() - 100, 0)}
           endMonth={new Date(selected.getFullYear() + 100, 11)}
-          defaultMonth={selected}
+          month={visibleMonth ?? selected}
+          onMonthChange={setVisibleMonth}
           selected={selected}
           onSelect={(day) => {
             onSelect(day);
-            setAnchor(null);
+            setVisibleMonth(null);
           }}
         />
       </Popover>
