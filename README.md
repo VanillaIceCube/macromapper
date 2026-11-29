@@ -25,11 +25,13 @@ medical or prescriptive dietary advice.
 
 ## 📚 Documentation
 
-- **[Architecture](ARCHITECTURE.md):** See how the components fit together.
+- **[Architecture](docs/ARCHITECTURE.md):** See how the components fit together.
 - **[Backend](backend/README.md):** Explore the APIs.
 - **[Frontend](frontend/README.md):** Build and test the UI.
 - **[Deployment](deploy/README.md):** Run Docker locally or deploy.
-- **[GitHub setup](.github/_README.md):** Configure CI.
+- **[Tickets](docs/TICKETS.md):** Write and update tickets.
+- **[Setup](docs/SETUP.md):** Configure the repository.
+- **[GitHub automation](.github/_README.md):** Follow the pipelines.
 - **[Changelog](CHANGELOG.md):** See what changed.
 
 ## ✍️ A note from the author
