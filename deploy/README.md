@@ -193,6 +193,8 @@ The launcher checks the backend directly and exercises the public routes. A fail
 
 ### Host preparation and activation
 
+Before creating or changing production directories, lock files, or shared networks, get approval from the operator responsible for that host.
+
 Provision the app’s private `DEPLOY_PATH` and `incoming/` directory, owned by the deployment identity with mode 0700. Supply the existing, nonempty SQLite file at `$DEPLOY_PATH/db.sqlite3`. Preserve its ownership and mode. Provision `/var/lib/jude-deploy-locks` (0700) with private `maintenance.lock` and `macromapper.lock` files (0600). The shared gateway and the external networks declared in the Compose file must exist. An app’s first launch can attach its own services to those networks.
 
 The workflow executes this command on the host with its unique incoming bundle.
