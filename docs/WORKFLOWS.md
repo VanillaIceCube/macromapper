@@ -37,6 +37,7 @@ flowchart LR
     codeql & dependency_vulnerability & dependency_malware & secrets --> security_review
     lints & tests & codeql & dependency_vulnerability & dependency_malware & secrets & code_review & build_review & security_review --> branch_rules
     branch_rules --> auto_merge
+    auto_merge --> pr_status["PR status<br/>Checks and review results"]
 ```
 
 ### Inside the lint, test and CodeQL gates
