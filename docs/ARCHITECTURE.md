@@ -1,8 +1,12 @@
-# MacroMapper architecture
+# 🏗️ MacroMapper architecture
+
+<a id="macromapper-architecture"></a>
 
 MacroMapper owns its food catalog, editable estimates, private diary, accounts and MCP tools. A manual meal goes from catalog selection to a saved diary entry without a provider key. An estimate first becomes a proposal. Users can review sources and confidence, correct servings or ingredients, and choose whether to save it. A saved meal keeps its food versions and nutrition snapshot even if the catalog changes later.
 
-## Repository root and GitHub
+<a id="repository-root-and-github"></a>
+
+## 📁 Repository root and GitHub
 
 | Location | What belongs here |
 | --- | --- |
@@ -13,43 +17,10 @@ MacroMapper owns its food catalog, editable estimates, private diary, accounts a
 
 Write new executable logic under `.github/` in **JavaScript**. If an app-only check needs branching or parsing, add a `.js` script under `.github/scripts/` and call it with Node from the workflow. The current repository calls shared workflows. GitHub reads workflow and Dependabot definitions as YAML. Documentation stays Markdown, and a tool that requires a manifest, lockfile or other data file gets its native format. A workflow can invoke an existing CLI such as the Python bundle builder in `deploy/production/`. Put reusable gate implementations in Infrastructure's `.github/` and shared reviewer or alert-triage workflows in AgentHub's `.github/workflows/`.
 
-## Django backend
+<a id="frontend"></a>
+<a id="react-frontend"></a>
 
-| Location | What belongs here |
-| --- | --- |
-| [backend/](../backend/) | Django's `manage.py`, Python dependencies in `pyproject.toml` with their resolved `uv.lock`, and Ruff settings in `ruff.toml`. Document new API behavior and environment inputs in the [backend guide](../backend/README.md). |
-| [backend/config/](../backend/config/) | Project-wide settings, installed apps, email, database and MCP profile configuration in `settings.py`. Mount app URL modules in `urls.py`. Keep process entry points in `asgi.py` and `wsgi.py`. |
-| [backend/config/tests/](../backend/config/tests/) | Tests for project configuration, including production settings and email delivery. Account recovery responses belong in the authentication app's tests. |
-| [backend/docker/](../backend/docker/) | Backend production and hot-reload Dockerfiles. Pair each with its matching `.dockerignore` here. The build context and the base for ignore patterns are both `backend/`. |
-| [backend/apps/](../backend/apps/) | Django packages grouped by the records or behavior they own. Extend the existing app for a new endpoint or rule. Register a new Django app in `config/settings.py` and mount its URL module in `config/urls.py` when it serves HTTP. |
-
-Inside an app, use `models.py` for persistence, `serializers.py` for the request and response contract, `views.py` and `urls.py` for HTTP, and `admin.py` for the admin interface. Foods, estimates, meals and notifications expose actor-scoped operations in `services.py` for both REST and MCP callers. For example, a change to how a saved meal pins its food version belongs in the meals service and its tests. Both interfaces then use the same rule.
-
-| Domain | Implementation | Schema and behavior tests |
-| --- | --- | --- |
-| [authentication/](../backend/apps/authentication/) | Custom user, registration, email login, JWT refresh and password recovery/reset under `/auth/`. | [migrations/](../backend/apps/authentication/migrations/) for user schema. [tests/](../backend/apps/authentication/tests/) for registration, login, reset and recovery privacy. |
-| [foods/](../backend/apps/foods/) | Shared and personal foods, immutable versions, recipes and sources. Use `identity.py` for canonical identity and fingerprints, `portions.py` for serving rules, `nutrients.py` for fields and units, and `evidence.py` for provenance. Catalog visibility and publication belong here. | [migrations/](../backend/apps/foods/migrations/) for schema and data changes. [tests/](../backend/apps/foods/tests/) for identity, queries, permissions, serving options, version publication and migrations. |
-| [estimates/](../backend/apps/estimates/) | Proposals, revisions, matching, follow-ups, and review/acceptance. Use `provider.py` for external estimation and deadlines, and `services.py` for catalog-first interpretation and the proposal lifecycle. | [migrations/](../backend/apps/estimates/migrations/) for persisted proposals and history. [tests/](../backend/apps/estimates/tests/) for provider, recipe, catalog, review and transaction behavior. Mock the provider at its boundary. |
-| [meals/](../backend/apps/meals/) | Owner-scoped diary entries, drafts, daily totals, and saved snapshots of portions, components, sources and nutrients. Preserve the distinction between an unknown value and zero. | [migrations/](../backend/apps/meals/migrations/) for diary storage. [tests/](../backend/apps/meals/tests/) for entries, drafts, snapshots and component graphs. |
-| [notifications/](../backend/apps/notifications/) | Recipient-scoped notifications, read state and bulk actions. | [migrations/](../backend/apps/notifications/migrations/) for stored notifications. [tests/](../backend/apps/notifications/tests/) for API and service behavior. |
-
-Generate a numbered migration in the owning app when its database schema changes and review its effect on existing records. Put Django cases in the owning `tests/test_<behavior>.py`. Keep shared setup in fixture modules such as `tests/helpers.py`. The estimates package also keeps reusable serving examples in `natural_serving_fixtures.py`.
-
-### MCP backend and client package
-
-[backend/apps/mcp/](../backend/apps/mcp/) contains the framework, app tools and client package. The shared framework runs inside MacroMapper. The app owns its OAuth grants, scopes, AI spending and durable receipts. Paid tool requests reserve the work before calling the provider, wait outside the database write transaction, and commit publication with its receipt. MCP operations that delete or archive records require explicit, one-use approval from the signed-in user. [MCP guide](../backend/apps/mcp/README.md)
-
-| Location under `backend/apps/mcp/` | What belongs here |
-| --- | --- |
-| [framework/](../backend/apps/mcp/framework/) | OAuth, discovery, exact proxy trust, ASGI lifecycle and transport. Change the shared framework in FullStackTemplate's `backend/apps/mcp/framework/` first, then synchronize the reviewed changes into MacroMapper. |
-| [framework/tests/](../backend/apps/mcp/framework/tests/) | Shared profile, OAuth and transport tests. Maintain these beside the canonical framework and synchronize them with the runtime. |
-| [tools/](../backend/apps/mcp/tools/) | App tool signatures in `server.py`, wire models in `schemas.py`, live scope checks in `permissions.py`, read queries in `queries.py`, and mutation definitions and dispatch in `operations.py`. `services.py` owns request reservations, approval, replay and publication with receipts. `results.py` bounds responses. Call the owning Django services directly. |
-| [tools/migrations/](../backend/apps/mcp/tools/migrations/) | Migrations for the app-owned execution receipts, confirmations and actor locks defined in `tools/models.py`. |
-| [tools/tests/](../backend/apps/mcp/tools/tests/) | Tool tests for discovery, scope and ownership, approval/replay, paid operations, result limits and transport. Exercise the enabled profile as well as the default backend profile. |
-| [chatgpt/](../backend/apps/mcp/chatgpt/) | Client listing in `plugin.json`, public endpoint, OAuth client and requested base scopes in `mcp.json`. The packaged connection requests read-only access. The folder's `.gitignore` excludes ZIP exports and local account metadata. |
-| [chatgpt/assets/](../backend/apps/mcp/chatgpt/assets/) | The square PNG export of the MacroMapper mark used by the client listing. |
-
-## React frontend
+## 🖥️ Frontend
 
 | Location | What belongs here |
 | --- | --- |
@@ -92,7 +63,48 @@ Within [components/](../frontend/src/components/), [pages/](../frontend/src/page
 
 For example, change a food's permitted serving options in `backend/apps/foods/portions.py` and cover them in `backend/apps/foods/tests/test_serving_options.py`. If selecting the option changes the editor's calculations, update `frontend/src/domain/meal-item/portions.js` and its sibling test. Changes to the control the user operates belong with `MealItemEditorRow.jsx`.
 
-## Local containers and production releases
+<a id="backend"></a>
+<a id="django-backend"></a>
+
+## 🐍 Backend
+
+| Location | What belongs here |
+| --- | --- |
+| [backend/](../backend/) | Django's `manage.py`, Python dependencies in `pyproject.toml` with their resolved `uv.lock`, and Ruff settings in `ruff.toml`. Document new API behavior and environment inputs in the [backend guide](../backend/README.md). |
+| [backend/config/](../backend/config/) | Project-wide settings, installed apps, email, database and MCP profile configuration in `settings.py`. Mount app URL modules in `urls.py`. Keep process entry points in `asgi.py` and `wsgi.py`. |
+| [backend/config/tests/](../backend/config/tests/) | Tests for project configuration, including production settings and email delivery. Account recovery responses belong in the authentication app's tests. |
+| [backend/docker/](../backend/docker/) | Backend production and hot-reload Dockerfiles. Pair each with its matching `.dockerignore` here. The build context and the base for ignore patterns are both `backend/`. |
+| [backend/apps/](../backend/apps/) | Django packages grouped by the records or behavior they own. Extend the existing app for a new endpoint or rule. Register a new Django app in `config/settings.py` and mount its URL module in `config/urls.py` when it serves HTTP. |
+
+Inside an app, use `models.py` for persistence, `serializers.py` for the request and response contract, `views.py` and `urls.py` for HTTP, and `admin.py` for the admin interface. Foods, estimates, meals and notifications expose actor-scoped operations in `services.py` for both REST and MCP callers. For example, a change to how a saved meal pins its food version belongs in the meals service and its tests. Both interfaces then use the same rule.
+
+| Domain | Implementation | Schema and behavior tests |
+| --- | --- | --- |
+| [authentication/](../backend/apps/authentication/) | Custom user, registration, email login, JWT refresh and password recovery/reset under `/auth/`. | [migrations/](../backend/apps/authentication/migrations/) for user schema. [tests/](../backend/apps/authentication/tests/) for registration, login, reset and recovery privacy. |
+| [foods/](../backend/apps/foods/) | Shared and personal foods, immutable versions, recipes and sources. Use `identity.py` for canonical identity and fingerprints, `portions.py` for serving rules, `nutrients.py` for fields and units, and `evidence.py` for provenance. Catalog visibility and publication belong here. | [migrations/](../backend/apps/foods/migrations/) for schema and data changes. [tests/](../backend/apps/foods/tests/) for identity, queries, permissions, serving options, version publication and migrations. |
+| [estimates/](../backend/apps/estimates/) | Proposals, revisions, matching, follow-ups, and review/acceptance. Use `provider.py` for external estimation and deadlines, and `services.py` for catalog-first interpretation and the proposal lifecycle. | [migrations/](../backend/apps/estimates/migrations/) for persisted proposals and history. [tests/](../backend/apps/estimates/tests/) for provider, recipe, catalog, review and transaction behavior. Mock the provider at its boundary. |
+| [meals/](../backend/apps/meals/) | Owner-scoped diary entries, drafts, daily totals, and saved snapshots of portions, components, sources and nutrients. Preserve the distinction between an unknown value and zero. | [migrations/](../backend/apps/meals/migrations/) for diary storage. [tests/](../backend/apps/meals/tests/) for entries, drafts, snapshots and component graphs. |
+| [notifications/](../backend/apps/notifications/) | Recipient-scoped notifications, read state and bulk actions. | [migrations/](../backend/apps/notifications/migrations/) for stored notifications. [tests/](../backend/apps/notifications/tests/) for API and service behavior. |
+
+Generate a numbered migration in the owning app when its database schema changes and review its effect on existing records. Put Django cases in the owning `tests/test_<behavior>.py`. Keep shared setup in fixture modules such as `tests/helpers.py`. The estimates package also keeps reusable serving examples in `natural_serving_fixtures.py`.
+
+### MCP
+
+[backend/apps/mcp/](../backend/apps/mcp/) contains the framework, app tools and client package. The shared framework runs inside MacroMapper. The app owns its OAuth grants, scopes, AI spending and durable receipts. Paid tool requests reserve the work before calling the provider, wait outside the database write transaction, and commit publication with its receipt. MCP operations that delete or archive records require explicit, one-use approval from the signed-in user. [MCP guide](../backend/apps/mcp/README.md)
+
+| Location under `backend/apps/mcp/` | What belongs here |
+| --- | --- |
+| [framework/](../backend/apps/mcp/framework/) | OAuth, discovery, exact proxy trust, ASGI lifecycle and transport. Change the shared framework in FullStackTemplate's `backend/apps/mcp/framework/` first, then synchronize the reviewed changes into MacroMapper. |
+| [framework/tests/](../backend/apps/mcp/framework/tests/) | Shared profile, OAuth and transport tests. Maintain these beside the canonical framework and synchronize them with the runtime. |
+| [tools/](../backend/apps/mcp/tools/) | App tool signatures in `server.py`, wire models in `schemas.py`, live scope checks in `permissions.py`, read queries in `queries.py`, and mutation definitions and dispatch in `operations.py`. `services.py` owns request reservations, approval, replay and publication with receipts. `results.py` bounds responses. Call the owning Django services directly. |
+| [tools/migrations/](../backend/apps/mcp/tools/migrations/) | Migrations for the app-owned execution receipts, confirmations and actor locks defined in `tools/models.py`. |
+| [tools/tests/](../backend/apps/mcp/tools/tests/) | Tool tests for discovery, scope and ownership, approval/replay, paid operations, result limits and transport. Exercise the enabled profile as well as the default backend profile. |
+| [chatgpt/](../backend/apps/mcp/chatgpt/) | Client listing in `plugin.json`, public endpoint, OAuth client and requested base scopes in `mcp.json`. The packaged connection requests read-only access. The folder's `.gitignore` excludes ZIP exports and local account metadata. |
+| [chatgpt/assets/](../backend/apps/mcp/chatgpt/assets/) | The square PNG export of the MacroMapper mark used by the client listing. |
+
+<a id="local-containers-and-production-releases"></a>
+
+## 🚀 Deployment
 
 | Location | What belongs here |
 | --- | --- |

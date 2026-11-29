@@ -1,4 +1,6 @@
-# MacroMapper setup
+# 🧰 MacroMapper setup
+
+<a id="macromapper-setup"></a>
 
 ## 💻 Local development
 
@@ -6,7 +8,7 @@ Start the Docker development profile, migrate the local database and open `http:
 
 ## 🧪 Verify locally
 
-With the development profile running, open `http://macromapper.localhost:3000` and confirm the app can reach its backend. For a native checkout, run the frontend suite from `frontend/` with `npm test` and the backend suite from the repository root with `uv run --locked --project backend python backend/manage.py test backend`. [Frontend checks](../frontend/README.md) · [Backend checks](../backend/README.md)
+Open `http://macromapper.localhost:3000` and confirm the frontend can reach its backend. The component guides list the commands for testing a native checkout. [Frontend checks](../frontend/README.md#-checks) · [Backend checks](../backend/README.md#-checks)
 
 From the repository root, run `python deploy/production/build_bundle.py --check-parity` to check the generated release files. The template lists the shared CI validator commands for an app checkout. [Shared validator commands](https://github.com/VanillaIceCube/fullstack-template/blob/main/docs/SETUP.md#shared-validator-commands)
 

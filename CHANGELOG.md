@@ -14,6 +14,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Collect food identity, portions, evidence and saved-meal rules in the backend guide and streamline the frontend and MCP guides.
 - Combine local Docker, production releases, verification and recovery in the [deployment guide](deploy/README.md).
 
 ## 2026-11-27

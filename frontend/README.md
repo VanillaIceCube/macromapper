@@ -1,37 +1,10 @@
-# 🎨 MacroMapper frontend
+# 🖥️ MacroMapper frontend
 
-The React application uses Vite and Material UI for pages, navigation,
-authentication, and the application shell.
+The React frontend uses Vite and Material UI for authentication, navigation and the food catalog and meal diary.
 
 ## 🧭 Structure
 
-- `docker/`: production/development Dockerfiles, their matching
-  `Dockerfile.dockerignore` / `Dockerfile.hotswap.dockerignore`, and Nginx configuration.
-  Docker builds keep `frontend/` as their context; ignore patterns are relative
-  to that context root. Nginx and development startup files remain build inputs.
-- `src/theme.js`: palette and nutrient tokens, typography, document colors and
-  Material UI defaults. `CssBaseline` exposes its tokens as CSS custom properties.
-- `src/index.css`: the single global stylesheet, loaded by `src/index.jsx`; keep
-  platform rendering, element resets, app layout, contour artwork, native links
-  and reduced-motion rules here, consuming the theme's custom properties.
-- `src/components/`: reusable interface components.
-  Standard components maintained across the three apps live in [src/components/app-core/](src/components/app-core/).
-- `src/pages/`: application pages and routes.
-- `src/services/`: API requests, response parsing in `http/apiResponse.js` and session storage in `authentication/sessionState.js`.
-- `src/hooks/`: reactive session access and shared notification lifecycle behavior.
-- `src/domain/`: pure nutrition, portion, and meal calculations.
-- `src/test-helpers/`: reusable rendering helpers.
-  App, startup and feature tests stay beside the files they exercise.
-
-Use PascalCase `.jsx` filenames for React components and pages, including components
-that return `null`. Hooks use `useName.js`. Services and plain data use `.js`. Test
-helpers that render JSX use `.jsx`. Frontend lint checks JSX markup and the component
-and hook filename patterns.
-
-Under `components/`, `pages/`, `hooks/` and `services/`, put every module and its
-adjacent test in exactly one purpose-named subfolder. Use lowercase names with hyphens between words.
-
-### Where to change things
+Start with the entry points below. The architecture guide covers folder ownership, module names, and which source files need a sibling test. [Frontend file placement](../docs/ARCHITECTURE.md#frontend)
 
 | To change | Start here |
 | --- | --- |
@@ -42,6 +15,12 @@ adjacent test in exactly one purpose-named subfolder. Use lowercase names with h
 | Diary and daily totals | [DiaryPage](src/pages/diary/DiaryPage.jsx) and [saved meal cards](src/components/diary/DiaryMealCard.jsx) |
 | Meal drafts, estimates, and saving | [MealEditorDialog](src/components/meal-editor/MealEditorDialog.jsx) |
 | Food search, filters, and pagination | [FoodCatalogPicker](src/components/meal-editor/FoodCatalogPicker.jsx) and [food result cards](src/components/meal-editor/CatalogFoodCard.jsx) |
+
+<a id="-domain-architecture"></a>
+
+### Meal-item and nutrition modules
+
+Pages and components import calculations from the public `index.js` of each domain package. Keep React and presentation labels outside those modules. [Meal-item API](src/domain/meal-item/index.js) · [Nutrition API](src/domain/nutrition/index.js)
 
 ## 💻 Local development
 
@@ -54,8 +33,7 @@ npm ci
 npm start
 ```
 
-Open `http://macromapper.localhost:3000`. For Docker hot reload, follow the
-[deployment guide](../deploy/README.md).
+Vite listens on local port 3000. The Docker profile also sets the application hostname and API origin. [Local Docker setup](../deploy/README.md#-local-development)
 
 ## ⚙️ Configuration
 
@@ -140,125 +118,32 @@ relying on color alone. Initial AI definitions are reusable shared catalog
 foods; substantive review edits are saved as private versions derived from the
 shared base.
 
-## 🧭 Product intent
+<a id="-product-intent"></a>
 
-MacroMapper is personal-use first: accounts, meals and custom foods remain private.
-Catalog-first text estimates expose components, quantities, sources and confidence
-for review before saving a pinned diary snapshot. A Food Item can be consumed
-directly or composed of other Food Items; personal meal edits never redefine the
-shared canonical food. Official/verified, reusable community/AI estimates and private
-personal records retain distinct trust states. Unknown nutrients are unavailable,
-never zero. Track calories, protein, carbohydrate, fat, fiber, sugar, sodium,
-cholesterol and available micronutrients without implying clinical guidance.
+### Meal review
 
-Goals, calculated user-editable targets, activity logging and expanded trends remain
-planned. The planned baseline describes non-exercise life; only activities explicitly
-counted toward the budget add estimated calories. Avoid double-counting regular
-exercise. Activity estimates and targets are editable tracking information, never
-medical advice. Weight tracking, photos/barcodes and household/social/coaching
-features remain deferred.
+The diary shows the foods and quantities the user reviewed. Preserve portion choices, source labels and unknown nutrient values when displaying a saved meal. [Food identity and portions](../backend/README.md#canonical-food-identity)
 
-Authentication-page destinations use React Router links with real `href` values,
-keyboard activation and native new-tab behavior. Connected Apps is discoverable
-in the profile menu when the connector is enabled.
+<a id="-nutrition-evidence"></a>
+
+### Nutrition evidence
+
+The meal editor shows sources and verification per nutrient. Show an official parent value and inferred ingredient values separately. Label unavailable values explicitly and preserve failed-research warnings while editing. The backend owns the status values and calculation rules. [Nutrition evidence](../backend/README.md#nutrition-evidence)
 
 ## 🔐 Sessions and connections
 
-`src/services/authentication/sessionState.js` is the sole owner of the compatible access/refresh
-and username/email storage keys. Its cached snapshots and subscriptions feed
-`useSession`; login/logout replace the account generation, while guarded refresh
-updates tokens without replacing that generation. Do not read or mutate auth
-storage in components or API adapters. Use the snapshot for request-time reads,
-the hook for rendering, and the store operations for writes. The unrelated
-`pendingSnackbar` key remains the login-message handoff.
-
-The application shell and protected content reset on account changes, including
-open menus, private drafts and Notoli's board drawer state. Async continuations
-use `useSessionGuard` before account-scoped navigation or global UI updates. Authentication forms also check the current URL so a late response cannot take over after navigation starts.
-Logout/expiry queue their login message before publishing the cleared session;
-root snackbar state preserves successful login/register feedback and excludes
-messages from an older generation.
-
-`useNotifications` owns loading, retries, unread state and synchronous item/bulk
-locks. `NotificationsMenu` connects the hook to the app's notification API and
-handles presentation and navigation. The hook discards stale results after
-account changes or unmount. Token rotation preserves pending work, and an
-earlier list request cannot undo a newer mutation.
-
-Authentication forms disable submission while pending. Tokens and profile data
-live in `sessionStorage`; new sessions trim profile fields and clear absent values.
-Protected requests use the stored JWT when the caller omits Authorization.
-Public authentication forms do not receive an injected access token.
-
-The request wrapper preserves object, tuple-array, and native `Headers` values
-through one JWT refresh/retry. Invalid refresh credentials or a second protected
-401 after refresh clear the session;
-temporary refresh failures retain it. Refresh results belong to the login that
-started them: logout or a new login invalidates pending work. Background failures
-preserve an active, validated connection path and query through login.
-Notification failures keep actions available
-for Retry, and malformed mark-read responses must not navigate away.
-Use semantic links for destinations and buttons for actions, with keyboard and
-native new-tab coverage.
+The session store owns tokens and account identity in `sessionStorage`. Protected requests refresh once. Invalid credentials clear the session, and transient failures keep it available for retry. Guard pending requests and notifications against logout or an account change. [Session store](src/services/authentication/sessionState.js) · [Shared session behavior](https://github.com/VanillaIceCube/fullstack-template/blob/main/frontend/README.md#-sessions-and-connections)
 
 Optional consent and Connected Apps use `VITE_MCP_ENABLED=1`. Preserve JWT-only
-consent and validated return paths. See the [backend MCP guide](../backend/README.md#-mcp-integration).
+consent and validated return paths. See the [MCP guide](../backend/apps/mcp/README.md#framework).
 The production Dockerfile enables this build argument by default; raw Vite
 development remains opt-in. Enabling the UI does not register a client or grant.
 
-The existing `/connections/authorize?approval_id=<opaque UUID>` screen supports
-app-owned action review. It loads the complete preview with the app JWT, renders
-untrusted text without HTML, and submits only the signed ticket plus explicit
-Approve/Cancel. It never auto-approves or puts credentials in links. Invalid/stale
-tickets clear controls and require fresh review. Framed action review is refused;
-frontend Nginx applies `frame-ancestors 'none'`, `X-Frame-Options: DENY`, no-store and
-no-referrer to the exact `/connections/authorize` page, preserving embedding policy
-elsewhere. MacroMapper and Notoli configure app-owned approval handlers.
-FullStackTemplate supplies the reusable flow for applications that register a
-handler.
+The action-review page loads the preview with the signed-in user's JWT. It renders the preview as text, requires an explicit decision and keeps the signed ticket out of the URL. Open it in a top-level window. [Connection pages](src/pages/connections/Connections.jsx)
 
 ### Connections response contract
 
-Successful consent, decision, list and revoke responses must be JSON objects.
-Unreadable, empty, null, scalar or array successes reject with `Request failed.`;
-a protocol failure must not follow a callback or claim revocation succeeded.
-HTTP failures use the first nonblank string in `error_description`, `detail`, then
-`error`, otherwise `HTTP <status>`. Never expose raw HTML/plaintext, parser errors,
-nested objects or unrelated JSON fields as fallback messages. Backend public error
-fields must be safe to display. Preserve JWT-only headers, omitted cookies, form
-encoding, signed consent tickets and validated callbacks. Invalid refresh credentials
-clear the session; transient proxy/refresh failures retain it for retry. All three applications share the same post-refresh 401
-and session-lifecycle contract.
-
-## 🧮 Domain architecture
-
-Components and pages import meal-item operations from `src/domain/meal-item` and
-nutrition operations/definitions from `src/domain/nutrition`, using named imports
-relative to the consumer. Each package's `index.js` exposes its public API;
-consumers should not reach into `adapters`, `portions`, `tree`, `calculations`,
-or `definitions` directly. Keep export names unique within a package.
-
-Within domain implementations, direct relative imports remain appropriate and
-avoid routing a module's own dependencies through its entry point. Domain code
-may depend on other domain modules and pure utilities, but remains independent
-of React, Material UI, components, pages and presentation metadata. Keep labels
-and theme details in the existing presentation layer.
-
-Add behavior tests beside domain implementations and run the full frontend suite
-and production build when changing entry points or their consumers.
-
-## 🔎 Nutrition evidence
-
-Meal review retains official parent nutrition while showing inferred component
-values separately. Details expose mixed/partial evidence, clickable sources,
-per-nutrient coverage, model confidence and failed/unavailable research warnings.
-User changes clear verification for the changed definition; consumed count changes
-preserve per-serving evidence. Legacy records remain readable. See the
-[backend evidence contract](../backend/README.md#-nutrition-evidence).
-Natural-size changes also preserve the food's per-serving evidence. Changing an
-ingredient's size changes its recipe contribution, so verification and confidence
-on enclosing composites are cleared and their totals are recalculated. Switching
-measurement units alone preserves both consumed nutrition and composite evidence.
+The client requires a JSON object before following a consent callback or confirming a revocation. Malformed successes and non-JSON errors leave a recoverable error in the UI. [Client and error handling](src/services/connections/connectionsClient.js) · [Response tests](src/services/connections/connectionsClient.test.js)
 
 ## 🎨 Style guide
 
@@ -338,9 +223,6 @@ or medical interpretation.
 
 ### Nutrition surfaces
 
-- Import nutrient definitions and calculations from `src/domain/nutrition/` and
-  meal-item portions, adapters, and tree operations from `src/domain/meal-item/`.
-  Keep domain modules independent of React, Material UI, components, and pages.
 - Keep labels, semantic colors, gradients, and chart decoration in
   `components/nutrition/nutritionPresentation.js`. Share locale-aware number
   formatting through `utils/nutritionFormatting.js`.
@@ -364,19 +246,11 @@ Network failures release loading, save and estimation controls, retain draft inp
 and expose an error for retry; network failures do not automatically retry writes
 or paid estimates.
 
+<a id="checks"></a>
+
 ## 🧪 Checks
 
-Keep every test beside its implementation with the same basename. Use `.test.jsx`
-for tests that render UI and `.test.js` for plain logic, including hooks tested
-with `renderHook`. Keep behavior and integration scenarios in that owning suite
-using scoped `describe` blocks. Avoid standalone behavior-named or `.integration.test`
-files. Keep reusable helpers in `src/test-helpers/`. Test a domain
-package's public API beside its `index.js` entry point.
-
-Keep shared session, request, connection and navigation regressions aligned across
-FullStackTemplate, MacroMapper and Notoli when the behavior applies. Preserve real
-React Router and Material UI keyboard/exit coverage when consolidating suites;
-app-specific domain and route expectations remain in their owning application.
+Use the real router and Material UI controls to exercise navigation, session changes and keyboard behavior. Folder-specific test placement and exceptions live in the [frontend architecture guide](../docs/ARCHITECTURE.md#frontend).
 
 Direct shell and nutrition component tests cover accessible headings, keyboard
 form submission, known versus unavailable nutrient values, editable inputs and
@@ -409,11 +283,7 @@ npm run build
 
 ## 🛠️ Maintenance
 
-Shared frontend dependency ranges align across the template and both applications:
-React/React DOM 19.3.1, Material UI/icons 9.5, React Router 8.5.1, and Prettier 3.10.
-Use `react-router` imports. Testing Library belongs in development dependencies;
-TypeScript is explicitly pinned for the tooling peer graph. Keep app-specific
-packages, including Notoli drag-and-drop and its test lint plugin, app-owned.
+Use `package.json` for supported dependency ranges and `package-lock.json` for installed versions. Keep shared React dependencies aligned across the three apps and product-specific packages in their owning app. [Package manifest](package.json) · [Lockfile](package-lock.json)
 
 The flat ESLint configuration uses Vitest globals, matching the configured test
 runner.
@@ -422,20 +292,7 @@ Keep `showPicker()` synchronous inside the user handler, with its existing click
 fallback. Preserve the nonempty-date guard, responsive navigation bounds and
 Today behavior.
 
-The frontend temporarily overrides `minimatch@>=9 <11.0.1` to `^11.0.1` for
-[GHSA-g3hv-75wg-m249](https://github.com/advisories/GHSA-g3hv-75wg-m249).
-ESLint, its config-array, the JSX accessibility plugin and typescript-estree
-still request older majors; upgrading ESLint alone does not remove the advisory.
-The lockfile resolves minimatch 11.0.4. These are build/lint dependencies, not
-browser globbing APIs. Keep the version selector scoped to the affected modern
-API family; do not apply it to legacy callable minimatch 3 consumers.
-
-Minimatch 11 removes `makeRe`, `AST` and internal matcher methods. The current
-parents use the retained matching API. Validate a clean `npm ci`, `npm ls
-minimatch glob --all`, strict lint, tests and the production build whenever a
-parent or override changes. Review upstream API changes before widening the
-selector. Remove overrides once all parent ranges natively accept patched
-versions, regenerate the lockfile and repeat those checks.
+The scoped `minimatch` override applies to the lint toolchain. Inspect `npm ls minimatch glob --all` after a clean install and run lint, tests and the production build when changing it. [Shared override rationale](https://github.com/VanillaIceCube/fullstack-template/blob/main/frontend/README.md#-maintenance)
 
 Keep Material UI and icons on compatible versions and regenerate the lockfile
 together. Prefer `sx` and `slotProps`; preserve accessible control labels. For
@@ -448,5 +305,6 @@ See [Docker dependency maintenance](../deploy/README.md#development-dependency-r
 
 ## 📚 Reference
 
-- [Backend and MCP integration](../backend/README.md).
+- [Backend APIs](../backend/README.md).
+- [MCP permissions and client setup](../backend/apps/mcp/README.md).
 - [Local Docker and production releases](../deploy/README.md).

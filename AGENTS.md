@@ -49,7 +49,7 @@ Write code that a human maintainer can read, debug, and own. A reviewer should b
 
 ## Where to work
 
-- Changing food identity, portions, or saved nutrition? Start with the backend guides to [catalog identity](backend/README.md#-canonical-food-identity) and [nutrition evidence](backend/README.md#-nutrition-evidence).
+- Changing food identity, portions, or saved nutrition? Read the [backend nutrition rules](backend/README.md#-nutrition-rules).
 - Changing REST APIs, authentication, email, or persistence? Read the [backend guide](backend/README.md). For connector behavior and permissions, use the [MCP guide](backend/apps/mcp/README.md).
 - Changing a page, browser session, or build input? Use the [frontend guide](frontend/README.md). Frontend build inputs are public.
 - For local Docker and production releases, use the [deployment guide](deploy/README.md).

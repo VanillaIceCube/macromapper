@@ -1,6 +1,10 @@
-# MacroMapper workflows
+# 🔄 MacroMapper workflows
 
-## On pull requests
+<a id="macromapper-workflows"></a>
+
+<a id="on-pull-requests"></a>
+
+## 🔍 On pull requests
 
 ```mermaid
 flowchart LR
@@ -72,7 +76,9 @@ flowchart LR
     end
 ```
 
-## PR CI completion and pushes
+<a id="pr-ci-completion-and-pushes"></a>
+
+## 🚀 PR CI completion and pushes
 
 ```mermaid
 flowchart TD
@@ -103,7 +109,9 @@ flowchart TD
     ready -->|No| offline["Take this app's services offline"]
 ```
 
-## Scheduled runs
+<a id="scheduled-runs"></a>
+
+## ⏰ Scheduled runs
 
 ```mermaid
 flowchart TD
