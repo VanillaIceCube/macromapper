@@ -68,6 +68,7 @@ export default function SettingsDialog({ open, onClose }) {
           sx: {
             m: 2,
             width: 'calc(100% - 32px)',
+            border: '1px solid var(--atlas-border-strong)',
             borderRadius: 'var(--atlas-radius-prominent)',
             color: 'var(--surface-text)',
           },
