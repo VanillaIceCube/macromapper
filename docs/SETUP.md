@@ -12,6 +12,29 @@ Sign in with a local test account and open the notifications menu. A successful 
 
 From the repository root, run `python deploy/production/build_bundle.py --check-parity` to check the generated release files. The template lists the shared CI validator commands for an app checkout. [Shared validator commands](https://github.com/VanillaIceCube/fullstack-template/blob/main/docs/SETUP.md#shared-validator-commands)
 
+### Playwright MCP
+
+Set up Playwright MCP once on the machine that runs Codex. You need Node.js 20 or later, npm, and a supported browser. Codex launches the server with an isolated browser profile. [Playwright MCP setup](https://github.com/microsoft/playwright-mcp#codex)
+
+On Windows, run this in PowerShell with the Codex desktop CLI available. It uses the active Node installation and keeps generated browser artifacts in the temporary directory.
+
+```powershell
+$node = (Get-Command node.exe -CommandType Application).Source
+$npx = Join-Path (Split-Path -Parent $node) 'node_modules/npm/bin/npx-cli.js'
+$outputDir = Join-Path $env:TEMP 'codex-playwright-mcp'
+codex.exe mcp add playwright -- $node $npx -y '@playwright/mcp@0.0.86' --isolated --output-dir $outputDir
+```
+
+On macOS or Linux, use the `codex` and `npx` commands on your `PATH`.
+
+```sh
+codex mcp add playwright -- npx -y '@playwright/mcp@0.0.86' --isolated --output-dir "${TMPDIR:-/tmp}/codex-playwright-mcp"
+```
+
+Restart Codex and type `/mcp` to confirm `playwright` is connected. Start MacroMapper using the [local Docker guide](../deploy/README.md#local-docker-with-macromapperlocalhost). For signed-in checks, use a local test account and disposable data. Give Codex the flow and its expected result. [Codex MCP setup](https://learn.chatgpt.com/docs/extend/mcp?surface=app#connect-codex-to-an-mcp-server)
+
+> Use Playwright MCP to open `http://macromapper.localhost:3000/login`. Verify that the sign-in form renders and report what you observe.
+
 ## ⚙️ Repository settings
 
 MacroMapper uses the FullStackTemplate application baseline for Actions permissions, native issue tracking and workflow-based CodeQL. When restoring settings, use that checklist and compare it with this repo's workflows and Dependabot configuration. [Application baseline](https://github.com/VanillaIceCube/fullstack-template/blob/main/docs/SETUP.md#-github-settings) · [Dependabot configuration](../.github/dependabot.yml) · [Ticket fields](TICKETS.md)
