@@ -2,6 +2,26 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-11-28
+
+### Added
+
+- Map repository file placement and document contributor agreements for readable code, focused documentation, ownership and parity across JudeVerse. [Architecture](docs/ARCHITECTURE.md) · [Contributor guide](AGENTS.md)
+- Document issue fields, relationships and status changes around a plain description. [Ticket structure](docs/TICKETS.md)
+- Diagram GitHub pipelines by trigger and document automation upkeep. [Workflows](docs/WORKFLOWS.md) · [Maintenance](docs/MAINTENANCE.md)
+- Document local setup and optional production checks with the DigitalOcean Docker Agent. [Setup](docs/SETUP.md) · [Verification](AGENTS.md#-verification)
+
+### Fixed
+
+- Correct the connector guide’s approval rules for edits, paid estimates and deletions. [MCP permissions](backend/apps/mcp/README.md#available-capabilities)
+
+### Changed
+
+- Summarize every applicable pull request check in `Required CI` and align the required check list with the other JudeVerse apps. [Branch protection](docs/SETUP.md#main-branch-required-checks)
+- Link the workflow guide to the shared CI and manual alert instructions, and fix references to meal-estimate settings and the frontend dependency override.
+- Collect food identity, portions, evidence and saved-meal rules in the backend guide. Link to them from the frontend and MCP guides.
+- Combine local Docker, production releases, verification and recovery in the [deployment guide](deploy/README.md).
+
 ## 2026-11-27
 
 ### Fixed

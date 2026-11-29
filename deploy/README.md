@@ -1,42 +1,39 @@
 # 🐳 MacroMapper deployment
 
-Production uses the shared Infrastructure gateway and the
-[app-only launch procedure](production/README.md). Root Compose and
-Nginx files operate local development stacks only.
+[Local development](#-local-development) · [Production releases](#-production-releases) · [Verification and recovery](#-verification-and-recovery)
 
-## 🧭 Structure
+<a id="scope-and-ownership"></a>
+
+## 🧭 Scope and ownership
+
+MacroMapper owns its local Docker profiles, production services, environment and readiness checks. Infrastructure owns the shared gateway, TLS and release launcher.
+
+<a id="-structure"></a>
 
 | File or folder | Purpose |
 | --- | --- |
-| `.env.example` | Committed local example; copy to ignored `.env` |
-| `compose.hotswap.yml` | Source mounts, Uvicorn/Vite reload and direct HTTP |
-| `compose.yml` | Standalone local HTTPS using checkout-built images |
-| `nginx.conf` | Proxy template expanded by official Nginx startup |
-| `production/` | Pinned shared release engine and app-owned production policy |
-| `tests/` | Launch, configuration and database integrity checks |
+| [`.env.example`](.env.example) | Local defaults to copy into the private `deploy/.env` file. |
+| [`compose.hotswap.yml`](compose.hotswap.yml) | Source mounts and live reload over HTTP. |
+| [`compose.yml`](compose.yml) and [`nginx.conf`](nginx.conf) | Locally built images behind an HTTPS proxy. |
+| [`production/`](production/) | Production Compose file, app policy and pinned release tools. |
+| [`tests/`](tests/) | Release, configuration and database integrity checks. |
 
-Use `compose.hotswap.yml` while coding: mounted source reloads automatically.
-Use `compose.yml` to run built images behind local HTTPS; rebuild after source
-changes. Both use private `deploy/.env` and the same local SQLite file, so stop
-one stack before starting the other. Production uses `production/compose.yml`.
+## 💻 Local development
 
-Shared release verification runs through
-`python deploy/production/build_bundle.py --check-parity`; the immutable
-Infrastructure source pin is `shared_source` in `production/app.json`.
-See the [production guide](production/README.md) for source synchronization.
-
-<a id="local-docker-with-macromapperlocalhost"></a>
-
-## 💻 Local Docker with `macromapper.localhost`
-
-Both local Compose profiles require `deploy/db.sqlite3` to exist as a file before
-startup (`create_host_path: false`). From the repository root, initialize only
-missing files and reject a directory at the database path; existing data is preserved:
+Choose hot-swap Docker for editing source or standalone HTTPS for testing built images. Run the commands below from the repository root. Both profiles use `deploy/.env` and bind the same SQLite file with `create_host_path: false`. Initialize missing files before starting either profile. If the database path is a directory, inspect it before continuing.
 
 ```powershell
 if (-not (Test-Path deploy/.env)) { Copy-Item deploy/.env.example deploy/.env }
 if (-not (Test-Path deploy/db.sqlite3)) { New-Item -ItemType File -Path deploy/db.sqlite3 }
 if (-not (Test-Path deploy/db.sqlite3 -PathType Leaf)) { throw "deploy/db.sqlite3 must be a file; inspect any directory before continuing." }
+```
+
+
+### Local Docker with `macromapper.localhost`
+
+After [preparing the local files](#-local-development), start both services and migrate the database.
+
+```powershell
 docker compose --env-file deploy/.env -f deploy/compose.hotswap.yml up --build -d
 docker compose --env-file deploy/.env -f deploy/compose.hotswap.yml exec -T backend python manage.py migrate
 ```
@@ -52,19 +49,10 @@ mode and trusts no forwarded proxy headers. It supplies a stable development-onl
 signing-key fallback when the local key is blank. Production requires its own key.
 No certificate, Nginx or shared local ingress is needed.
 
-<a id="standalone-https-and-image-checks"></a>
 
-## 🔐 Standalone HTTPS and image checks
+### Standalone HTTPS and image checks
 
-Use this profile only on your workstation. Stop the development profile before
-switching because both profiles use the same database. From the repository root,
-initialize only missing files and check the database before starting HTTPS:
-
-```powershell
-if (-not (Test-Path deploy/.env)) { Copy-Item deploy/.env.example deploy/.env }
-if (-not (Test-Path deploy/db.sqlite3)) { New-Item -ItemType File -Path deploy/db.sqlite3 }
-if (-not (Test-Path deploy/db.sqlite3 -PathType Leaf)) { throw "deploy/db.sqlite3 must be a file; inspect any directory before continuing." }
-```
+Use the [same local files](#-local-development) for HTTPS. Stop the hot-swap stack before switching profiles.
 
 Set a nonblank private `DJANGO_SECRET_KEY` in `deploy/.env` for stable sessions.
 Install `mkcert`; reuse existing certificates or create the first local pair:
@@ -107,7 +95,9 @@ proxy/backend addresses and exact proxy trust together in Compose.
 
 <a id="routing-and-persistence"></a>
 
-## ⚙️ Configuration and routing
+<a id="-configuration-and-routing"></a>
+
+### Configuration and routing
 
 The env example uses localhost origins and console email. Reset messages stay in
 local logs unless you explicitly configure a real backend. Keep real credentials
@@ -128,9 +118,8 @@ for actual upgrade requests. Official Nginx startup expands only
 `LOCAL_SERVER_NAME` and `LOCAL_HTTPS_ORIGIN`; Nginx request variables remain intact.
 Production ingress, Cloudflare, certificates and trust remain Infrastructure-owned.
 
-<a id="local-persistence-and-troubleshooting"></a>
 
-## 🛟 Local persistence and troubleshooting
+### Local persistence and troubleshooting
 
 Both profiles persist SQLite at `deploy/db.sqlite3`. Never replace existing data
 with an empty file. If Docker previously created a directory there, stop the
@@ -149,98 +138,135 @@ the matching Compose filename for every command. Recreate containers after env
 changes with `up -d --force-recreate`; a restart does not reload env files.
 If needed, add `127.0.0.1 macromapper.localhost` to your local hosts file.
 
-## 🔑 Local estimation key
+<a id="-local-estimation-key"></a>
 
-Set `MACROMAPPER_OPENAI_API_KEY` in ignored `deploy/.env` to the
-`Local · Application · AI Estimate` key from `MacroMapper Development`, then
-recreate the backend. Console email and catalog-only work need no provider key.
-The example keeps a 45-second local AI budget; the backend allows at most 110
-seconds, leaving room inside the 120-second proxy timeout. Production uses a
-separate key and private release inputs. See the
-[credential guide](../.github/_README.md#application-credentials).
+### Local estimation key
+
+Set `MACROMAPPER_OPENAI_API_KEY` in ignored `deploy/.env` and recreate the backend. The local example allows 45 seconds per estimate. Catalog and manual diary work need no key. [Development and production keys](../docs/SETUP.md#application-credentials)
 
 <a id="vite-build-interface"></a>
 
-## 🔌 MCP integration
+<a id="-mcp-integration"></a>
 
-The app-owned connector is opt-in locally. Set `DJANGO_MCP_ENABLED=1` in
-`deploy/.env` and recreate development containers or rebuild the HTTPS stack.
-Compose applies the same flag to `VITE_MCP_ENABLED`, so the UI and backend agree.
-Template supplies sample tools; MacroMapper supplies domain tools.
+### MCP integration
 
-Both profiles supply matching MCP/backend origins. Direct development serves
-ASGI with no trusted proxy. ChatGPT connection testing requires a reachable HTTPS
-origin or secure tunnel with consistent issuer, allowed host and CSRF origin;
-`.localhost` itself is workstation-only. Keep local test databases and client
-registrations separate from production. See the
-[MCP framework and app guide](../backend/apps/mcp/README.md).
+Set `DJANGO_MCP_ENABLED=1` in `deploy/.env`. Compose also sets `VITE_MCP_ENABLED`. Recreate the development containers or rebuild the HTTPS stack to apply the change.
 
-<a id="development-dependency-reproducibility"></a>
+To connect ChatGPT, use a publicly reachable HTTPS origin or tunnel. Match the issuer, allowed host and CSRF origin to that URL, and use a local test database and client registration. [MCP setup](../backend/apps/mcp/README.md)
 
-## 📦 Development dependency reproducibility
+### Development dependency reproducibility
 
-Both backend Dockerfiles install uv using isolated, binary-only pip with reviewed
-SHA-256 hashes from [PyPI's uv 0.13.8 release](https://pypi.org/pypi/uv/0.13.8/json).
-The allowlist covers every platform in the pinned Python image: Linux amd64,
-arm/v7, arm64/v8, 386 and ppc64le. Unlisted artifacts, altered wheels and source
-distributions fail installation. Requirements are passed through stdin; update
-the version and all compatible wheel hashes together after artifact verification.
+Build from the `backend/` and `frontend/` contexts. Each Dockerfile in their `docker/` subdirectories has a matching `.dockerignore` whose paths are relative to the context. Update the production and development image digests together and verify them with a disposable build. When updating uv, verify its wheel hashes for every platform in the pinned Python image. [Backend Dockerfiles](../backend/docker/) · [Frontend Dockerfiles](../frontend/docker/)
 
-Development images pin reviewed multi-platform Node 26 and Python 3.12
-registry digests. Frontend production and development builders use the same
-immutable Node 26 digest. Refresh matching tags/digests together after registry
-verification and a disposable build/configuration check.
+Restart the backend after changing `uv.lock`. The development container runs `uv run --locked` against `/opt/venv`, outside the source mount. Development uses Uvicorn. Production uses one Uvicorn worker with MCP enabled, or one Gunicorn worker with four threads and a 120-second timeout with MCP disabled.
 
-Backend images use the reviewed Python 3.12 base and uv 0.13.8. The project
-lockfile supplies production dependencies; development includes the tooling group.
-The environment lives at `/opt/venv`, outside the source bind mount. Restart the
-backend after changing the lockfile so `uv run --locked` synchronizes dependencies.
-Host `.venv/` files are excluded from the image build. Conda is no longer required.
-Template and MacroMapper production startup selects Uvicorn when
-`DJANGO_MCP_ENABLED=1` and otherwise retains its app-owned Gunicorn profile.
-Notoli always uses Uvicorn. Local development uses Uvicorn in all three apps.
-
-Backend production/development Dockerfiles live in `backend/docker/`; frontend
-Dockerfiles and Nginx configuration live in `frontend/docker/`. Build contexts
-remain `backend/` and `frontend/`; Compose and CI select each Dockerfile explicitly.
-
-The frontend starts Vite directly with `npm start`. Source hot reload and the
-persistent `frontend_node_modules` volume remain. Dependency changes require a
-manual install in the running frontend container, followed by a restart:
+After changing `package-lock.json`, refresh the development stack’s `frontend_node_modules` volume and restart Vite:
 
 ```powershell
 docker compose --env-file deploy/.env -f deploy/compose.hotswap.yml exec -T frontend npm ci
 docker compose --env-file deploy/.env -f deploy/compose.hotswap.yml restart frontend
 ```
 
-If the frontend is stopped, use `run --rm --no-deps frontend npm ci` with the same
-Compose options, then start it again. Keep one dependency volume per checkout.
-Compose configuration
-checks do not deploy or touch application data.
+If the frontend is stopped, use `run --rm --no-deps frontend npm ci` with the same Compose options, then start it. Keep the volume private to this checkout.
+
+## 🚀 Production releases
+
+MacroMapper serves `https://macromapper.judeandrewalaba.com`. Its backend trusts the gateway at `172.20.0.3`. Infrastructure maintains the launcher used by this app. [Pinned release guide](https://github.com/VanillaIceCube/infrastructure/blob/51a48938ab24c11c4fe14a6e8d1becfce9936595/deploy/README.md)
+
+### Release sequence
+
+The [deployment workflow](../.github/workflows/ci-deploy.yml) uploads the app’s Compose file, configuration and environment into a private incoming directory for each attempt. Infrastructure promotes the shared gateway separately and verifies the reviewed source, the executing workflow, and the identities of the original and retrying actors. [Gateway promotion policy](https://github.com/VanillaIceCube/infrastructure/blob/c4e9683cf576f1fff9d783f5df0bf338d8850e90/gateway/README.md#operations)
+
+```mermaid
+flowchart TD
+    promote["Owner promotes reviewed source to env-prod"] --> build["Verify the shared pin, build images and record digests"]
+    build --> upload["Verify the SSH host key and upload the private bundle"]
+    upload --> preflight["Validate the bundle, host and networks, then pull images by digest"]
+    preflight --> backup["Stop this app and back up its database and existing containers"]
+    backup --> migrate["Run Django deployment checks and migrations"]
+    migrate --> start{"Do both services start and pass network and readiness checks?"}
+    start -->|Yes| accept["Accept the release"]
+    start -->|No| stop["Stop both app services and fail the release"]
+```
+
+The launcher checks the backend directly and exercises the public routes. A failed startup or exhausted readiness check takes this app offline. The gateway and other apps continue serving.
+
+### Host preparation and activation
+
+Before creating or changing production directories, lock files, or shared networks, get approval from the operator responsible for that host.
+
+Provision the app’s private `DEPLOY_PATH` and `incoming/` directory, owned by the deployment identity with mode 0700. Supply the existing, nonempty SQLite file at `$DEPLOY_PATH/db.sqlite3`. Preserve its ownership and mode. Provision `/var/lib/jude-deploy-locks` (0700) with private `maintenance.lock` and `macromapper.lock` files (0600). The shared gateway and the external networks declared in the Compose file must exist. An app’s first launch can attach its own services to those networks.
+
+The workflow executes this command on the host with its unique incoming bundle.
+
+```sh
+python3 "$DEPLOY_PATH/incoming/$RELEASE_ID/release.py" \
+  --root "$DEPLOY_PATH" --bundle "$DEPLOY_PATH/incoming/$RELEASE_ID"
+```
+
+### Production configuration
+
+Set the services, domain, networks, database and readiness probes in [app.json](production/app.json). [compose.yml](production/compose.yml) defines the containers. The release workflow checks its launcher, tests and rendered workflow against the `shared_source` revision. Add app-specific Actions inputs under `workflow.extra_env`.
+
+Gateway preflight requires every app route network and rejects unknown attachments. List permitted companion networks in `gateway.allowed_networks`. An approved companion network may be absent.
+
+<a id="application-maintenance"></a>
+
+| GitHub Actions input | Values |
+| --- | --- |
+| Connection variables | `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_PATH` and the independently verified SSH host key fingerprint in `DEPLOY_HOST_FINGERPRINT`. `DEPLOY_PORT` defaults to `22`. |
+| Required secrets | `DEPLOY_SSH_KEY`, `DJANGO_SECRET_KEY`, `DJANGO_EMAIL_HOST_KEY` and `MACROMAPPER_OPENAI_API_KEY`. [Estimation key setup and rotation](../docs/SETUP.md#application-credentials) |
+| Required email variables | `DJANGO_DEFAULT_FROM_EMAIL` and `DJANGO_EMAIL_BACKEND`. Select `anymail.backends.resend.EmailBackend` or `django.core.mail.backends.smtp.EmailBackend`. |
+| Optional SMTP variables | `DJANGO_EMAIL_HOST` (`smtp.resend.com`), `DJANGO_EMAIL_PORT` (`587`), `DJANGO_EMAIL_USE_TLS` (enabled) and `DJANGO_EMAIL_HOST_USER` (`resend`). |
+| Email timeout | `DJANGO_EMAIL_TIMEOUT` defaults to 10 seconds for both SMTP and the Resend API. |
+
+Production disables debug, sets explicit hosts and origins, mounts SQLite at `/backend/db.sqlite3` and builds the frontend with an empty `VITE_API_BASE_URL` for same-origin requests. Serve `/`, `/auth/`, `/admin/` and `/api/` at the domain root. The bundle builder rejects overrides of fixed settings. Keep the release bundle private. Its raw env file preserves dollar signs, hashes and quotes in single-line values.
+
+`macromapper.judeandrewalaba.com` uses `macromapper-backend` and `macromapper-frontend` on `macromapper-ingress` and `macromapper_default`. The trusted gateway peer is `172.20.0.3`.
+
+`OPENAI_MEAL_ESTIMATION_MODEL` defaults to `gpt-5.6-luna`. `OPENAI_MEAL_ESTIMATION_TIMEOUT` accepts a positive budget of up to 110 seconds and defaults to 110. The local and production proxies allow 120 seconds. Confirm the Infrastructure vhost and the effective Cloudflare timeout support that budget before rollout. [Backend estimate behavior](../backend/README.md#meal-estimate-settings) · [Cloudflare connection limits](https://developers.cloudflare.com/fundamentals/reference/connection-limits/)
+
+During release verification, run a delayed estimate alongside an authenticated API read. A controlled provider timeout should return JSON 503, leave the worker running and create no late proposal.
+
+### Production MCP
+
+The production MCP profile uses MacroMapper’s issuer. Check that authorization-server and protected-resource discovery return JSON with the exact app-origin issuer and `/mcp` resource. An unauthenticated MCP request must return 401 with the app’s resource metadata challenge. Client registration, owner consent, and plugin installation are separate from a launch. See the [app MCP guide](../backend/apps/mcp/README.md).
+
+## 🧪 Verification and recovery
 
 <a id="non-deploying-repository-validation"></a>
 
 <a id="-repository-validation"></a>
 
-## 🧪 Checks
+<a id="-checks"></a>
 
-The existing validator renders all profiles with synthetic env values and rejects
+### Local checks
+
+The repository validator renders all profiles with synthetic env values and rejects
 public local bindings, backend exposure, automatic SQLite bind-path creation,
 mismatched exact proxy trust and inconsistent HTTPS origins. It never starts
 application containers or reads private local env/database/certificate contents.
-See [workflow checks and validation](../.github/workflows/README.md#-checks-and-diagnostics).
+See [workflow checks and validation](../docs/SETUP.md#-verify-locally).
 
+### Release checks
+
+From the repository root, verify the shared pin and run the release tests using a disposable Linux Docker environment.
+
+```sh
+python3 deploy/production/build_bundle.py --check-parity
+python3 -m unittest discover -s deploy/tests -v
+```
+
+For live acceptance, confirm the deployed image digests, direct backend response, public HTML and authenticated API boundary against [`app.json`](production/app.json). Use the declared public probes for the app’s enabled profile. Record the reviewed source and observed readiness in the deployment run.
+
+### Recovery after a failed release
+
+The private `$DEPLOY_PATH/incoming/$RELEASE_ID/before-migration/` directory holds the verified database, loadable container archives and their runtime settings. Each retry keeps its own copy. Infrastructure documents archive retention and manual recovery. A failed deployment leaves the database in place. Preserve any reported SQLite journal and its writer container for the database owner. Check for writes accepted since the backup before any manual restore. [Backup and recovery procedure](https://github.com/VanillaIceCube/infrastructure/blob/51a48938ab24c11c4fe14a6e8d1becfce9936595/deploy/README.md#pre-migration-backup)
 
 <a id="-further-reading"></a>
+<a id="-reference"></a>
 
-## 📚 Reference
+### Related guides
 
-- [Production launches](production/README.md).
 - [Backend configuration](../backend/README.md).
 - [Frontend development](../frontend/README.md).
-
-Both application contexts keep their Dockerfile-specific ignore files under
-`docker/`: `Dockerfile.dockerignore` and `Dockerfile.hotswap.dockerignore`. Docker
-selects the file matching the explicitly selected Dockerfile. Patterns remain
-relative to `backend/` or `frontend/`, and the frontend Nginx/entrypoint files
-remain included. There is no context-root `.dockerignore`.
