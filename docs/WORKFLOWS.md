@@ -23,8 +23,7 @@ flowchart TD
         security_review["AI Security Review<br/>RoboCop reviews scanner evidence"]
     end
     subgraph outcome["CI result"]
-        branch_rules["Verify branch rules<br/>Check rule access on same-repo PRs"]
-        auto_merge["Auto Merge<br/>Report the branch-rule result"]
+        result["Required CI<br/>Require all gates and applicable reviews"]
     end
     pr --> lints
     pr --> tests
@@ -35,9 +34,8 @@ flowchart TD
     pr --> code_review
     lints & tests --> build_review
     codeql & dependency_vulnerability & dependency_malware & secrets --> security_review
-    lints & tests & codeql & dependency_vulnerability & dependency_malware & secrets & code_review & build_review & security_review --> branch_rules
-    branch_rules --> auto_merge
-    auto_merge --> pr_status["PR status<br/>Checks and review results"]
+    lints & tests & codeql & dependency_vulnerability & dependency_malware & secrets & code_review & build_review & security_review --> result
+    result --> pr_status["PR status<br/>Checks and review results"]
 ```
 
 The [local CI workflow](../.github/workflows/ci-orchestrator.yml) defines the triggers and job dependencies. See [Infrastructure’s shared gates](https://github.com/VanillaIceCube/infrastructure/blob/main/docs/MAINTENANCE.md#shared-ci-for-applications) for the checks and evidence they return, and [AgentHub’s reviewer guide](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/MAINTENANCE.md#-reviewers-and-alert-triage) for review publication.

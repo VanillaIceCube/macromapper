@@ -139,22 +139,24 @@ jobs:
       dependency_malware_report: ${{ needs.dependency-malware.outputs.malware_report }}
       secret_scan_result: ${{ needs.secrets.result }}
 
-  branch-rules:
+  result:
+    name: Required CI
     needs: [lints, tests, codeql, dependency-vulnerability, dependency-malware, secrets, code-review, build-review, security-review]
-    if: always()
-    uses: VanillaIceCube/infrastructure/.github/workflows/gate-branch-rules.yml@main
-    permissions:
-      contents: read
-
-  # Branch protection requires this exact check name.
-  auto-merge:
-    name: Auto Merge
-    needs: branch-rules
     if: always()
     runs-on: ubuntu-latest
     permissions: {}
     steps:
-      - name: Require branch rule verification
+      - name: Require independent gates and applicable reviews
         env:
-          RESULT: ${{ needs.branch-rules.result }}
-        run: test "$RESULT" = success
+          RESULTS: ${{ toJSON(needs) }}
+          REVIEW_RESULT: ${{ github.event.pull_request.head.repo.full_name == github.repository && 'success' || 'skipped' }}
+        run: |
+          jq -e --arg review "$REVIEW_RESULT" '
+            if type != "object" or length == 0 then error("PR job results are missing") else
+              to_entries | map(
+                (if (.key | endswith("-review")) then $review else "success" end) as $expected
+                | select(.value.result != $expected)
+                | "\(.key): \(.value.result // "missing") (expected \($expected))"
+              ) | if length == 0 then true else error(join(", ")) end
+            end
+          ' <<< "$RESULTS"
