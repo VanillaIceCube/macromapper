@@ -26,7 +26,9 @@ medical or prescriptive dietary advice.
 ## 📚 Documentation
 
 - **[Architecture](docs/ARCHITECTURE.md):** See how the components fit together.
+- **[Agent guide](AGENTS.md):** Follow the working agreements.
 - **[Backend](backend/README.md):** Explore the APIs.
+- **[MCP](backend/apps/mcp/README.md):** Explore the tools and permissions.
 - **[Frontend](frontend/README.md):** Build and test the UI.
 - **[Deployment](deploy/README.md):** Run Docker locally and release the app.
 - **[Tickets](docs/TICKETS.md):** Write and update tickets.
