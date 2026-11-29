@@ -14,9 +14,11 @@ import {
   Typography,
 } from '@mui/material';
 import { useLocation, useNavigate } from 'react-router';
+import useSession from '../../hooks/authentication/useSession';
 
 export default function AppNavigationDrawer({ open, setOpen, onOpenSettings }) {
   const navigate = useNavigate();
+  const { accessToken } = useSession();
   const location = useLocation();
   const isDiary = location.pathname === '/' || location.pathname === '/diary';
 
@@ -110,18 +112,20 @@ export default function AppNavigationDrawer({ open, setOpen, onOpenSettings }) {
             Nutrition and activity, mapped clearly.
           </Typography>
         </Box>
-        <Box sx={{ pb: 'env(safe-area-inset-bottom)' }}>
-          <Divider sx={{ mx: 2 }} />
-          <ListItemButton
-            component="button"
-            aria-haspopup="dialog"
-            onClick={onOpenSettings}
-            sx={{ width: '100%', minHeight: 48, px: 2.5, color: 'var(--surface-text)' }}
-          >
-            <ListItemText primary="Settings" />
-            <SettingsIcon fontSize="small" />
-          </ListItemButton>
-        </Box>
+        {accessToken && (
+          <Box sx={{ pb: 'env(safe-area-inset-bottom)' }}>
+            <Divider sx={{ mx: 2 }} />
+            <ListItemButton
+              component="button"
+              aria-haspopup="dialog"
+              onClick={onOpenSettings}
+              sx={{ width: '100%', minHeight: 48, px: 2.5, color: 'var(--surface-text)' }}
+            >
+              <ListItemText primary="Settings" />
+              <SettingsIcon fontSize="small" />
+            </ListItemButton>
+          </Box>
+        )}
       </Box>
     </Drawer>
   );
