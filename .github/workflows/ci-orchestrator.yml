@@ -158,3 +158,24 @@ jobs:
         env:
           RESULT: ${{ needs.branch-rules.result }}
         run: test "$RESULT" = success
+
+  result:
+    name: Required CI
+    needs: [lints, tests, codeql, dependency-vulnerability, dependency-malware, secrets, code-review, build-review, security-review, auto-merge]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out the shared CI result validator
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          repository: VanillaIceCube/infrastructure
+          ref: main
+          path: policy
+          persist-credentials: false
+      - name: Require independent gates and applicable reviews
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+          CI_CHECK_PROFILE: application
+        run: node policy/.github/scripts/validate-ci-results.js
