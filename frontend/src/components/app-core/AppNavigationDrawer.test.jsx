@@ -23,6 +23,15 @@ function DrawerHarness({ onOpenChange }) {
 }
 
 describe('AppNavigationDrawer', () => {
+  test('omits account settings when signed out on /login/', () => {
+    sessionStorage.clear();
+    renderWithProviders(<AppNavigationDrawer open setOpen={vi.fn()} />, {
+      routeEntries: ['/login/'],
+    });
+    expect(screen.getByRole('navigation')).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Settings' })).not.toBeInTheDocument();
+  });
+
   test.each(['/', '/cleanup04-check/'])('loads its logo within Vite base %s', (base) => {
     vi.stubEnv('BASE_URL', base);
     renderWithProviders(<AppNavigationDrawer open setOpen={vi.fn()} />);

@@ -53,6 +53,7 @@ user IDs cannot select another account. REST JWTs cannot call MCP.
 
 - `macromapper:read` is required and the only default grant. It reads accessible
   foods and the account's meals, totals, proposals and notifications.
+- `macromapper:settings` permits reading and updating your account settings from a connected client. Existing connections require fresh consent.
 - `macromapper:write` delegates creation, edits and permanent deletion to the
   client, with the same validation and ownership rules as the application.
 - `macromapper:estimate` separately permits paid AI estimates. It also requires
@@ -67,7 +68,7 @@ Paid work reserves the request before contacting the provider and releases datab
 
 ### Available capabilities
 
-The registry exposes 16 tools covering 19 closed mutation actions. Use
+The registry exposes 18 tools covering 20 closed mutation actions. Use
 `food_item_id` for catalog food references in meal items and composite components.
 Call `operation_schema(action)` before a change to get allowed fields, required
 values, bounds, scopes, `execution_tool`, `requires_confirmation` and the compatibility
@@ -86,6 +87,7 @@ application's writable serializers.
 | Meals | `meal_diary`, `get_meal`, `nutrition_totals` | Create named meals/drafts; edit fields or replace items through `meal.update`/`meal.draft_update` | Delete |
 | Proposals | `list_proposals` (summaries), `get_proposal` (current-item pages) | Edit fields/items; accept a reviewed proposal into a new meal | Delete |
 | Paid estimation | Read proposals before acceptance | All four estimate/follow-up/adjustment actions, with separate estimate scope | None by default; optional preparation remains available |
+| Account settings | `get_settings` | `update_settings` with a request UUID and an empty settings object | — |
 | Notifications | `list_notifications`, `get_notification` | Read/unread flags; mark all current entries read | Delete one or clear the prepared selection; later arrivals are excluded |
 
 `execute_change(request_id, action, changes, target_id?)` accepts only this closed
@@ -97,9 +99,9 @@ of the meal/proposal itself. Only `food.archive`, `meal.delete`, `proposal.delet
 `notification.delete` and `notification.clear_all` require app approval. Unknown
 actions fail closed until their execution policy is explicitly reviewed.
 
-`prepare_change(request_id, action, changes, target_id?)` handles the 15 nonpaid
-actions with read/write access, including optional stronger protection for a routine
-action. A UUID already prepared must complete that approval flow; calling either
+`prepare_change(request_id, action, changes, target_id?)` handles the 16 nonpaid
+actions. The settings action requires read and settings access. Other actions
+require read and write access. Routine actions can request optional app approval. A UUID already prepared must complete that approval flow; calling either
 direct tool cannot downgrade it. `prepare_paid_change` optionally prepares paid work
 with read/write/estimate access. Their action enums are disjoint. Preparation
 creates private state without business changes or provider calls, returning an
@@ -224,7 +226,7 @@ Verify the saved client and callback in Django admin, including after a duplicat
 
 ### Connect and choose permissions
 
-The shipped manifest requests only `macromapper:read`. To offer edits, add `macromapper:write` to `baseScopes`. Paid estimates also require `macromapper:estimate`. Update the listing to describe the added capabilities and obtain fresh consent. Refreshing a token cannot expand its scopes. [Client manifest](chatgpt/mcp.json) · [Actions requiring app approval](#available-capabilities)
+The shipped manifest requests only `macromapper:read`. To offer edits, add `macromapper:write` to `baseScopes`. Account settings require the optional `macromapper:settings` scope. Paid estimates also require `macromapper:estimate`. Update the listing to describe the added capabilities and obtain fresh consent. Refreshing a token cannot expand its scopes. [Client manifest](chatgpt/mcp.json) · [Actions requiring app approval](#available-capabilities)
 
 Sign in with the MacroMapper account and review each requested permission at `/connections/authorize`. Use **Connected Apps** in the profile menu (`/connections`) to revoke the grant.
 

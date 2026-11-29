@@ -1,4 +1,5 @@
 import CloseIcon from '@mui/icons-material/Close';
+import SettingsIcon from '@mui/icons-material/Settings';
 import RestaurantMenuIcon from '@mui/icons-material/RestaurantMenu';
 import {
   Box,
@@ -13,9 +14,11 @@ import {
   Typography,
 } from '@mui/material';
 import { useLocation, useNavigate } from 'react-router';
+import useSession from '../../hooks/authentication/useSession';
 
-export default function AppNavigationDrawer({ open, setOpen }) {
+export default function AppNavigationDrawer({ open, setOpen, onOpenSettings }) {
   const navigate = useNavigate();
+  const { accessToken } = useSession();
   const location = useLocation();
   const isDiary = location.pathname === '/' || location.pathname === '/diary';
 
@@ -50,60 +53,79 @@ export default function AppNavigationDrawer({ open, setOpen }) {
       <Box
         sx={{
           width: { xs: 280, sm: 320 },
-          minHeight: '100%',
+          height: '100%',
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column',
         }}
         role="navigation"
       >
-        <Stack
-          direction="row"
-          sx={{
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            p: 2,
-          }}
-        >
+        <Box sx={{ flex: 1, overflowY: 'auto' }}>
           <Stack
             direction="row"
-            spacing={1.25}
             sx={{
               alignItems: 'center',
+              justifyContent: 'space-between',
+              p: 2,
             }}
           >
-            <Box
-              component="img"
-              src={`${import.meta.env.BASE_URL}macromapper-mark.png`}
-              alt=""
-              sx={{ width: 34, height: 34 }}
-            />
-            <Typography variant="h5" sx={{ fontWeight: 650, color: 'var(--surface-text)' }}>
-              MacroMapper
-            </Typography>
-          </Stack>
-          <IconButton
-            aria-label="close navigation"
-            onClick={() => setOpen(false)}
-            sx={{ color: 'var(--surface-text)' }}
-          >
-            <CloseIcon />
-          </IconButton>
-        </Stack>
-        <Divider sx={{ mx: 2 }} />
-        <List sx={{ px: 1.5, pt: 2 }}>
-          <ListItemButton onClick={goDiary} selected={isDiary} sx={navigationItemStyles(isDiary)}>
-            <ListItemIcon
+            <Stack
+              direction="row"
+              spacing={1.25}
               sx={{
-                color: isDiary ? 'var(--atlas-forest)' : 'var(--muted-text)',
-                minWidth: 40,
+                alignItems: 'center',
               }}
             >
-              <RestaurantMenuIcon />
-            </ListItemIcon>
-            <ListItemText primary="Meal diary" />
-          </ListItemButton>
-        </List>
-        <Typography variant="body2" sx={{ px: 2.5, py: 2, color: 'var(--muted-text)' }}>
-          Nutrition and activity, mapped clearly.
-        </Typography>
+              <Box
+                component="img"
+                src={`${import.meta.env.BASE_URL}macromapper-mark.png`}
+                alt=""
+                sx={{ width: 34, height: 34 }}
+              />
+              <Typography variant="h5" sx={{ fontWeight: 650, color: 'var(--surface-text)' }}>
+                MacroMapper
+              </Typography>
+            </Stack>
+            <IconButton
+              aria-label="close navigation"
+              onClick={() => setOpen(false)}
+              sx={{ color: 'var(--surface-text)' }}
+            >
+              <CloseIcon />
+            </IconButton>
+          </Stack>
+          <Divider sx={{ mx: 2 }} />
+          <List sx={{ px: 1.5, pt: 2 }}>
+            <ListItemButton onClick={goDiary} selected={isDiary} sx={navigationItemStyles(isDiary)}>
+              <ListItemIcon
+                sx={{
+                  color: isDiary ? 'var(--atlas-forest)' : 'var(--muted-text)',
+                  minWidth: 40,
+                }}
+              >
+                <RestaurantMenuIcon />
+              </ListItemIcon>
+              <ListItemText primary="Meal diary" />
+            </ListItemButton>
+          </List>
+          <Typography variant="body2" sx={{ px: 2.5, py: 2, color: 'var(--muted-text)' }}>
+            Nutrition and activity, mapped clearly.
+          </Typography>
+        </Box>
+        {accessToken && (
+          <Box sx={{ pb: 'env(safe-area-inset-bottom)' }}>
+            <Divider sx={{ mx: 2 }} />
+            <ListItemButton
+              component="button"
+              aria-haspopup="dialog"
+              onClick={onOpenSettings}
+              sx={{ width: '100%', minHeight: 48, px: 2.5, color: 'var(--surface-text)' }}
+            >
+              <ListItemText primary="Settings" />
+              <SettingsIcon fontSize="small" />
+            </ListItemButton>
+          </Box>
+        )}
       </Box>
     </Drawer>
   );
