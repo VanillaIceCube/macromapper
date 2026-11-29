@@ -29,16 +29,11 @@ For Docker hot reload, follow the [deployment guide](../deploy/README.md).
 
 ## ⚙️ Configuration
 
-Production (`DJANGO_DEBUG=0`) requires an explicit nonblank `DJANGO_SECRET_KEY`.
-Static files use Django's default storage and the retained WhiteNoise middleware.
-
-Local runs load ignored `backend/.env`. The database defaults to
-`backend/db.sqlite3`; set `DJANGO_SQLITE_PATH` to use another local database.
-Use `config/settings.py` for current defaults.
+Local runs load `backend/.env` and use `backend/db.sqlite3` unless `DJANGO_SQLITE_PATH` overrides it. WhiteNoise serves static files. [Django settings](config/settings.py)
 
 | Setting | Purpose |
 | --- | --- |
-| `DJANGO_SECRET_KEY`, `DJANGO_DEBUG` | Stable local signing key and debug mode; use a private key and disable debug in production. |
+| `DJANGO_SECRET_KEY`, `DJANGO_DEBUG` | A stable local key keeps sessions valid across restarts. Production requires a nonblank secret with `DJANGO_DEBUG=0`. |
 | `DJANGO_ALLOWED_HOSTS` | Comma-separated accepted hosts. |
 | `DJANGO_CORS_ALLOWED_ORIGINS`, `DJANGO_CSRF_TRUSTED_ORIGINS` | Explicit frontend origins, including the port during development. |
 | `DJANGO_FRONTEND_BASE_URL` | Browser redirects and password-reset links. |
@@ -65,41 +60,7 @@ Blank-name meal saves fall back to a sequential name if generation fails.
 
 ### Authentication API
 
-Registration, login and reset preserve passwords exactly, including leading and
-trailing spaces. Request serializers reject malformed credential/link types with
-HTTP 400; email addresses are trimmed and normalized. Registration returns an
-explicit client error for duplicate identities and rolls back account creation,
-required onboarding and session creation together if any step fails. Recovery
-responses remain generic for valid email-shaped input.
-
-- `POST /auth/register/`
-  - Body: `email`, `password`, and optional `username`
-  - Returns: `access`, `refresh`, `username`, `email`, and a success message
-- `POST /auth/login/`
-  - Body: `email`, `password`
-  - Returns: `access`, `refresh`, `username`, and `email`
-- `POST /auth/refresh/`
-  - Body: `refresh`
-  - Returns a new access token
-- `POST /auth/forgot-password/`
-  - Body: `email`
-  - Always returns a generic success response for valid email-shaped input
-- `POST /auth/reset-password/`
-  - Body: `uid`, `token`, `password`
-
-REST views and MCP tools use the same actor-scoped operations: catalog queries
-and personal writes in `apps/foods/services.py`, diary queries/writes in
-`apps/meals/services.py`, proposal operations and reviewed draft saving in
-`apps/estimates/services.py`, and recipient activity operations in
-`apps/notifications/services.py`. These entrypoints recheck ownership and own
-transactions; serializers validate boundary fields and delegate their writes.
-Shared business behavior uses the owning app's `services` module. Proposal
-follow-ups and ingredient edits live in `apps/estimates/services.py`.
-MCP executes additions, ordinary edits (including item replacements) and paid AI
-directly under their scopes; only archive/deletion requires separate JWT-authenticated app approval
-before consuming the exact action with current OAuth authorization. Automatic
-request-UUID protection, provider-wait guards and bounded receipts remain; MCP
-does not construct REST requests or invoke viewsets.
+MacroMapper uses the template’s five account endpoints under `/auth/` for registration, login, token refresh and password recovery. Protected requests send `Authorization: Bearer <accessToken>`. [Local routes](apps/authentication/urls.py) · [Request and response fields](https://github.com/VanillaIceCube/fullstack-template/blob/main/backend/README.md#-authentication-api)
 
 <a id="-food-catalog-api"></a>
 
@@ -324,7 +285,7 @@ Resend uses a 10-second timeout by default. A timeout can follow provider accept
 
 ## 🔌 MCP integration
 
-MacroMapper’s MCP registry calls the same actor-scoped catalog, diary and proposal services as the REST API. The MCP guide owns tool permissions, app approval and client registration. [MCP guide](apps/mcp/README.md)
+REST views and MCP tools share actor-scoped services for catalog and personal foods, diary entries, estimate proposals and recipient notifications. These services recheck ownership and commit writes. Serializers validate request fields. The MCP guide lists scopes, retry behavior and which actions require app approval. [Food services](apps/foods/services.py) · [Diary services](apps/meals/services.py) · [Estimate services](apps/estimates/services.py) · [Notification services](apps/notifications/services.py) · [MCP tools](apps/mcp/README.md#application-tools)
 
 <a id="checks"></a>
 

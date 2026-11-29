@@ -37,27 +37,11 @@ Vite listens on local port 3000. The Docker profile also sets the application ho
 
 ## ⚙️ Configuration
 
-`VITE_API_BASE_URL` controls the API origin. Leave it blank for production same-origin
-requests; client-side settings must contain no secrets. The build output is
-`dist/`.
+`VITE_API_BASE_URL` sets the API origin. An unset value in native development uses `http://localhost:8000`. An explicitly empty value uses the page’s origin. Development Compose sets it at runtime. Production Docker builds compile an empty value into `dist/`. Treat all Vite variables as public.
 
-Development Compose supplies `VITE_API_BASE_URL` through its `environment`
-settings. Production Docker builds pass the matching build argument, which is
-compiled into the static assets; a blank value selects same-origin requests.
-Local `.env` files are excluded from Docker build contexts.
+Set `VITE_MCP_ENABLED=1` to show Connected Apps and the consent routes. Match `DJANGO_MCP_ENABLED` on the backend. Local Compose sets both from the backend flag. With direct npm development, set the frontend flag before starting Vite. The production image enables it by default.
 
-`docker/nginx.conf` sets backend proxy headers once and groups routes with the
-same behavior. Slash redirects, SPA deep links and consent-page headers stay
-explicit. The API keeps its longer timeout in a separate location.
-
-For direct `npm` development, an unset API origin uses `http://localhost:8000`.
-An explicit shell value overrides that default; an explicit blank uses same-origin.
-Vite's `base` setting supplies `%BASE_URL%` for HTML assets and
-`import.meta.env.BASE_URL` for the router basename and shell, drawer and authentication logos.
-Production uses domain-root routes; a subdirectory also needs matching server and API routing.
-The API origin is separate
-from both settings. Development uses port 3000; production Nginx serves the static
-build and preserves SPA deep links.
+Vite’s `base` sets the router and asset prefix independently of the API origin. Production serves the app at the domain root. Nginx serves deep links through the SPA fallback. A subdirectory deployment also needs matching server and API routes. The API location has a longer read timeout for estimates. [Frontend Nginx routes](docker/nginx.conf)
 
 ## 🗺️ Routes and behavior
 
@@ -134,10 +118,7 @@ The meal editor shows sources and verification per nutrient. Show an official pa
 
 The session store owns tokens and account identity in `sessionStorage`. Protected requests refresh once. Invalid credentials clear the session, and transient failures keep it available for retry. Guard pending requests and notifications against logout or an account change. [Session store](src/services/authentication/sessionState.js) · [Shared session behavior](https://github.com/VanillaIceCube/fullstack-template/blob/main/frontend/README.md#-sessions-and-connections)
 
-Optional consent and Connected Apps use `VITE_MCP_ENABLED=1`. Preserve JWT-only
-consent and validated return paths. See the [MCP guide](../backend/apps/mcp/README.md#framework).
-The production Dockerfile enables this build argument by default; raw Vite
-development remains opt-in. Enabling the UI does not register a client or grant.
+Connection login preserves only validated local return paths. [Consent and tool permissions](../backend/apps/mcp/README.md#framework)
 
 The action-review page loads the preview with the signed-in user's JWT. It renders the preview as text, requires an explicit decision and keeps the signed ticket out of the URL. Open it in a top-level window. [Connection pages](src/pages/connections/Connections.jsx)
 
@@ -250,29 +231,9 @@ or paid estimates.
 
 ## 🧪 Checks
 
-Use the real router and Material UI controls to exercise navigation, session changes and keyboard behavior. Folder-specific test placement and exceptions live in the [frontend architecture guide](../docs/ARCHITECTURE.md#frontend).
+Use the real router and Material UI controls for keyboard, session and startup checks. For nutrition changes, test known and unavailable values, editable portions and composite calorie-only editing. Adapter tests cover individual meal-item conversions. The public API test covers workflows across modules. [Startup test](src/index.test.jsx) · [Meal-item workflow tests](src/domain/meal-item/index.test.js) · [Test placement](../docs/ARCHITECTURE.md#frontend)
 
-Direct shell and nutrition component tests cover accessible headings, keyboard
-form submission, known versus unavailable nutrient values, editable inputs and
-composite calorie-only editing. Meal-item adapter and tree tests own their focused
-cases; `domain/meal-item/index.test.js` retains cross-module public API workflows.
-
-The session store and hooks have direct race/reactivity coverage, with request-client
-and real application tests covering refresh, account changes and auth feedback.
-Nutrient definitions, the nutrition re-export entry point and `theme.js` are
-exercised through calculation, presentation and real themed component tests;
-avoid duplicate suites that merely copy metadata, exports or style declarations.
-
-`src/index.test.jsx` boots the real entry point, React root and application in
-jsdom, then checks the signed-out login route and usable form without private API
-requests or uncaught startup errors. It unmounts the real root and restores test
-state afterward. Tests render the actual Material UI controls and use the Vitest
-matchers from Testing Library.
-
-`npm run build` runs strict lint before Vite's production build. Use
-`npm run lint:fix` to apply available lint fixes.
-
-From `frontend/`:
+Run these from `frontend/`. The production build also runs strict lint. Use `npm run lint:fix` to apply available fixes.
 
 ```powershell
 npm test

@@ -1,6 +1,6 @@
-# Working in MacroMapper
+# 🥗 Working in MacroMapper
 
-## Scope and ownership
+## 🧭 Scope and ownership
 
 Notoli and MacroMapper are sister apps in JudeVerse. Both are implementations of FullStackTemplate. Notoli owns boards, lists, and collaboration. MacroMapper owns food, meal estimates, and the nutrition diary. Each app owns its product data, credentials, authorization, and app-specific MCP tools.
 
@@ -10,7 +10,7 @@ Notoli and MacroMapper are sister apps in JudeVerse. Both are implementations of
 
 In this repository, keep food identity, meal estimates, nutrition history, and diary behavior in MacroMapper. Compare shared account, frontend, and MCP changes with Notoli and the template.
 
-## Working agreements
+## 🤝 Working agreements
 
 ### Human-first engineering
 
@@ -39,7 +39,7 @@ Write code that a human maintainer can read, debug, and own. A reviewer should b
 - Follow the boundaries in [ARCHITECTURE.md](docs/ARCHITECTURE.md). When a requested change moves ownership, changes which components depend on each other, or alters a documented flow, identify affected consumers and update the architecture and implementation in the same PR. Surface consequential design decisions for owner review.
 - Keep the owning guide current. For changes affecting users, contributors, or operators, update [CHANGELOG.md](CHANGELOG.md) in the same PR and describe the effect on the reader. Use the existing date or add one newest-first, with nonempty Added, Fixed, Changed, and Removed groups in that order.
 
-## Repository constraints
+## 📌 Repository constraints
 
 - Keep manual food and diary operations available without an AI key. Preserve editable drafts, nutrition sources, confidence, and historical snapshots. Keep frontend domain logic independent of React.
 - Keep paid estimation behind the app’s scopes and durable reservation. Preserve one-use approvals for removals, request receipts, and atomic publication. Mock provider calls in tests. [MCP contract](backend/apps/mcp/README.md)
@@ -47,7 +47,7 @@ Write code that a human maintainer can read, debug, and own. A reviewer should b
 - Start shared MCP framework changes in FullStackTemplate and verify adoption in each affected app. Use the [shared rollout policy](docs/MAINTENANCE.md#scope-and-ownership).
 - Change shared release code in Infrastructure, then synchronize the pinned revision in `deploy/production/app.json`. Promote an exact reviewed source through the existing owner-authorized release process. Keep host operations separate. Use disposable infrastructure for tests.
 
-## Where to work
+## 📁 Where to work
 
 - Changing food identity, portions, or saved nutrition? Read the [backend nutrition rules](backend/README.md#-nutrition-rules).
 - Changing REST APIs, authentication, email, or persistence? Read the [backend guide](backend/README.md). For connector behavior and permissions, use the [MCP guide](backend/apps/mcp/README.md).
@@ -55,11 +55,11 @@ Write code that a human maintainer can read, debug, and own. A reviewer should b
 - For local Docker and production releases, use the [deployment guide](deploy/README.md).
 - For reviewer credentials and repository settings use [GitHub setup](docs/SETUP.md). For check names, CI behavior, and troubleshooting use the [workflow guide](docs/WORKFLOWS.md).
 
-## Ticket workflow
+## 🎟️ Ticket workflow
 
 Use the existing ticket when it covers the task. Keep its description, fields, and links current as decisions are made or the implementation changes. Follow the [ticket guide](docs/TICKETS.md) for status changes and closure.
 
-## Verification
+## 🧪 Verification
 
 - After an authorized production deployment, the DigitalOcean Docker Agent can help verify what is running. Compare the observed application image digest with the release record and check the readiness evidence relevant to the ticket. Record what was observed alongside the deployed revision and the acceptance checks.
 - From the repo root, `uv run --locked --project backend python backend/manage.py test backend` runs full Django test discovery. For backend changes, run the relevant tests and Ruff checks in the [backend guide](backend/README.md). Exercise both MCP profiles for connector changes.

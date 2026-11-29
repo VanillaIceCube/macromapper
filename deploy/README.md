@@ -142,13 +142,7 @@ If needed, add `127.0.0.1 macromapper.localhost` to your local hosts file.
 
 ### Local estimation key
 
-Set `MACROMAPPER_OPENAI_API_KEY` in ignored `deploy/.env` to the
-`Local · Application · AI Estimate` key from `MacroMapper Development`, then
-recreate the backend. Console email and catalog-only work need no provider key.
-The example keeps a 45-second local AI budget; the backend allows at most 110
-seconds, leaving room inside the 120-second proxy timeout. Production uses a
-separate key and private release inputs. See the
-[credential guide](../docs/SETUP.md#application-credentials).
+Set `MACROMAPPER_OPENAI_API_KEY` in ignored `deploy/.env` and recreate the backend. The local example allows 45 seconds per estimate. Catalog and manual diary work need no key. [Development and production keys](../docs/SETUP.md#application-credentials)
 
 <a id="vite-build-interface"></a>
 
@@ -156,63 +150,24 @@ separate key and private release inputs. See the
 
 ### MCP integration
 
-The app-owned connector is opt-in locally. Set `DJANGO_MCP_ENABLED=1` in
-`deploy/.env` and recreate development containers or rebuild the HTTPS stack.
-Compose applies the same flag to `VITE_MCP_ENABLED`, so the UI and backend agree.
-Template supplies sample tools; MacroMapper supplies domain tools.
+Set `DJANGO_MCP_ENABLED=1` in `deploy/.env`. Compose also sets `VITE_MCP_ENABLED`. Recreate the development containers or rebuild the HTTPS stack to apply the change.
 
-Both profiles supply matching MCP/backend origins. Direct development serves
-ASGI with no trusted proxy. ChatGPT connection testing requires a reachable HTTPS
-origin or secure tunnel with consistent issuer, allowed host and CSRF origin;
-`.localhost` itself is workstation-only. Keep local test databases and client
-registrations separate from production. See the
-[MCP framework and app guide](../backend/apps/mcp/README.md).
-
+To connect ChatGPT, use a publicly reachable HTTPS origin or tunnel. Match the issuer, allowed host and CSRF origin to that URL, and use a local test database and client registration. [MCP setup](../backend/apps/mcp/README.md)
 
 ### Development dependency reproducibility
 
-Both backend Dockerfiles install uv using isolated, binary-only pip with reviewed
-SHA-256 hashes from [PyPI's uv 0.13.8 release](https://pypi.org/pypi/uv/0.13.8/json).
-The allowlist covers every platform in the pinned Python image: Linux amd64,
-arm/v7, arm64/v8, 386 and ppc64le. Unlisted artifacts, altered wheels and source
-distributions fail installation. Requirements are passed through stdin; update
-the version and all compatible wheel hashes together after artifact verification.
+Build from the `backend/` and `frontend/` contexts. Each Dockerfile in their `docker/` subdirectories has a matching `.dockerignore` whose paths are relative to the context. Update the production and development image digests together and verify them with a disposable build. When updating uv, verify its wheel hashes for every platform in the pinned Python image. [Backend Dockerfiles](../backend/docker/) · [Frontend Dockerfiles](../frontend/docker/)
 
-Development images pin reviewed multi-platform Node 26 and Python 3.12
-registry digests. Frontend production and development builders use the same
-immutable Node 26 digest. Refresh matching tags/digests together after registry
-verification and a disposable build/configuration check.
+Restart the backend after changing `uv.lock`. The development container runs `uv run --locked` against `/opt/venv`, outside the source mount. Development uses Uvicorn. Production uses one Uvicorn worker with MCP enabled, or one Gunicorn worker with four threads and a 120-second timeout with MCP disabled.
 
-Backend images use the reviewed Python 3.12 base and uv 0.13.8. The project
-lockfile supplies production dependencies; development includes the tooling group.
-The environment lives at `/opt/venv`, outside the source bind mount. Restart the
-backend after changing the lockfile so `uv run --locked` synchronizes dependencies.
-Host `.venv/` files are excluded from the image build. Conda is no longer required.
-Template and MacroMapper production startup selects Uvicorn when
-`DJANGO_MCP_ENABLED=1` and otherwise retains its app-owned Gunicorn profile.
-Notoli always uses Uvicorn. Local development uses Uvicorn in all three apps.
-
-Backend production/development Dockerfiles live in `backend/docker/`; frontend
-Dockerfiles and Nginx configuration live in `frontend/docker/`. Build contexts
-remain `backend/` and `frontend/`; Compose and CI select each Dockerfile explicitly.
-
-Both application contexts keep their Dockerfile-specific ignore files under
-`docker/`: `Dockerfile.dockerignore` and `Dockerfile.hotswap.dockerignore`. Docker
-selects the file matching the explicitly selected Dockerfile. Patterns remain
-relative to `backend/` or `frontend/`, and the frontend Nginx/entrypoint files
-remain included. There is no context-root `.dockerignore`.
-
-The frontend starts Vite directly with `npm start`. Source hot reload and the
-persistent `frontend_node_modules` volume remain. Dependency changes require a
-manual install in the running frontend container, followed by a restart:
+After changing `package-lock.json`, refresh the development stack’s `frontend_node_modules` volume and restart Vite:
 
 ```powershell
 docker compose --env-file deploy/.env -f deploy/compose.hotswap.yml exec -T frontend npm ci
 docker compose --env-file deploy/.env -f deploy/compose.hotswap.yml restart frontend
 ```
 
-If the frontend is stopped, use `run --rm --no-deps frontend npm ci` with the same
-Compose options, then start it again. Keep one dependency volume per checkout.
+If the frontend is stopped, use `run --rm --no-deps frontend npm ci` with the same Compose options, then start it. Keep the volume private to this checkout.
 
 ## 🚀 Production releases
 
@@ -249,70 +204,31 @@ python3 "$DEPLOY_PATH/incoming/$RELEASE_ID/release.py" \
 
 ### Production configuration
 
-[app.json](production/app.json) owns the app's services, container names, domain,
-environment, networks, database and readiness policy; [compose.yml](production/compose.yml)
-defines its two services. Common release and bundle code has no app-name branches.
-The gateway section describes this app's route networks and trusted peers.
-`gateway.allowed_networks`, when present, lists all approved gateway attachments;
-otherwise only this app's route networks are allowed. Unknown attachments and
-missing app routes fail preflight; approved companion routes may be absent.
-Infrastructure's `gateway/scripts/check_host.py` retains detailed full-host topology checks.
-`workflow.extra_env` adds only app-specific Actions inputs;
-all frontend builds use `VITE_API_BASE_URL=` for same-origin API requests.
-The `shared_source` field pins the reviewed Infrastructure commit. The release workflow checks its code, tests and rendered workflow against that revision.
+Set the services, domain, networks, database and readiness probes in [app.json](production/app.json). [compose.yml](production/compose.yml) defines the containers. The release workflow checks its launcher, tests and rendered workflow against the `shared_source` revision. Add app-specific Actions inputs under `workflow.extra_env`.
+
+Gateway preflight requires every app route network and rejects unknown attachments. List permitted companion networks in `gateway.allowed_networks`. An approved companion network may be absent.
+
+<a id="application-maintenance"></a>
 
 | GitHub Actions input | Values |
 | --- | --- |
 | Connection variables | `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_PATH` and the independently verified SSH host key fingerprint in `DEPLOY_HOST_FINGERPRINT`. `DEPLOY_PORT` defaults to `22`. |
-| Required secrets | `DEPLOY_SSH_KEY`, `DJANGO_SECRET_KEY`, `DJANGO_EMAIL_HOST_KEY` and `MACROMAPPER_OPENAI_API_KEY`. |
+| Required secrets | `DEPLOY_SSH_KEY`, `DJANGO_SECRET_KEY`, `DJANGO_EMAIL_HOST_KEY` and `MACROMAPPER_OPENAI_API_KEY`. [Estimation key setup and rotation](../docs/SETUP.md#application-credentials) |
 | Required email variables | `DJANGO_DEFAULT_FROM_EMAIL` and `DJANGO_EMAIL_BACKEND`. Select `anymail.backends.resend.EmailBackend` or `django.core.mail.backends.smtp.EmailBackend`. |
 | Optional SMTP variables | `DJANGO_EMAIL_HOST` (`smtp.resend.com`), `DJANGO_EMAIL_PORT` (`587`), `DJANGO_EMAIL_USE_TLS` (enabled) and `DJANGO_EMAIL_HOST_USER` (`resend`). |
 | Email timeout | `DJANGO_EMAIL_TIMEOUT` defaults to 10 seconds for both SMTP and the Resend API. |
 
-The bundle builder applies required, default and fixed settings from `app.json`;
-incompatible explicit overrides of fixed production settings fail. Debug is off,
-hosts/origins are explicit and the database target is `/backend/db.sqlite3`.
-Both apps and the template use domain-root routes, without a configurable Django
-path prefix: frontend `/`, authentication `/auth/`, admin `/admin/`, APIs `/api/`.
-Environment values use single-line raw env files, preserving literal dollar
-signs, hashes and quotes. Keep credentials out of Git, public artifacts, Vite
-variables and logs. Keep release bundles private.
+Production disables debug, sets explicit hosts and origins, mounts SQLite at `/backend/db.sqlite3` and builds the frontend with an empty `VITE_API_BASE_URL` for same-origin requests. Serve `/`, `/auth/`, `/admin/` and `/api/` at the domain root. The bundle builder rejects overrides of fixed settings. Keep the release bundle private. Its raw env file preserves dollar signs, hashes and quotes in single-line values.
 
-MacroMapper domain: `macromapper.judeandrewalaba.com`; Compose service, container
-and image names: `macromapper-backend` / `macromapper-frontend`. Both services
-join `macromapper-ingress` and `macromapper_default`; the exact trusted gateway
-peer is `172.20.0.3`. Notoli's separate networks and trusted peer remain under
-Infrastructure's host topology checks rather than this app's release policy.
+`macromapper.judeandrewalaba.com` uses `macromapper-backend` and `macromapper-frontend` on `macromapper-ingress` and `macromapper_default`. The trusted gateway peer is `172.20.0.3`.
 
-Optional `OPENAI_MEAL_ESTIMATION_MODEL` and `OPENAI_MEAL_ESTIMATION_TIMEOUT`
-default to `gpt-5.6-luna` and a 110-second total AI budget in app policy. The timeout must
-be greater than zero and at most 110 seconds; it covers sequential provider calls,
-with SDK retries disabled. The production Docker image selects one Uvicorn ASGI worker when MCP is enabled;
-its disabled branch uses one Gunicorn worker with four request threads and a
-120-second liveness timeout. Local development Compose uses Uvicorn reload.
-These server choices preserve the same application AI budget. At most two SDK calls run at once;
-timed-out calls retain their slots until they finish, and excess AI requests
-return a safe JSON 503. See [backend behavior](../backend/README.md).
+`OPENAI_MEAL_ESTIMATION_MODEL` defaults to `gpt-5.6-luna`. `OPENAI_MEAL_ESTIMATION_TIMEOUT` accepts a positive budget of up to 110 seconds and defaults to 110. The local and production proxies allow 120 seconds. Confirm the Infrastructure vhost and the effective Cloudflare timeout support that budget before rollout. [Backend estimate behavior](../backend/README.md#-configuration) · [Cloudflare connection limits](https://developers.cloudflare.com/fundamentals/reference/connection-limits/)
 
-The Infrastructure MacroMapper backend vhost must have `proxy_read_timeout 120s`
-to avoid its former 60-second default terminating estimates. This gateway change
-belongs to the separately authorized Infrastructure release; deploy it before
-the app change. The local frontend/standalone proxies use the same 120-second
-API read limit. The 110-second AI budget leaves response headroom within the gateway limit.
-Confirm the zone's effective [Cloudflare proxy read timeout](https://developers.cloudflare.com/fundamentals/reference/connection-limits/)
-during rollout. Verify a delayed estimate
-and an ordinary authenticated API read concurrently, then a controlled timeout
-returning JSON 503 without a worker restart or late proposal write.
+During release verification, run a delayed estimate alongside an authenticated API read. A controlled provider timeout should return JSON 503, leave the worker running and create no late proposal.
 
 ### Production MCP
 
 The production MCP profile uses MacroMapper’s issuer. Check that authorization-server and protected-resource discovery return JSON with the exact app-origin issuer and `/mcp` resource. An unauthenticated MCP request must return 401 with the app’s resource metadata challenge. Client registration, owner consent, and plugin installation are separate from a launch. See the [app MCP guide](../backend/apps/mcp/README.md).
-
-### Application maintenance
-
-The repository Actions secret `MACROMAPPER_OPENAI_API_KEY` supplies the production estimation credential. It takes effect on the next authorized app deployment. Keep credentials out of browser settings and confirm all active consumers have switched before revoking the previous key. [Credential rotation](../docs/SETUP.md#application-credentials)
-
-Catalog corrections require explicit food IDs and source evidence. Preserve immutable versions, component references, diary snapshots and proposal history. Missing nutrients must remain distinguishable from zero.
 
 ## 🧪 Verification and recovery
 

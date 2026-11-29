@@ -4,16 +4,13 @@ MacroMapper exposes catalog, diary and meal-proposal tools through an account-bo
 
 ## 🧭 Structure
 
-| Folder | Responsibility |
+| Folder | What it owns |
 | --- | --- |
-| [`framework/`](framework/) | OAuth, transport and ASGI lifecycle shared across the three apps. |
-| [`tools/`](tools/) | This app’s registry, tools and permissions. |
-| [`chatgpt/`](chatgpt/) | Connection manifests, branding and artwork. |
+| [`framework/`](framework/) | [Shared OAuth and transport](#framework) |
+| [`tools/`](tools/) | [Application tools and permissions](#application-tools) |
+| [`chatgpt/`](chatgpt/) | [Connection manifests and branding](#chatgpt) |
 
-- [Shared framework](#framework)
-- [Application tools](#application-tools)
-- [ChatGPT connection and branding](#chatgpt)
-- [Checks](#-checks)
+See the [MCP file-placement guide](../../../docs/ARCHITECTURE.md#mcp) when adding a module and [Checks](#-checks) when testing a change.
 
 <a id="framework"></a>
 
@@ -38,34 +35,13 @@ Set `DJANGO_FRONTEND_BASE_URL` to the browser origin and start Vite with `VITE_M
 
 ## 🧰 Application tools
 
-MacroMapper owns the tool registry and permissions. The registry dispatches into the app’s existing services. [Tool registry](tools/server.py) · [Permissions](tools/permissions.py)
-
-For food identity, portions and evidence statuses returned by tools, use the [backend nutrition rules](../../README.md#-nutrition-rules).
-
-The REST API and these tools call the same actor-scoped catalog, diary, proposal
-and notification operations directly. The MCP boundary validates serializer
-inputs with an actor context, keeps OAuth, automatic duplicate protection and live state checks, and formats
-bounded results; it does not construct REST requests or invoke viewsets.
+The tool registry validates inputs, rechecks the caller’s OAuth grant and calls the same actor-scoped services as the REST API. It returns bounded results and records mutations so a retry can recover the first outcome. [Tool registry](tools/server.py) · [Permissions](tools/permissions.py) · [Backend nutrition rules](../../README.md#-nutrition-rules)
 
 Existing grants remain valid after a tool update. Refresh discovery to see registry changes. Legacy pending confirmations without an execution receipt expire after five minutes. [Receipt migration](tools/migrations/0002_direct_execution_receipts.py)
 
-### Tool files
+<a id="tool-files"></a>
 
-The following paths are relative to [`tools/`](tools/).
-
-- `server.py`: a fresh registry, typed tool signatures, execution workers and sanitized transport errors.
-- `permissions.py`: local scopes, live OAuth principal checks and actor locking.
-- `operations.py`: closed mutation catalog, strict validation, writable-field discovery and domain dispatch.
-- `queries.py`: actor-scoped reads, catalog snapshots and adaptive detail pages.
-- `services.py`: authenticated read/mutation boundary, automatic request reservation, duplicate recovery and atomic outcome persistence.
-- `results.py`: bounded JSON formatting and truthful success receipts.
-- `schemas.py`, `models.py`, `migrations/`: typed wire contracts and MacroMapper-only preparations, execution receipts and actor locks.
-- `tests/`: domain access, discovery/errors, app approval/execution/replay, paid operations, result limits and HTTP contracts.
-
-The domain APIs live consistently in `foods/services.py`, `meals/services.py`,
-`estimates/services.py` and `notifications/services.py`. MCP `operations.py` owns tool validation
-and metadata, while those domain services own business changes for both transports.
-The services boundary performs real invocation work; no compatibility dispatch modules or re-export facade are retained.
+For a new mutation, declare its fields in `operations.py` and implement the business rule in the owning Django service. [Mutation definitions](tools/operations.py) · [Backend services](../../README.md#-mcp-integration)
 
 ### Access and permissions
 
@@ -83,35 +59,11 @@ user IDs cannot select another account. REST JWTs cannot call MCP.
   read/write access and a user-requested paid action; read access alone cannot spend
   provider credits. Tests mock providers and do not make paid requests.
 
-Additions, field/item-collection edits, read flags and paid AI execute directly
-under their granted scopes with durable UUID receipts/reservations. This delegates
-edit authority and, with estimate scope, provider spending to the connected client;
-a compromised client can misuse that authority. Only explicit archive/deletion
-actions must be prepared, reviewed
-in the trusted MacroMapper app, and then confirmed. The approval page requires
-the matching account's REST JWT; MCP bearers and session cookies cannot approve,
-even if they possess a preview ticket. The user explicitly approves the exact
-server-bound action, target, changes, current records/catalog, client and expiry.
-The signed five-minute ticket binds that complete preview to the verified app
-user. A compromised MCP client with write/estimate scopes cannot set approval.
-The old same-bearer `confirmed=True` handshake did not provide this trust
-separation. This verifies a separate app-user decision; it does not prove physical
-human presence or defend against compromised app credentials. Host consent/safety
-controls still apply. Read remains the only default scope; refresh cannot escalate
-grants. Revoke unwanted clients from Connected Apps.
+Ordinary edits and user-requested paid estimates can execute directly with the required scopes. Archiving or deleting a record requires preparation, approval in the signed-in MacroMapper app and confirmation. Approval uses the account’s REST JWT and a signed ticket bound to the exact preview. The MCP bearer and browser session cookie cannot approve a change.
 
-Preparations bind the exact token checksum, account, client, action, target,
-payload and catalog/target snapshot for five minutes, with at most ten pending
-actions per account. Approval and consumption each recheck live authorization,
-ownership and state under actor/record locks. Cancellation, expiry or changed
-state prevents execution. Private payloads are removed on consumption/cancellation,
-expiry checks and subsequent preparation cleanup; durable terminal UUIDs and
-receipts remain. Paid calls reserve once before provider I/O without database
-writer locks across the wait. Publication and receipt commit atomically after
-another live authorization/state check. These safeguards remain mandatory;
-approval does not waive CI or independent security findings. Catalog access
-retains existing visibility/ownership rules. Goals/activity and account credential
-management remain outside the registry.
+A preparation expires after five minutes. Each account can have ten pending. Approval and confirmation recheck the token, account, client, target, payload and current state under lock. A changed target, cancellation or expiry prevents execution. Cleanup discards the private payload and keeps the request UUID and receipt.
+
+Paid work reserves the request before contacting the provider and releases database locks during the wait. After a final permission and state check, publication and receipt commit together. The registry excludes goals, activity management and account credentials.
 
 ### Available capabilities
 
@@ -260,50 +212,21 @@ accounts, a predefined public OAuth client, and explicit consent.
 
 ### Consent and client setup
 
-The existing `/connections/authorize` page displays each requested permission;
-`/connections`, also in the profile menu, lists and revokes the signed-in user's
-connections. Consent uses the normal REST login, an account-bound signed ticket
-and explicit Allow/Cancel. OAuth credentials do not replace the website session.
-
-Deployment does not itself register clients, add a plugin or grant access.
-For separately authorized ChatGPT registration, the current
-[OpenAI redirect contract](https://developers.openai.com/plugins/build/auth#redirect-url)
-uses `https://chatgpt.com/connector_platform_oauth_redirect` when issuer
-identification is supported. This framework advertises
-`authorization_response_iss_parameter_supported=true` and includes the matching
-issuer in OAuth responses. The operator can register the public client explicitly:
+Use the predefined public client `macromapper-chatgpt` with S256 PKCE, token authentication method `none` and the app’s exact `/mcp` resource. Match the HTTPS callback shown in the client’s management page. From `backend/` in the enabled profile, register it using the exact reviewed URI:
 
 ```sh
-python manage.py createapplication public authorization-code --client-id macromapper-chatgpt \
+uv run --locked python manage.py createapplication public authorization-code --client-id macromapper-chatgpt \
   --name 'MacroMapper for ChatGPT' \
-  --redirect-uris 'https://chatgpt.com/connector_platform_oauth_redirect'
+  --redirect-uris '<exact HTTPS callback>'
 ```
 
-If the client's management page supplies a different exact URI, review it before
-changing the allowlist; do not guess older callback paths or add wildcards. The
-owner signs in using their ordinary MacroMapper account and reviews consent.
-Keep distinct client IDs when appropriate, S256 PKCE, one exact resource parameter
-and `token_endpoint_auth_method=none`. Verify the client in Django admin after registration. Duplicate IDs can leave an existing registration unchanged even if the command exits successfully. No dynamic client registration or loopback callback support
-is claimed. Live sign-in/tool acceptance remains separate from offline tests;
-registering a client does not install a plugin or issue a user grant.
+Verify the saved client and callback in Django admin, including after a duplicate-ID message. For issuer-identifying clients, the expected ChatGPT callback is `https://chatgpt.com/connector_platform_oauth_redirect`. [Redirect contract](https://developers.openai.com/plugins/build/auth#redirect-url)
 
 ### Connect and choose permissions
 
-The client ID is `macromapper-chatgpt`, with token authentication method `none`
-and S256 PKCE. This package requests `macromapper:read` only and advertises read
-access. It cannot perform writes or paid estimates with that grant.
+The shipped manifest requests only `macromapper:read`. To offer edits, add `macromapper:write` to `baseScopes`. Paid estimates also require `macromapper:estimate`. Update the listing to describe the added capabilities and obtain fresh consent. Refreshing a token cannot expand its scopes. [Client manifest](chatgpt/mcp.json) · [Actions requiring app approval](#available-capabilities)
 
-To intentionally build a broader variant, add `macromapper:write` to
-`baseScopes` in `mcp.json` for requested ordinary mutations. Paid estimates also
-require `macromapper:estimate`; both paths require per-action app approval. Review and
-update the listing capabilities and descriptions to match that variant before
-building, then obtain a new consent grant for its requested scopes. Existing
-grants cannot silently gain new scopes.
-
-Follow the [app MCP guide](#-consent-and-client-setup)
-for client registration, the exact callback, consent, tool coverage, and
-verification. Deployment does not register the client or install a plugin.
-No existing installed plugin or registered app identity is assumed here.
+Sign in with the MacroMapper account and review each requested permission at `/connections/authorize`. Use **Connected Apps** in the profile menu (`/connections`) to revoke the grant.
 
 <a id="-files"></a>
 
