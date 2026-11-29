@@ -96,8 +96,8 @@ For example, change a food's permitted serving options in `backend/apps/foods/po
 
 | Location | What belongs here |
 | --- | --- |
-| [deploy/](../deploy/) | Local Compose profiles and their common configuration. Edit `compose.hotswap.yml` for source-mounted development, `compose.yml` and `nginx.conf` for standalone HTTPS, and `.env.example` for public sample inputs. The local env and SQLite file are ignored. Workstation HTTPS certificates go in the ignored root `certs/`. [Local deployment guide](../deploy/README.md) |
-| [deploy/production/](../deploy/production/) | App-specific `app.json` declares services, exact trusted gateway, networks, private environment inputs, readiness and the Infrastructure revision. `compose.yml` describes MacroMapper's two production services. Update these for an app deployment contract change. [Production guide](../deploy/production/README.md) |
+| [deploy/](../deploy/) | Local Compose profiles and their common configuration. Edit `compose.hotswap.yml` for source-mounted development, `compose.yml` and `nginx.conf` for standalone HTTPS, and `.env.example` for public sample inputs. The local env and SQLite file are ignored. Workstation HTTPS certificates go in the ignored root `certs/`. Keep local and production instructions together in the [deployment guide](../deploy/README.md). |
+| [deploy/production/](../deploy/production/) | App-specific `app.json` declares services, exact trusted gateway, networks, private environment inputs, readiness and the Infrastructure revision. `compose.yml` describes MacroMapper's two production services. Update these for an app deployment contract change. [Production guide](../deploy/README.md#-production-releases) |
 | [deploy/tests/](../deploy/tests/) | Release tests, with shared cases synchronized from Infrastructure. |
 | [deploy/tests/unit/](../deploy/tests/unit/) | Isolated release guards, such as timeout handling and readiness outcomes. |
 | [deploy/tests/integration/](../deploy/tests/integration/) | Bundle, preflight, Compose and disposable Docker launch tests. MacroMapper's own enabled-profile and issuer expectations live in `test_mcp_app_policy.py`. |

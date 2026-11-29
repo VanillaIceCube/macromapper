@@ -12,6 +12,10 @@ All notable changes to this project are documented in this file.
 - Use a plain description for the [ticket body](docs/TICKETS.md).
 - Document optional production verification with the DigitalOcean Docker Agent.
 
+### Changed
+
+- Combine local Docker, production releases, verification and recovery in the [deployment guide](deploy/README.md).
+
 ## 2026-11-27
 
 ### Fixed

@@ -15,4 +15,4 @@ Flag shared changes in the owning repository and identify affected callers befor
 
 ## Updating the application pipelines
 
-Change this app’s triggers and permissions in the [CI caller](../.github/workflows/ci-orchestrator.yml). Preserve the job names used by the main branch ruleset. For release-tool updates, synchronize the reviewed Infrastructure revision in the app manifest and run the release parity check from the repository root. [Repository settings](SETUP.md) · [Release configuration](../deploy/production/README.md)
+Change this app’s triggers and permissions in the [CI caller](../.github/workflows/ci-orchestrator.yml). Preserve the job names used by the main branch ruleset. For release-tool updates, synchronize the reviewed Infrastructure revision in the app manifest and run the release parity check from the repository root. [Repository settings](SETUP.md) · [Release configuration](../deploy/README.md#production-configuration)

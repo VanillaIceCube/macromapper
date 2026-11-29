@@ -488,7 +488,7 @@ and subsequent cleanup. Refresh discovery for the 14-tool prepare/app-approve/
 confirm workflow. Existing grants remain valid but cannot replace action approval;
 reconnect only when a broader scope grant is needed.
 
-Verify the active backend’s trust configuration and discovery routes after launch. See [the production guide](../../../deploy/production/README.md).
+Verify the active backend’s trust configuration and discovery routes after launch. See [the production MCP checks](../../../deploy/README.md#production-mcp).
 
 <a id="-local-verification"></a>
 

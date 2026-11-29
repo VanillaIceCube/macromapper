@@ -2,7 +2,7 @@
 
 ## 💻 Local development
 
-Start the Docker development profile, migrate the local database and open `http://macromapper.localhost:3000`. The backend listens on port 8000 by default. The Docker guide includes the environment file, database initialization and port overrides. For native development, use the backend and frontend guides. [Local Docker](../deploy/README.md) · [Backend](../backend/README.md) · [Frontend](../frontend/README.md)
+Start the Docker development profile, migrate the local database and open `http://macromapper.localhost:3000`. The backend listens on port 8000 by default. The Docker guide includes the environment file, database initialization and port overrides. For native development, use the backend and frontend guides. [Local Docker](../deploy/README.md#-local-development) · [Backend](../backend/README.md) · [Frontend](../frontend/README.md)
 
 ## 🧪 Verify locally
 
@@ -27,7 +27,7 @@ Meal estimation uses separate local and production keys, independent of the revi
 | `MacroMapper Production` | `Prod · Application · AI Estimate` | Actions repository secret `MACROMAPPER_OPENAI_API_KEY` used by `ci-deploy.yml` |
 | `MacroMapper Development` | `Local · Application · AI Estimate` | `MACROMAPPER_OPENAI_API_KEY` in ignored `backend/.env` (native) or `deploy/.env` (Docker) |
 
-After changing the local key, restart the native backend or recreate the Docker backend. Production reads its new key on the next authorized app release. Verify a non-catalog estimate in the affected environment and check usage in its OpenAI project before retiring the previous key. [Local estimation setup](../deploy/README.md#-local-estimation-key) · [Production setup](../deploy/production/README.md)
+After changing the local key, restart the native backend or recreate the Docker backend. Production reads its new key on the next authorized app release. Verify a non-catalog estimate in the affected environment and check usage in its OpenAI project before retiring the previous key. [Local estimation setup](../deploy/README.md#-local-estimation-key) · [Production setup](../deploy/README.md#production-configuration)
 
 ### Main branch required checks
 
