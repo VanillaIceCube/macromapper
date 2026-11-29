@@ -16,3 +16,8 @@ test.each([[], 'invalid', 7])('rejects a non-object settings response (%j)', asy
 
   await expect(fetchSettings()).rejects.toThrow('Invalid settings response.');
 });
+
+test('rejects a successful response containing JSON null', async () => {
+  apiFetch.mockResolvedValueOnce(Response.json(null));
+  await expect(fetchSettings()).rejects.toThrow('Could not load settings.');
+});
