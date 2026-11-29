@@ -273,7 +273,7 @@ describe('DiaryPage', () => {
       alignItems: 'flex-start',
       justifyContent: 'space-between',
     });
-    expect(dateNavigation).toHaveStyle({ alignItems: 'center' });
+    expect(dateNavigation).toHaveStyle({ alignItems: 'center', alignSelf: 'flex-end' });
     expect(dateControl).toHaveStyle({ flexShrink: 0 });
     expect(dateControlContent).toHaveStyle({ alignItems: 'center' });
     expect(within(dateNavigation).getAllByRole('button')[0]).toHaveAccessibleName(
@@ -321,46 +321,52 @@ describe('DiaryPage', () => {
     expect(macroBalance).toBeVisible();
   });
 
-  test('keeps a cleared native date from breaking diary navigation', async () => {
+  test('dismisses the calendar without changing the diary date', async () => {
     const user = userEvent.setup();
     fetchDailyDiary.mockResolvedValue({ meals: [], totals: [] });
     renderWithProviders(<DiaryPage />);
     await screen.findByRole('heading', { name: 'Nothing logged yet' });
 
-    const input = screen.getByLabelText('diary date', { exact: true });
-    const currentDate = input.value;
-    const tomorrow = new Date(`${currentDate}T12:00:00`);
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const nextDate = tomorrow.toISOString().slice(0, 10);
-
-    fireEvent.change(input, { target: { value: '' } });
-    await user.click(screen.getByRole('button', { name: 'next day', exact: true }));
-
-    expect(screen.getByLabelText('diary date', { exact: true })).toHaveValue(nextDate);
-    expect(screen.getByRole('button', { name: /^choose diary date/ })).toHaveAccessibleName(
-      `choose diary date, current date ${nextDate}`,
-    );
-    await waitFor(() => expect(fetchDailyDiary).toHaveBeenLastCalledWith(nextDate));
-    await user.click(screen.getByRole('button', { name: 'return to today', exact: true }));
-    expect(screen.getByLabelText('diary date', { exact: true })).toHaveValue(currentDate);
+    const trigger = screen.getByRole('button', { name: /^choose diary date/ });
+    await user.click(trigger);
+    expect(screen.getByRole('dialog', { name: 'Choose diary date' })).toBeVisible();
+    await user.keyboard('{Escape}');
+    expect(trigger).toHaveFocus();
+    expect(trigger).toHaveTextContent('Today');
+    expect(fetchDailyDiary).toHaveBeenCalledOnce();
   });
 
-  test('opens the native picker on its date input and preserves the click fallback', async () => {
-    const user = userEvent.setup();
-    fetchDailyDiary.mockResolvedValue({ meals: [], totals: [] });
-    renderWithProviders(<DiaryPage />);
-    await screen.findByRole('heading', { name: 'Nothing logged yet' });
-    const input = screen.getByLabelText('diary date', { exact: true });
-    const showPicker = vi.fn();
-    input.showPicker = showPicker;
-    await user.click(screen.getByRole('button', { name: /^choose diary date/ }));
-    expect(showPicker).toHaveBeenCalledOnce();
-    expect(showPicker.mock.instances[0]).toBe(input);
+  test('reopens the calendar on the selected month after navigating across a month boundary', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 3, 30, 12));
+    try {
+      const user = userEvent.setup();
+      fetchDailyDiary.mockResolvedValue({ meals: [], totals: [] });
+      renderWithProviders(<DiaryPage />);
+      await screen.findByRole('heading', { name: 'Nothing logged yet' });
+      const trigger = screen.getByRole('button', { name: /^choose diary date/ });
 
-    input.showPicker = undefined;
-    const fallbackClick = vi.spyOn(input, 'click');
-    await user.click(screen.getByRole('button', { name: /^choose diary date/ }));
-    expect(fallbackClick).toHaveBeenCalledOnce();
+      await user.click(trigger);
+      expect(screen.getByRole('grid', { name: 'April 2026' })).toBeVisible();
+      await user.click(screen.getByRole('button', { name: /previous month/i }));
+      expect(screen.getByRole('grid', { name: 'March 2026' })).toBeVisible();
+      await user.keyboard('{Escape}');
+
+      await user.click(screen.getByRole('button', { name: 'next day' }));
+      await user.click(trigger);
+      const may = screen.getByRole('grid', { name: 'May 2026' });
+      expect(within(may).getByRole('button', { name: /May 1st, 2026, selected/ })).toBeVisible();
+      await user.keyboard('{Escape}');
+
+      await user.click(screen.getByRole('button', { name: 'return to today' }));
+      await user.click(trigger);
+      const april = screen.getByRole('grid', { name: 'April 2026' });
+      expect(
+        within(april).getByRole('button', { name: /April 30th, 2026, selected/ }),
+      ).toBeVisible();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   test('centers saved food metadata beside the full food context at table widths', async () => {
@@ -1936,15 +1942,20 @@ describe('DiaryPage', () => {
         .mockReturnValueOnce(older.promise)
         .mockResolvedValue({ meals: [], totals: [] });
       renderWithProviders(<DiaryPage />);
-      const selected = screen.getByLabelText('diary date');
-      const nextDate = selected.value === '2026-11-15' ? '2026-11-16' : '2026-11-15';
-      fireEvent.change(selected, { target: { value: nextDate } });
+      const user = userEvent.setup();
+      const trigger = screen.getByRole('button', { name: /^choose diary date/ });
+      const currentDate = fetchDailyDiary.mock.calls[0][0];
+      const nextDay = currentDate.endsWith('-14') ? '15' : '14';
+      const nextDate = currentDate.slice(0, 8) + nextDay;
+      await user.click(trigger);
+      await user.click(within(screen.getByRole('grid')).getByText(String(Number(nextDay))));
       await screen.findByText('Nothing logged yet');
       await act(async () => {
         if (result === 'success') older.resolve({ meals: [meal], totals: [] });
         else older.reject(new Error('Old request failed'));
       });
-      expect(selected).toHaveValue(nextDate);
+      expect(trigger).toHaveAccessibleName(`choose diary date, current date ${nextDate}`);
+      expect(fetchDailyDiary).toHaveBeenLastCalledWith(nextDate);
       expect(screen.getByText('Nothing logged yet')).toBeVisible();
       expect(screen.queryByRole('heading', { name: 'Breakfast' })).not.toBeInTheDocument();
       expect(screen.queryByText('Old request failed')).not.toBeInTheDocument();
