@@ -17,6 +17,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Use the repository’s `AGENT_HUB_PUBLISH_REVIEWS` setting to control native PR review publication.
 - Collect food identity, portions, evidence and saved-meal rules in the backend guide. Link to them from the frontend and MCP guides.
 - Combine local Docker, production releases, verification and recovery in the [deployment guide](deploy/README.md).
 

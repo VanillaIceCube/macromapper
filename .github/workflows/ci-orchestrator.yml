@@ -80,7 +80,7 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     uses: VanillaIceCube/agent-hub/.github/workflows/review-code.yml@main
     with:
-      publish: true
+      publish: ${{ vars.AGENT_HUB_PUBLISH_REVIEWS == 'true' }}
     secrets:
       OBI_WAN_OPENAI_API_KEY: ${{ secrets.OBI_WAN_OPENAI_API_KEY }}
       OBI_WAN_CODE_NOBI_PRIVATE_KEY: ${{ secrets.OBI_WAN_CODE_NOBI_PRIVATE_KEY }}
@@ -102,7 +102,7 @@ jobs:
       contents: read
       pull-requests: read
     with:
-      publish: true
+      publish: ${{ vars.AGENT_HUB_PUBLISH_REVIEWS == 'true' }}
       lint_result: ${{ needs.lints.result }}
       test_result: ${{ needs.tests.result }}
       lint_evidence: ${{ toJSON(needs.lints.outputs) }}
@@ -127,7 +127,7 @@ jobs:
       pull-requests: read
       security-events: read
     with:
-      publish: true
+      publish: ${{ vars.AGENT_HUB_PUBLISH_REVIEWS == 'true' }}
       codeql_result: ${{ needs.codeql.result }}
       codeql_scope_status: ${{ needs.codeql.outputs.scope_status }}
       codeql_scope_python: ${{ needs.codeql.outputs.scope_python }}
