@@ -7,7 +7,7 @@
 ## 🔍 On pull requests
 
 ```mermaid
-flowchart LR
+flowchart TD
     pr["PR to any branch except env-prod<br/>Opened, updated, reopened or ready for review"]
     subgraph gates["Independent gates"]
         lints["Lints<br/>Frontend and backend lint"]
@@ -40,42 +40,7 @@ flowchart LR
     auto_merge --> pr_status["PR status<br/>Checks and review results"]
 ```
 
-### Inside the lint, test and CodeQL gates
-
-```mermaid
-flowchart LR
-    subgraph Lints["Lints · checks selected by changed paths"]
-        lints_changes["Detect Changes"]
-        lints_lint_frontend["Lint Frontend (ESLint + Prettier)"]
-        lints_lint_backend["Lint Backend (Ruff)"]
-        lints_lint_results["Lint Results"]
-        lints_changes --> lints_lint_frontend
-        lints_changes --> lints_lint_backend
-        lints_changes & lints_lint_frontend & lints_lint_backend --> lints_lint_results
-    end
-    subgraph Tests["Tests · checks selected by changed paths"]
-        tests_changes["Detect Changes"]
-        tests_frontend_tests["Frontend Tests (React)"]
-        tests_backend_tests["Backend Tests (Django)"]
-        tests_automation_tests["Automation Tests (Node)"]
-        tests_development_images["Development image builds"]
-        tests_test_results["Test Results"]
-        tests_changes --> tests_frontend_tests
-        tests_changes --> tests_backend_tests
-        tests_changes --> tests_automation_tests
-        tests_changes --> tests_development_images
-        tests_changes & tests_frontend_tests & tests_backend_tests & tests_automation_tests & tests_development_images --> tests_test_results
-    end
-    subgraph CodeQL["CodeQL · checks selected by changed paths"]
-        codeql_changes["Detect CodeQL Scope"]
-        codeql_analyze_python["Analyze Python"]
-        codeql_analyze_javascript["Analyze JavaScript/TypeScript"]
-        codeql_analyze_actions["Analyze GitHub Actions"]
-        codeql_changes --> codeql_analyze_python
-        codeql_changes --> codeql_analyze_javascript
-        codeql_changes --> codeql_analyze_actions
-    end
-```
+The [local CI workflow](../.github/workflows/ci-orchestrator.yml) defines the triggers and job dependencies. See [Infrastructure’s shared gates](https://github.com/VanillaIceCube/infrastructure/blob/main/docs/MAINTENANCE.md#shared-ci-for-applications) for the checks and evidence they return, and [AgentHub’s reviewer guide](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/MAINTENANCE.md#-reviewers-and-alert-triage) for review publication.
 
 <a id="pr-ci-completion-and-pushes"></a>
 
@@ -125,3 +90,5 @@ flowchart TD
     malware --> advisory["Classify malware advisories"]
     feed & deps & advisory --> triage["RoboCop reconciles each feed<br/>with issues in the calling repo"]
 ```
+
+For manual dispatch, see [which alert runs scan or update tickets](https://github.com/VanillaIceCube/infrastructure/blob/main/docs/WORKFLOWS.md#manual-alert-runs).

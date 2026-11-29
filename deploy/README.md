@@ -224,7 +224,7 @@ Production disables debug, sets explicit hosts and origins, mounts SQLite at `/b
 
 `macromapper.judeandrewalaba.com` uses `macromapper-backend` and `macromapper-frontend` on `macromapper-ingress` and `macromapper_default`. The trusted gateway peer is `172.20.0.3`.
 
-`OPENAI_MEAL_ESTIMATION_MODEL` defaults to `gpt-5.6-luna`. `OPENAI_MEAL_ESTIMATION_TIMEOUT` accepts a positive budget of up to 110 seconds and defaults to 110. The local and production proxies allow 120 seconds. Confirm the Infrastructure vhost and the effective Cloudflare timeout support that budget before rollout. [Backend estimate behavior](../backend/README.md#-configuration) · [Cloudflare connection limits](https://developers.cloudflare.com/fundamentals/reference/connection-limits/)
+`OPENAI_MEAL_ESTIMATION_MODEL` defaults to `gpt-5.6-luna`. `OPENAI_MEAL_ESTIMATION_TIMEOUT` accepts a positive budget of up to 110 seconds and defaults to 110. The local and production proxies allow 120 seconds. Confirm the Infrastructure vhost and the effective Cloudflare timeout support that budget before rollout. [Backend estimate behavior](../backend/README.md#meal-estimate-settings) · [Cloudflare connection limits](https://developers.cloudflare.com/fundamentals/reference/connection-limits/)
 
 During release verification, run a delayed estimate alongside an authenticated API read. A controlled provider timeout should return JSON 503, leave the worker running and create no late proposal.
 
