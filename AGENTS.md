@@ -44,7 +44,7 @@ Write code that a human maintainer can read, debug, and own. A reviewer should b
 - Keep manual food and diary operations available without an AI key. Preserve editable drafts, nutrition sources, confidence, and historical snapshots. Keep frontend domain logic independent of React.
 - Keep paid estimation behind the app’s scopes and durable reservation. Preserve one-use approvals for removals, request receipts, and atomic publication. Mock provider calls in tests. [MCP contract](backend/apps/mcp/README.md)
 - Preserve app-owned credentials, the exact trusted proxy, and independent deployment. Local and production meal estimation use separate credentials from the GitHub reviewers.
-- Start shared MCP framework changes in FullStackTemplate and verify adoption in each affected app. Use the [shared rollout policy](.github/_README.md#scope-and-ownership).
+- Start shared MCP framework changes in FullStackTemplate and verify adoption in each affected app. Use the [shared rollout policy](docs/MAINTENANCE.md#scope-and-ownership).
 - Change shared release code in Infrastructure, then synchronize the pinned revision in `deploy/production/app.json`. Promote an exact reviewed source through the existing owner-authorized release process. Keep host operations separate. Use disposable infrastructure for tests.
 
 ## Where to work
@@ -53,7 +53,7 @@ Write code that a human maintainer can read, debug, and own. A reviewer should b
 - Changing REST APIs, authentication, email, or persistence? Read the [backend guide](backend/README.md). For connector behavior and permissions, use the [MCP guide](backend/apps/mcp/README.md).
 - Changing a page, browser session, or build input? Use the [frontend guide](frontend/README.md). Frontend build inputs are public.
 - For local Docker use the [development guide](deploy/README.md). For release configuration use the [app release guide](deploy/production/README.md).
-- For reviewer credentials and repository settings use [GitHub setup](docs/SETUP.md). For check names, CI behavior, and troubleshooting use the [workflow guide](.github/_README.md#pipelines).
+- For reviewer credentials and repository settings use [GitHub setup](docs/SETUP.md). For check names, CI behavior, and troubleshooting use the [workflow guide](docs/WORKFLOWS.md).
 
 ## Ticket workflow
 
