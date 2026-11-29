@@ -23,8 +23,9 @@ from apps.meals.services import daily_totals
 from apps.notifications import services as notification_services
 from apps.notifications.models import Notification
 from apps.notifications.serializers import NotificationSerializer
+from apps.settings import services as settings_services
 
-from .permissions import principal
+from .permissions import READ, SETTINGS, principal
 from .results import json_value, result
 
 SERIALIZERS = {
@@ -33,6 +34,11 @@ SERIALIZERS = {
     "proposals": MealProposalSerializer,
     "notifications": NotificationSerializer,
 }
+
+
+def get_settings(raw):
+    token = principal(raw, required=[READ, SETTINGS])
+    return result(settings_services.get_settings(token.user))
 
 
 def records_for(kind, actor, query=None, *, retrieve=False):
@@ -435,6 +441,8 @@ def nutrition_totals(raw, start, end):
 
 def snapshot(action, target, user, payload, selected_ids, *, details=False):
     state, food_ids, versions = {}, set(), set()
+    if action == "settings.update":
+        state["settings"] = settings_services.get_settings(user)
     if target is not None:
         state["target"] = type(target).objects.filter(pk=target.pk).values().get()
         if isinstance(target, FoodItem):

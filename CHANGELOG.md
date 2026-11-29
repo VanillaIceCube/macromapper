@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-11-29
+
+### Added
+
+- Open Settings from the navigation drawer. The account settings API and scoped MCP tools share the same empty preference set. [#515](https://github.com/VanillaIceCube/macromapper/issues/515)
+- Document when to use Context7 and how to set up Playwright MCP for local browser checks. [Contributor guide](AGENTS.md) · [Playwright MCP setup](docs/SETUP.md#playwright-mcp)
+
+### Fixed
+
+- Show account Settings in the navigation drawer only while signed in.
+
 ## 2026-11-28
 
 ### Added
@@ -19,6 +30,7 @@ All notable changes to this project are documented in this file.
 
 - Summarize every applicable pull request check in `Required CI` and align the required check list with the other JudeVerse apps. [Branch protection](docs/SETUP.md#main-branch-required-checks)
 - Link the workflow guide to the shared CI and manual alert instructions, and fix references to meal-estimate settings and the frontend dependency override.
+- Use the repository’s `AGENT_HUB_PUBLISH_REVIEWS` setting to control native PR review publication.
 - Collect food identity, portions, evidence and saved-meal rules in the backend guide. Link to them from the frontend and MCP guides.
 - Combine local Docker, production releases, verification and recovery in the [deployment guide](deploy/README.md).
 

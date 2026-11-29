@@ -13,5 +13,6 @@ urlpatterns = mcp_urlpatterns() + [
     path("api/", include("apps.estimates.urls")),
     path("api/", include("apps.meals.urls")),
     path("api/", include("apps.notifications.urls")),
+    path("api/", include("apps.settings.urls")),
     path("auth/", include("apps.authentication.urls")),
 ]
