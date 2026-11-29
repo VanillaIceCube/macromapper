@@ -30,7 +30,7 @@ export default function DiaryDatePicker({ controlRef, date, label, onSelect }) {
       </Button>
       <Popover
         open={open}
-        elevation={3}
+        elevation={2}
         transitionDuration={0}
         anchorEl={() => controlRef.current}
         onClose={() => setVisibleMonth(null)}
@@ -49,20 +49,41 @@ export default function DiaryDatePicker({ controlRef, date, label, onSelect }) {
               borderRadius: 'var(--atlas-radius-surface)',
               '& .rdp-root': {
                 '--rdp-accent-color': 'var(--atlas-mineral-dark)',
+                '--rdp-outside-opacity': 1,
                 '--rdp-dropdown-gap': '1.5rem',
-                '--rdp-day-width': 'min(38px, calc((100vw - 58px) / 7))',
+                '--rdp-nav_button-width': '1.875rem',
+                '--rdp-day-width': 'min(38px, calc((100vw - 4.75rem) / 7))',
                 '--rdp-day-height': 'var(--rdp-day-width)',
                 '--rdp-day_button-width': 'var(--rdp-day-width)',
                 '--rdp-day_button-height': 'var(--rdp-day-height)',
+                '--rdp-weekday-padding': '0.25rem 0',
+                '--rdp-selected-border': '3px solid transparent',
                 fontVariantNumeric: 'tabular-nums',
+                fontSize: '0.9375rem',
               },
               '& .rdp-day': { p: 0 },
               '& .rdp-month_caption': { fontSize: '1rem', alignItems: 'center' },
-              '& .rdp-month_grid': { borderTop: '1px solid var(--atlas-border)' },
+              '& .rdp-caption_label .rdp-chevron': { width: 12, height: 12, ml: 0.25 },
+              '& .rdp-weekday': { color: 'var(--muted-text)', opacity: 1, fontWeight: 600 },
+              '& .rdp-outside': { color: 'var(--muted-text)' },
+              '& .rdp-today:not(.rdp-selected) .rdp-day_button': {
+                fontWeight: 700,
+                textDecoration: 'underline',
+                textUnderlineOffset: '0.2em',
+              },
+              '@media (hover: hover)': {
+                '& .rdp-day:not(.rdp-selected) .rdp-day_button:hover': {
+                  bgcolor: 'var(--atlas-mineral-soft)',
+                },
+                '& .rdp-dropdown_root:hover .rdp-caption_label': {
+                  color: 'var(--atlas-mineral-dark)',
+                },
+              },
               '& .rdp-selected .rdp-day_button': {
                 bgcolor: 'var(--atlas-mineral-dark)',
+                backgroundClip: 'padding-box',
                 color: 'white',
-                fontSize: '1rem',
+                fontSize: '0.9375rem',
               },
               '& .rdp-day_button:focus-visible': {
                 outline: '2px solid var(--surface-text)',
@@ -76,6 +97,7 @@ export default function DiaryDatePicker({ controlRef, date, label, onSelect }) {
           mode="single"
           required
           autoFocus
+          showOutsideDays
           captionLayout="dropdown"
           navLayout="around"
           startMonth={new Date(selected.getFullYear() - 100, 0)}

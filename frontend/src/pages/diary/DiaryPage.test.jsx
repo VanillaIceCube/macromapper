@@ -1945,7 +1945,7 @@ describe('DiaryPage', () => {
       const user = userEvent.setup();
       const trigger = screen.getByRole('button', { name: /^choose diary date/ });
       const currentDate = fetchDailyDiary.mock.calls[0][0];
-      const nextDay = currentDate.endsWith('-01') ? '02' : '01';
+      const nextDay = currentDate.endsWith('-14') ? '15' : '14';
       const nextDate = currentDate.slice(0, 8) + nextDay;
       await user.click(trigger);
       await user.click(within(screen.getByRole('grid')).getByText(String(Number(nextDay))));
