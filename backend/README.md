@@ -41,6 +41,8 @@ Local runs load `backend/.env` and use `backend/db.sqlite3` unless `DJANGO_SQLIT
 | `DJANGO_EMAIL_HOST`, `DJANGO_EMAIL_PORT`, `DJANGO_EMAIL_USE_TLS` | SMTP configuration when using an SMTP backend. |
 | `DJANGO_EMAIL_HOST_USER`, `DJANGO_EMAIL_HOST_KEY`, `DJANGO_EMAIL_TIMEOUT` | Delivery credentials and timeout; keep credentials out of source control. |
 
+<a id="meal-estimate-settings"></a>
+
 Catalog and manual diary workflows need no AI key. Local estimates use a separate
 `MACROMAPPER_OPENAI_API_KEY` from the `MacroMapper Development` project; never
 reuse reviewer or production credentials. `OPENAI_MEAL_ESTIMATION_MODEL` selects

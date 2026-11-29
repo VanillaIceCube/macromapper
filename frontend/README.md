@@ -253,7 +253,7 @@ Keep `showPicker()` synchronous inside the user handler, with its existing click
 fallback. Preserve the nonempty-date guard, responsive navigation bounds and
 Today behavior.
 
-The scoped `minimatch` override applies to the lint toolchain. Inspect `npm ls minimatch glob --all` after a clean install and run lint, tests and the production build when changing it. [Shared override rationale](https://github.com/VanillaIceCube/fullstack-template/blob/main/frontend/README.md#-maintenance)
+The scoped `minimatch` override applies to the lint toolchain. Inspect `npm ls minimatch glob --all` after a clean install and run lint, tests and the production build when changing it. [Shared override rationale](https://github.com/VanillaIceCube/fullstack-template/blob/main/frontend/README.md#minimatch-override)
 
 Keep Material UI and icons on compatible versions and regenerate the lockfile
 together. Prefer `sx` and `slotProps`; preserve accessible control labels. For
