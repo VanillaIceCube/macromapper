@@ -36,7 +36,7 @@ Write code that a human maintainer can read, debug, and own. A reviewer should b
 
 - Test observable behavior with realistic inputs and focused assertions. Mock external boundaries where needed. Preserve meaningful coverage when simplifying tests.
 - Read the final diff as the next maintainer. Trace the normal path and a failure path. Look for duplicated rules, unnecessary branches, and layers you can remove while preserving behavior.
-- Follow the boundaries in [ARCHITECTURE.md](ARCHITECTURE.md). When a requested change moves ownership, changes which components depend on each other, or alters a documented flow, identify affected consumers and update the architecture and implementation in the same PR. Surface consequential design decisions for owner review.
+- Follow the boundaries in [ARCHITECTURE.md](docs/ARCHITECTURE.md). When a requested change moves ownership, changes which components depend on each other, or alters a documented flow, identify affected consumers and update the architecture and implementation in the same PR. Surface consequential design decisions for owner review.
 - Keep the owning guide current. For changes affecting users, contributors, or operators, update [CHANGELOG.md](CHANGELOG.md) in the same PR and describe the effect on the reader. Use the existing date or add one newest-first, with nonempty Added, Fixed, Changed, and Removed groups in that order.
 
 ## Repository constraints
@@ -44,7 +44,7 @@ Write code that a human maintainer can read, debug, and own. A reviewer should b
 - Keep manual food and diary operations available without an AI key. Preserve editable drafts, nutrition sources, confidence, and historical snapshots. Keep frontend domain logic independent of React.
 - Keep paid estimation behind the app’s scopes and durable reservation. Preserve one-use approvals for removals, request receipts, and atomic publication. Mock provider calls in tests. [MCP contract](backend/apps/mcp/README.md)
 - Preserve app-owned credentials, the exact trusted proxy, and independent deployment. Local and production meal estimation use separate credentials from the GitHub reviewers.
-- Start shared MCP framework changes in FullStackTemplate and verify adoption in each affected app. Use the [shared rollout policy](.github/_README.md#-shared-engineering-ownership-and-rollout).
+- Start shared MCP framework changes in FullStackTemplate and verify adoption in each affected app. Use the [shared rollout policy](.github/_README.md#scope-and-ownership).
 - Change shared release code in Infrastructure, then synchronize the pinned revision in `deploy/production/app.json`. Promote an exact reviewed source through the existing owner-authorized release process. Keep host operations separate. Use disposable infrastructure for tests.
 
 ## Where to work
@@ -53,16 +53,11 @@ Write code that a human maintainer can read, debug, and own. A reviewer should b
 - Changing REST APIs, authentication, email, or persistence? Read the [backend guide](backend/README.md). For connector behavior and permissions, use the [MCP guide](backend/apps/mcp/README.md).
 - Changing a page, browser session, or build input? Use the [frontend guide](frontend/README.md). Frontend build inputs are public.
 - For local Docker use the [development guide](deploy/README.md). For release configuration use the [app release guide](deploy/production/README.md).
-- For reviewer credentials and repository settings use [GitHub setup](.github/_README.md). For check names, CI behavior, and troubleshooting use the [workflow guide](.github/workflows/README.md).
+- For reviewer credentials and repository settings use [GitHub setup](docs/SETUP.md). For check names, CI behavior, and troubleshooting use the [workflow guide](.github/_README.md#pipelines).
 
 ## Ticket workflow
 
-- Read the [ticket structure](.github/_README.md#ticket-structure), the existing issue, its relationships, and its Development links. Reuse the ticket and working branch when they cover the task. Preserve the owner’s scope.
-- Move the issue to **In progress** when implementation starts. Once its branch exists on GitHub, link that branch under **Development** and update the link if work moves. Keep draft work **In progress**.
-- Reference the implementing PR from the ticket and verify **In review** when the PR is ready. Use `Refs #123` in PRs to `main`. Avoid closing keywords and Development links that would auto-close the ticket on merge.
-- When a decision is made or implementation pivots, update the ticket then. Record what changed and why. Distinguish proposals from agreed decisions and preserve the reason an earlier approach was superseded.
-- Keep the issue body usable as a handoff. Revise the goal, scope, remaining work, acceptance criteria, and verification steps wherever the decision affects them. If only the implementation changes, preserve the agreed outcome. Record blockers and update affected fields, relationships, branch, and PR links. Track each repository’s adoption independently.
-- **Done requires production.** After the merge to `main`, keep the ticket open and note that it is awaiting release. Verify that the owner-authorized `env-prod` deployment succeeded and included the change. Record the deployed revision and release evidence on the ticket, verify its full acceptance criteria, then mark it **Done**.
+Use the existing ticket when it covers the task. Keep its description, fields, and links current as decisions are made or the implementation changes. Follow the [ticket guide](docs/TICKETS.md) for status changes and closure.
 
 ## Verification
 
