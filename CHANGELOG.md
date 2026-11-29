@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- Open Settings from the navigation drawer. The account settings API and scoped MCP tools share the same empty preference set. [#515](https://github.com/VanillaIceCube/macromapper/issues/515)
 - Document when to use Context7 and how to set up Playwright MCP for local browser checks. [Contributor guide](AGENTS.md) · [Playwright MCP setup](docs/SETUP.md#playwright-mcp)
 
 ## 2026-11-28

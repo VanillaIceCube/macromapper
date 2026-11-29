@@ -10,7 +10,7 @@ from django.conf import settings
 from django.test import TransactionTestCase
 
 from .. import operations
-from ..permissions import ESTIMATE, READ, WRITE
+from ..permissions import ESTIMATE, READ, SETTINGS, WRITE
 from .helpers import MCPToolFixtures
 
 
@@ -35,13 +35,17 @@ class MCPToolTransportTests(MCPToolFixtures, TransactionTestCase):
             "code_challenge_method": "S256",
         }
         scoped = self.client.get(
-            "/auth/mcp/authorize/", query | {"scope": " ".join([READ, WRITE, ESTIMATE])}
+            "/auth/mcp/authorize/",
+            query | {"scope": " ".join([READ, WRITE, ESTIMATE, SETTINGS])},
         )
         self.assertEqual(scoped.status_code, 200, scoped.content)
         permissions = {
             item["scope"]: item["description"] for item in scoped.json()["permissions"]
         }
-        self.assertEqual(set(permissions), {READ, WRITE, ESTIMATE})
+        self.assertEqual(set(permissions), {READ, WRITE, ESTIMATE, SETTINGS})
+        self.assertIn(
+            "Read and update your MacroMapper account settings", permissions[SETTINGS]
+        )
         self.assertIn("permanent deletion", permissions[WRITE])
         self.assertIn("additions and edits directly", permissions[WRITE])
         self.assertIn("separate approval in MacroMapper", permissions[WRITE])
@@ -152,7 +156,7 @@ class MCPToolTransportTests(MCPToolFixtures, TransactionTestCase):
                     )
                     listing = (await rpc("tools/list")).json()["result"]["tools"]
                     tools = {tool["name"]: tool for tool in listing}
-                    self.assertEqual(len(tools), 16)
+                    self.assertEqual(len(tools), 18)
                     self.assertNotIn("preview_change", tools)
                     self.assertIn("execute_change", tools)
                     self.assertIn("execute_paid_change", tools)
@@ -226,6 +230,46 @@ class MCPToolTransportTests(MCPToolFixtures, TransactionTestCase):
                         )
                         self.assertEqual(response.status_code, 200, response.text)
                         return response.json()["result"]
+
+                    for name in ("get_settings", "update_settings"):
+                        self.assertEqual(
+                            tools[name]["_meta"]["securitySchemes"],
+                            [{"type": "oauth2", "scopes": [READ, SETTINGS]}],
+                        )
+                    read_denied = await tool("get_settings", {})
+                    self.assertTrue(read_denied["isError"])
+                    self.assertIn(
+                        'scope="macromapper:read macromapper:settings"',
+                        read_denied["_meta"]["mcp/www_authenticate"][0],
+                    )
+                    update = {"request_id": str(uuid4()), "settings": {}}
+                    self.assertTrue((await tool("update_settings", update))["isError"])
+                    set_scopes = sync_to_async(
+                        type(self.token).objects.filter(pk=self.token.pk).update
+                    )
+                    await set_scopes(scope=" ".join([READ, SETTINGS]))
+                    self.assertEqual(
+                        (await tool("get_settings", {}))["structuredContent"]["data"],
+                        {},
+                    )
+                    self.assertTrue(
+                        (
+                            await tool(
+                                "update_settings",
+                                dict(update, settings={"unknown": True}),
+                            )
+                        )["isError"]
+                    )
+                    saved = (await tool("update_settings", update))["structuredContent"]
+                    self.assertEqual(saved["result"]["data"], {})
+                    self.assertFalse(saved["replayed"])
+                    self.assertTrue(
+                        (await tool("update_settings", update))["structuredContent"][
+                            "replayed"
+                        ]
+                    )
+                    await set_scopes(scope=" ".join([READ, WRITE, ESTIMATE]))
+                    self.assertTrue((await tool("update_settings", update))["isError"])
 
                     foods = await tool("search_foods", {"query": "Apple"})
                     self.assertEqual(

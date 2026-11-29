@@ -18,8 +18,8 @@ from pydantic import Field, JsonValue
 from apps.mcp.framework.errors import ConnectionPermissionDenied, connection_error
 
 from . import operations, services
-from .permissions import ESTIMATE, READ, WRITE
-from .schemas import ExecutionResult, Result
+from .permissions import scopes_for
+from .schemas import ExecutionResult, Result, SettingsChanges
 
 Action = Literal[tuple(operations.OPERATIONS)]
 NonPaidAction = Literal[
@@ -107,7 +107,14 @@ def create_server():
         )
     )
 
-    def tool(*, write=False, paid=False, destructive=False, external=False):
+    def tool(
+        *,
+        write=False,
+        paid=False,
+        destructive=False,
+        external=False,
+        account_settings=False,
+    ):
         return server.tool(
             structured_output=True,
             annotations=ToolAnnotations(
@@ -120,11 +127,34 @@ def create_server():
                 "securitySchemes": [
                     {
                         "type": "oauth2",
-                        "scopes": ([READ, WRITE] if write else [READ])
-                        + ([ESTIMATE] if paid else []),
+                        "scopes": scopes_for(
+                            write=write, paid=paid, account_settings=account_settings
+                        ),
                     }
                 ]
             },
+        )
+
+    @tool(account_settings=True)
+    async def get_settings() -> Result:
+        """Read the connected user's account settings. There are currently no preferences."""
+        return await call(services.read, "get_settings")
+
+    @tool(write=True, account_settings=True)
+    async def update_settings(
+        request_id: Annotated[
+            str,
+            Field(pattern=r"^[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}$"),
+        ],
+        settings: SettingsChanges,
+    ) -> ExecutionResult:
+        """Update your account settings with a generated UUID. Currently accepts only {}. Reuse the same UUID and settings on retry."""
+        return await call(
+            services.execute_change,
+            request_id,
+            "settings.update",
+            None,
+            settings.model_dump(),
         )
 
     @tool()

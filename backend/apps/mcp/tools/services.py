@@ -18,7 +18,7 @@ from apps.notifications import services as notification_services
 
 from . import operations, queries
 from .models import Confirmation, Execution
-from .permissions import ESTIMATE, READ, WRITE, lock_actor, principal
+from .permissions import lock_actor, principal, require_scopes, scopes_for
 from .results import json_value
 
 logger = logging.getLogger(__name__)
@@ -28,6 +28,7 @@ def read(raw, operation, *arguments):
     """Only the registry can select one of these read-only query functions."""
     query = {
         "operation_schema": operations.operation_schema,
+        "get_settings": queries.get_settings,
         "list_records": queries.list_records,
         "get_record": queries.get_record,
         "get_meal": queries.get_meal,
@@ -279,7 +280,7 @@ def execute_change(raw, request_id, action, target_id, payload, authorized_paid=
     digest = _digest(action, target_id, payload)
     outer_transaction = connection.in_atomic_block
     with transaction.atomic():
-        token = principal(raw, write=True, paid=operation.paid, lock=True)
+        token = principal(raw, required=operation.required_scopes, lock=True)
         record = Execution.objects.select_for_update().filter(pk=request_id).first()
         if record is not None:
             _owned(record, token)
@@ -366,7 +367,7 @@ def prepare_change(raw, request_id, action, target_id, payload, authorized_paid=
     _require_current_food_reference_name(action, payload)
     digest = _digest(action, target_id, payload)
     with transaction.atomic():
-        token = principal(raw, write=True, paid=operation.paid, lock=True)
+        token = principal(raw, required=operation.required_scopes, lock=True)
         record = Execution.objects.select_for_update().filter(pk=request_id).first()
         if record is not None:
             _owned(record, token)
@@ -470,7 +471,7 @@ def action_approval(user, reference, decision=None):
             .filter(token_checksum=pending.token_checksum, user=user)
             .first()
         )
-        required = {READ, WRITE} | ({ESTIMATE} if operation.paid else set())
+        required = set(operation.required_scopes)
         if (
             token is None
             or not token.is_valid()
@@ -534,14 +535,16 @@ def confirm_change(raw, request_id, confirmation_id, authorized_paid=False):
         raise ValidationError("Use the matching confirmation tool.")
     outer_transaction = connection.in_atomic_block
     with transaction.atomic():
-        token = principal(raw, write=True, paid=authorized_paid, lock=True)
+        token = principal(raw, lock=True)
         record = Execution.objects.select_for_update().filter(pk=request_id).first()
         if record is None:
+            require_scopes(token, scopes_for(write=True, paid=authorized_paid))
             raise operations.OperationError(
                 "Prepare and approve this action in MacroMapper first."
             )
         _owned(record, token)
         operation = operations.OPERATIONS[record.action]
+        require_scopes(token, operation.required_scopes)
         if (
             operation.paid != authorized_paid
             or record.confirmation_id != confirmation_id

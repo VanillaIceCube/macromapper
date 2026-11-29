@@ -23,8 +23,10 @@ from apps.meals.models import MealEntry
 from apps.meals.serializers import MealEntrySerializer
 from apps.notifications import services as notification_services
 from apps.notifications.serializers import NotificationSerializer
+from apps.settings import services as settings_services
+from apps.settings.serializers import SettingsSerializer
 
-from .permissions import principal
+from .permissions import principal, scopes_for
 from .queries import serialize
 from .results import json_value, paid_receipt, paid_result, result
 
@@ -46,8 +48,17 @@ class Operation:
     paid: bool = False
     empty: bool = False
 
+    @property
+    def required_scopes(self):
+        return scopes_for(
+            write=True, paid=self.paid, account_settings=self.kind == "settings"
+        )
+
 
 OPERATIONS = {
+    "settings.update": Operation(
+        "settings", "partial_update", SettingsSerializer, detail=False
+    ),
     "food.create": Operation(
         "foods", "create", FoodItemSerializer, detail=False, paid=False, empty=False
     ),
@@ -195,6 +206,7 @@ REMOVAL_ACTIONS = frozenset(
 )
 DIRECT_ACTIONS = frozenset(
     {
+        "settings.update",
         "food.create",
         "food.update",
         "meal.create",
@@ -552,25 +564,25 @@ def operation_schema(raw, action):
         fields["definition"]["required"] = True
     if action in {"meal.draft_create", "meal.draft_update"}:
         fields["notes"]["required"] = True
+    needs_approval = requires_approval(action, {})
+    if action == "settings.update":
+        execution_tool = "update_settings"
+    elif needs_approval:
+        execution_tool = "prepare_paid_change" if operation.paid else "prepare_change"
+    else:
+        execution_tool = "execute_paid_change" if operation.paid else "execute_change"
     return result(
         {
             "action": action,
             "target_id_required": operation.detail,
             "fields": fields,
-            "requires_confirmation": requires_approval(action, {}),
+            "requires_confirmation": needs_approval,
             "confirmation_required_for_fields": [],
-            "execution_tool": (
-                "execute_paid_change" if operation.paid else "execute_change"
-            )
-            if not requires_approval(action, {})
-            else "prepare_paid_change"
-            if operation.paid
-            else "prepare_change",
+            "execution_tool": execution_tool,
             "request_id_required": True,
             "request_id_policy": "Generate a UUID automatically for each intended action; reuse the same UUID and exact arguments to recover its outcome. Never ask the user for an ID. Follow the host client's consent and safety controls. Use execute_change directly for nonpaid edits and execute_paid_change for paid work with estimate scope. Only record deletion/archive requires signed-in app approval via prepare/confirm; ordinary item collection edits execute directly. Optional preparation never downgrades an existing pending request; an MCP bearer cannot approve.",
             "paid": operation.paid,
-            "scope": ["macromapper:read", "macromapper:write"]
-            + (["macromapper:estimate"] if operation.paid else []),
+            "scope": operation.required_scopes,
             "input_budget": "32KiB, at most20 items; use only listed writable fields. A request UUID deduplicates the exact action for its account and OAuth client; retries never repeat paid work.",
         }
     )
@@ -580,7 +592,9 @@ def invoke(action, operation, actor, target, serializer, target_id, selected_ids
     # Both transports call these actor-scoped operations with validated fields.
     data = serializer.validated_data if serializer is not None else {}
     try:
-        if action == "food.create":
+        if action == "settings.update":
+            output = settings_services.update_settings(actor, data)
+        elif action == "food.create":
             output = serialize(
                 "foods", actor, food_services.create_personal_food(actor, data)
             )

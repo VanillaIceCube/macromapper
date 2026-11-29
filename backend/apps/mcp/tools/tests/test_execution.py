@@ -20,12 +20,42 @@ from apps.notifications.models import Notification
 
 from .. import queries, results, services
 from ..models import Confirmation, Execution
-from ..permissions import ESTIMATE, READ, WRITE
+from ..permissions import ESTIMATE, READ, SETTINGS, WRITE
 from .helpers import MCPToolFixtures, MealToolFixtures, definition
 
 
 @skipUnless(settings.MCP_ENABLED, "Run the enabled app-owned OAuth profile")
 class MCPExecutionTests(MCPToolFixtures, TestCase):
+    def test_settings_require_live_consent_for_approval_confirmation_and_replay(self):
+        from apps.settings.models import Settings
+
+        request = self.request("settings.update", payload={})
+        self.token.scope = " ".join([READ, SETTINGS])
+        self.token.save(update_fields=["scope"])
+        reference = self.prepare(request)["result"]["data"]["confirmation_id"]
+        confirm = (self.raw, request["request_id"], reference)
+        self.assertFalse(Settings.objects.exists())
+
+        self.token.scope = " ".join([READ, WRITE])
+        self.token.save(update_fields=["scope"])
+        with self.assertRaises(PermissionDenied):
+            services.action_approval(self.user, reference, "allow")
+        with self.assertRaises(PermissionDenied):
+            services.confirm_change(*confirm)
+        self.assertFalse(Settings.objects.exists())
+
+        self.token.scope = " ".join([READ, SETTINGS])
+        self.token.save(update_fields=["scope"])
+        self.approve(reference)
+        self.assertEqual(services.confirm_change(*confirm)["result"]["data"], {})
+        self.assertEqual(
+            list(Settings.objects.values_list("user_id", flat=True)), [self.user.pk]
+        )
+        self.token.scope = READ
+        self.token.save(update_fields=["scope"])
+        with self.assertRaises(PermissionDenied):
+            services.confirm_change(*confirm)
+
     def test_direct_create_replay_update_delete_with_explicit_name(self):
         with patch(
             "apps.meals.services.default_meal_name",

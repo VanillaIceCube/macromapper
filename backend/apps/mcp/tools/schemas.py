@@ -2,7 +2,11 @@
 
 from typing import Literal
 
-from pydantic import BaseModel, JsonValue
+from pydantic import BaseModel, ConfigDict, JsonValue
+
+
+class SettingsChanges(BaseModel):
+    model_config = ConfigDict(extra="forbid")
 
 
 class Result(BaseModel):
