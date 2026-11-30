@@ -1,5 +1,5 @@
 import {
-  draftFoodSource,
+  draftFoodSourceLabel,
   foodEvidenceLabel,
   macroCalorieSegments,
   NUTRIENT_FIELDS,
@@ -35,14 +35,14 @@ test.each([
   'uses the same evidence wording for catalog, saved and draft foods with %s evidence',
   (status, label) => {
     expect(foodEvidenceLabel({ evidence: { status }, provenance: 'official' })).toBe(label);
-    expect(draftFoodSource({ evidence: { status }, source_kind: 'official_verified' }).label).toBe(
+    expect(draftFoodSourceLabel({ evidence: { status }, source_kind: 'official_verified' })).toBe(
       label,
     );
   },
 );
 
 test('preserves the draft edit context on a user-adjusted estimate', () => {
-  expect(draftFoodSource({ source_kind: 'user_modified_estimate' }).label).toBe(
+  expect(draftFoodSourceLabel({ source_kind: 'user_modified_estimate' })).toBe(
     'AI Estimate — Adjusted by You',
   );
   expect(

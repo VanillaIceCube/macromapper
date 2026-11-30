@@ -180,6 +180,7 @@ const breakfastBurrito = {
 const estimatedProposal = {
   id: 90,
   name: 'Estimated lunch',
+  generator: 'openai',
   provider_name: 'OpenAI',
   provider_model: 'gpt-test',
   confidence_score: '0.840',
@@ -338,6 +339,32 @@ describe('DiaryPage', () => {
     expect(nutritionColumns).toHaveStyle({ alignItems: 'start' });
     expect(foodList).toBeVisible();
     expect(macroBalance).toBeVisible();
+  });
+
+  test('includes saved meals with zero or unrecorded calories in the daily comparison', async () => {
+    const withCalories = (id, name, nutrients) => ({
+      ...meal,
+      id,
+      name,
+      items: [{ ...meal.items[0], nutrients }],
+    });
+    fetchDailyDiary.mockResolvedValue({
+      meals: [
+        meal,
+        withCalories(12, 'Coffee', [{ key: 'calories', amount: 0 }]),
+        withCalories(13, 'Homemade soup', []),
+      ],
+      totals: meal.items[0].nutrients,
+    });
+    renderWithProviders(<DiaryPage />);
+
+    const chart = within(await screen.findByRole('table', { name: 'Meal calorie chart' }));
+    const zero = within(chart.getByRole('row', { name: /^Coffee / }));
+    expect(zero.getByText('0 kcal')).toBeVisible();
+    expect(zero.getByText('0%')).toBeVisible();
+    const missing = within(chart.getByRole('row', { name: /^Homemade soup / }));
+    expect(missing.getByLabelText('Calories unavailable')).toBeVisible();
+    expect(chart.getByRole('row', { name: /^Breakfast / })).toHaveTextContent('100%');
   });
 
   test('displays daily nutrient totals directly below the charts on phones', async () => {
@@ -1626,11 +1653,11 @@ describe('DiaryPage', () => {
     });
     const mealItemProvider = within(mealItemDetails).getByText('San Diego Taco Co.');
     const mealItemProvenance = within(mealItemDetails).getByText('AI Estimate');
-    const mealItemConfidence = within(mealItemDetails).getByText('91% Confidence');
-    expect(mealItemProvider.compareDocumentPosition(mealItemProvenance)).toBe(
+    const mealItemConfidence = within(mealItemDetails).getByText('91%');
+    expect(mealItemProvenance.compareDocumentPosition(mealItemProvider)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
-    expect(mealItemProvenance.compareDocumentPosition(mealItemConfidence)).toBe(
+    expect(mealItemProvider.compareDocumentPosition(mealItemConfidence)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
     await user.click(
@@ -1676,7 +1703,18 @@ describe('DiaryPage', () => {
 
   test('uses AI Adjustments while editing an existing diary entry', async () => {
     const user = userEvent.setup();
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [meal], totals: [] });
+    const saved = {
+      ...meal,
+      estimate_source: { generator: 'catalog', provider_name: 'MacroMapper catalog' },
+      items: [
+        {
+          ...meal.items[0],
+          provider_name: 'Orchard kitchen',
+          sources: [{ title: 'Kitchen nutrition sheet', url: 'https://example.com/kitchen' }],
+        },
+      ],
+    };
+    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [saved], totals: [] });
     adjustMeal.mockResolvedValue({
       applied: true,
       message: 'Added a taco and increased the apple.',
@@ -1706,6 +1744,21 @@ describe('DiaryPage', () => {
 
     await user.click(await screen.findByRole('button', { name: 'edit Breakfast' }));
     const dialog = screen.getByRole('dialog', { name: /Edit meal/ });
+    const source = within(within(dialog).getByLabelText('Meal source details'));
+    expect(source.getByText('Catalog Estimate')).toBeVisible();
+    expect(source.getByText('MacroMapper catalog')).toBeVisible();
+    expect(source.getByText('80%')).toBeVisible();
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Show macro breakdown for Apple' }),
+    );
+    const food = within(within(dialog).getByLabelText('Apple source details'));
+    expect(food.getByText('User Entered')).toBeVisible();
+    expect(food.getByText('Orchard kitchen')).toBeVisible();
+    expect(food.getByText('Not scored')).toBeVisible();
+    expect(food.getByRole('link', { name: 'Kitchen nutrition sheet' })).toHaveAttribute(
+      'href',
+      'https://example.com/kitchen',
+    );
     expect(within(dialog).getByRole('button', { name: 'Adjust with AI' })).toBeVisible();
     await user.click(within(dialog).getByRole('button', { name: 'Adjust with AI' }));
     await user.type(
@@ -1715,6 +1768,9 @@ describe('DiaryPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Apply adjustment' }));
 
     expect(await within(dialog).findByLabelText('Carne Asada Taco calories')).toBeVisible();
+    expect(source.getByText('AI Estimate')).toBeVisible();
+    expect(source.getByText('OpenAI')).toBeVisible();
+    expect(source.getByText('84%')).toBeVisible();
     expect(adjustMeal).toHaveBeenCalledWith(
       11,
       expect.objectContaining({

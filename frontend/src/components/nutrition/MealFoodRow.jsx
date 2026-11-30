@@ -73,7 +73,7 @@ export default function MealFoodRow({
               >
                 <span>{formatNutritionAmount(calories)}</span> kcal
               </Typography>
-              {food.percentage != null && (
+              {!controls && food.percentage != null && (
                 <Typography
                   component="span"
                   variant="caption"

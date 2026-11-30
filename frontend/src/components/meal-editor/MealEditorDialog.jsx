@@ -49,6 +49,8 @@ import MealItemEditorList from './MealItemEditorList';
 import MacroBalance from '../nutrition/MacroBalance';
 import MealItemsSection from '../nutrition/MealItemsSection';
 import NutrientFooter from '../nutrition/NutrientFooter';
+import NutritionSourceDetails from '../nutrition/NutritionSourceDetails';
+import { mealProvenanceLabel } from '../nutrition/nutritionPresentation';
 import FoodCatalogPicker from './FoodCatalogPicker';
 import { mealNutrientValues, NUTRIENT_FIELDS } from '../../domain/nutrition';
 import { formatWholeNutritionAmount } from '../../utils/nutritionFormatting';
@@ -147,7 +149,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
       setProposalId(proposal.id);
       setProposalContext({
         provider_name: proposal.provider_name,
-        provider_model: proposal.provider_model,
+        generator: proposal.generator,
         confidence_score: proposal.confidence_score,
       });
       setBaselineFingerprint(
@@ -228,7 +230,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
         setItems(updatedProposal.items.map(proposalItemToMealItem));
         setProposalContext({
           provider_name: updatedProposal.provider_name,
-          provider_model: updatedProposal.provider_model,
+          generator: updatedProposal.generator,
           confidence_score: updatedProposal.confidence_score,
         });
         setAdjustment('');
@@ -312,6 +314,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
   const headerTitle = isEstimateStep ? 'Map it with AI' : meal ? 'Edit meal' : 'Map Your Meal';
   const HeaderIcon =
     isEstimateStep || proposalContext ? AutoAwesomeIcon : RestaurantMenuOutlinedIcon;
+  const estimate = proposalContext ?? meal?.estimate_source;
   const busy = estimating || saving || adjustmentBusy;
   const reviewing = narrow && pane === 'catalog' && !isEstimateStep;
   const foodCount = `${items.length} ${items.length === 1 ? 'food' : 'foods'}`;
@@ -414,30 +417,6 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
                     </Typography>
                     <Chip size="small" label={foodCount} className="meal-editor-count" />
                   </div>
-                  {proposalContext && (
-                    <Stack
-                      direction="row"
-                      spacing={0.75}
-                      useFlexGap
-                      sx={{ flexWrap: 'wrap', mb: 1.5 }}
-                    >
-                      {proposalContext.provider_name && (
-                        <Chip
-                          size="small"
-                          label={proposalContext.provider_name}
-                          variant="outlined"
-                        />
-                      )}
-                      <Chip size="small" label="AI Estimate" color="secondary" variant="outlined" />
-                      {proposalContext.confidence_score != null && (
-                        <Chip
-                          size="small"
-                          label={`${Math.round(Number(proposalContext.confidence_score) * 100)}% Confidence`}
-                          variant="outlined"
-                        />
-                      )}
-                    </Stack>
-                  )}
                   <TextField
                     label="Meal name"
                     size="small"
@@ -448,6 +427,16 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
                     placeholder={meal || proposalId ? undefined : 'Optional · named automatically'}
                     slotProps={{ inputLabel: { shrink: true } }}
                   />
+                  {(meal || proposalContext) && (
+                    <NutritionSourceDetails
+                      label="Meal source details"
+                      provenance={mealProvenanceLabel(estimate)}
+                      provider={estimate?.provider_name}
+                      confidence={
+                        proposalContext ? proposalContext.confidence_score : meal.confidence_score
+                      }
+                    />
+                  )}
                 </section>
                 <section aria-label="Meal macro breakdown" className="meal-editor-nutrition">
                   <MacroBalance values={nutrition} />

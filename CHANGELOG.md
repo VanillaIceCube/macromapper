@@ -18,6 +18,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Edit meal shows the meal’s provenance, provider and confidence beneath its name. Each food shows its own provenance, provider, confidence and saved source links with its nutrition details. The portion row shows the calorie count. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 - Meal Log and Edit meal group the foods inside a faint outline that matches Macro Balance. A full-width divider beneath “Meal items” separates the heading from the first food. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 - Meal Log and Map Your Meal show a macro bar beneath each food. Food detail panels have the same rounded corners as the Context box. On desktop, every food shows its macro shares, fiber, sugar and cholesterol. On smaller screens, tap a food to see those details. Saved foods also show their recorded provider, provenance and confidence. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 - Read Macro Balance as an arc in Daily Summary, saved meals, and Map Your Meal. In the editor, see the chart above the foods and adjust portions beside their calorie bars. Date and notes sit beside Adjust with AI. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
@@ -25,7 +26,7 @@ All notable changes to this project are documented in this file.
 - On phones, return to today from the diary calendar. The previous and next day buttons stay in place while browsing. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 - Shorten the Meal Log subtitle and show it on both desktop and phones. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 - On phones, add meals manually or estimate with AI from one row. Tap a saved meal to open the food list and editing controls beneath its nutrition summary. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
-- Daily Summary shows calories and macros in Macro Balance. On desktop, compare meals beside it by calories, macro mix, and percentage of daily calories. On phones, the same comparison uses slim rows. The highest-calorie meal fills its bar. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+- Daily Summary shows calories and macros in Macro Balance. Calories by meal lists every saved meal from highest to lowest calories, with its macro mix and daily share. Phones show the same meals in slim rows. The highest-calorie meal fills its bar. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 - Read fiber, sodium, sugar, and cholesterol in Daily Summary and directly beneath each saved meal’s Macro Balance arc. On phones, all four values stay with the arc as the meal opens and closes. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 - Show “Meal Diary” beside the compass logo in the header and use the same title in the sidebar. Start the diary with “Daily Summary” and its date subtitle beside the calendar. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 

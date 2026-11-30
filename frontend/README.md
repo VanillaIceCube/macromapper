@@ -101,8 +101,10 @@ action at the bottom. Use a catalog row’s plus or check to add or remove a foo
 Select its name for nutrition and sources. Search updates as you type. Scope,
 sort, provider and provenance filters also work with pagination.
 Change portion sizes in the draft to update calories, Macro Balance and the
-additional nutrients. Date and notes, per-food calories and AI adjustments expand
-in place.
+additional nutrients. Each portion shows its calorie count. When editing a saved meal,
+read its provenance and confidence beneath the meal name. Each food’s nutrition
+details include its provider, provenance, confidence and any linked sources.
+Date and notes and AI adjustments expand in place.
 Official/verified, catalog-estimate, AI-estimate, and **AI estimate — adjusted
 by you** labels always accompany their sources and confidence rather than
 relying on color alone. Initial AI definitions are reusable shared catalog
@@ -219,6 +221,7 @@ or medical interpretation.
   semantic calorie, protein, carbohydrate, and fat tokens; keep secondary
   nutrients on neutral paper surfaces. Calories use Midnight ink as a neutral
   total and must not reuse a macro color.
+- Give every saved meal its own row in Calories by meal. Sort by calories, scale bars to the largest meal, and show each meal’s share of the day’s recorded calories.
 - In component-calorie comparisons, use thicker horizontal bars whose total
   length represents component calories and whose stacked Forest, dark Mineral,
   and Persimmon segments represent calories from protein, carbohydrates, and

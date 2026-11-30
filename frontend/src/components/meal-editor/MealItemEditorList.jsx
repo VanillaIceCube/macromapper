@@ -9,11 +9,9 @@ import MoreVertIcon from '@mui/icons-material/MoreVert';
 import {
   Box,
   Button,
-  Chip,
   Collapse,
   IconButton,
   InputBase,
-  Link,
   Menu,
   MenuItem,
   Paper,
@@ -31,7 +29,8 @@ import {
 } from '../../domain/meal-item';
 import { NutritionCards } from '../nutrition/NutritionCards';
 import MealFoodRow from '../nutrition/MealFoodRow';
-import { draftFoodSource } from '../nutrition/nutritionPresentation';
+import NutritionSourceDetails from '../nutrition/NutritionSourceDetails';
+import { draftFoodSourceLabel } from '../nutrition/nutritionPresentation';
 import { draftItemContributions, servingsValue } from '../../domain/nutrition';
 
 const researchLabels = {
@@ -75,7 +74,15 @@ function MealItemEditorRow({
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [nutritionEditing, setNutritionEditing] = useState(false);
   const [actionsAnchorEl, setActionsAnchorEl] = useState(null);
-  const source = draftFoodSource(item);
+  const sourceDetails = (
+    <NutritionSourceDetails
+      label={`${item.name} source details`}
+      provenance={draftFoodSourceLabel(item)}
+      provider={item.provider_name}
+      confidence={item.confidence_score}
+      sources={item.sources}
+    />
+  );
   const options = displayedPortionOptions(item);
   const activePortion = selectedPortion(item);
   const hasDetails =
@@ -222,7 +229,9 @@ function MealItemEditorRow({
               </Stack>
             </>
           }
-        />
+        >
+          {!detailsOpen && sourceDetails}
+        </MealFoodRow>
         {nutritionEditing && (
           <Box sx={{ py: 1 }}>
             <NutritionCards
@@ -256,27 +265,7 @@ function MealItemEditorRow({
               elevation={0}
               sx={{ mt: 0.5, p: 0.75, border: '1px solid var(--atlas-border)' }}
             >
-              <Stack
-                direction="row"
-                spacing={0.75}
-                useFlexGap
-                sx={{
-                  flexWrap: 'wrap',
-                  mt: 0.25,
-                }}
-              >
-                {item.provider_name && (
-                  <Chip size="small" label={item.provider_name} variant="outlined" />
-                )}
-                <Chip size="small" label={source.label} color={source.color} variant="outlined" />
-                {item.confidence_score != null && (
-                  <Chip
-                    size="small"
-                    label={`${Math.round(Number(item.confidence_score) * 100)}% Confidence`}
-                    variant="outlined"
-                  />
-                )}
-              </Stack>
+              {detailsOpen && sourceDetails}
               {item.evidence?.status === 'source_backed_ai_components' && (
                 <Typography variant="caption">
                   Official source for parent; components estimated by AI.
@@ -302,18 +291,6 @@ function MealItemEditorRow({
                     : 'Estimated; not source verified'}
                 </Typography>
               ))}
-              {!!item.sources?.length && (
-                <Stack component="ul" spacing={0.25} sx={{ my: 0.5, pl: 2.25 }}>
-                  {item.sources.map((entry) => (
-                    <Typography component="li" variant="caption" key={entry.url}>
-                      <Link href={entry.url} target="_blank" rel="noopener noreferrer">
-                        {entry.title}
-                      </Link>
-                      {entry.is_official ? ' · Official Source' : ''}
-                    </Typography>
-                  ))}
-                </Stack>
-              )}
             </Paper>
           </Collapse>
         )}

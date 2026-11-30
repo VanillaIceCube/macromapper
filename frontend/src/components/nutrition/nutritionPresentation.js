@@ -78,35 +78,41 @@ export const foodProvenanceLabels = {
   user_entered: 'User Entered',
 };
 
-const mixedEvidence = {
-  source_backed_ai_components: { label: 'Official parent; AI components', color: 'success' },
-  partially_source_backed: { label: 'Partially source-backed estimate', color: 'warning' },
+const mixedEvidenceLabels = {
+  source_backed_ai_components: 'Official parent; AI components',
+  partially_source_backed: 'Partially source-backed estimate',
 };
 
-function evidenceBadge(status, official) {
-  if (status === 'legacy_unverified' && official) {
-    return { label: 'Legacy official; evidence unrecorded', color: 'warning' };
-  }
-  return mixedEvidence[status];
+function evidenceLabel(status, official) {
+  if (status === 'legacy_unverified' && official) return 'Legacy official; evidence unrecorded';
+  return mixedEvidenceLabels[status];
 }
 
 export const foodEvidenceLabel = (item) =>
-  evidenceBadge(item.evidence?.status, item.provenance === 'official')?.label ||
+  evidenceLabel(item.evidence?.status, item.provenance === 'official') ||
   foodProvenanceLabels[
     item.evidence?.status === 'user_modified_estimate' ? 'user_modified_estimate' : item.provenance
   ] ||
   'Unknown';
 
-const draftSources = {
-  official_verified: { label: 'Official / Verified', color: 'success' },
-  catalog_estimate: { label: 'Catalog Estimate', color: 'info' },
-  community_estimate: { label: foodProvenanceLabels.community_estimate, color: 'info' },
-  ai_estimate: { label: foodProvenanceLabels.ai_estimate, color: 'warning' },
-  user_modified_estimate: { label: 'AI Estimate — Adjusted by You', color: 'warning' },
-  user_entered: { label: foodProvenanceLabels.user_entered, color: 'default' },
+const draftSourceLabels = {
+  official_verified: 'Official / Verified',
+  catalog_estimate: 'Catalog Estimate',
+  community_estimate: foodProvenanceLabels.community_estimate,
+  ai_estimate: foodProvenanceLabels.ai_estimate,
+  user_modified_estimate: 'AI Estimate — Adjusted by You',
+  user_entered: foodProvenanceLabels.user_entered,
 };
 
-export const draftFoodSource = (item) =>
-  evidenceBadge(item.evidence?.status, item.source_kind === 'official_verified') ??
-  draftSources[item.source_kind] ??
-  draftSources.ai_estimate;
+export const draftFoodSourceLabel = (item) =>
+  evidenceLabel(item.evidence?.status, item.source_kind === 'official_verified') ??
+  draftSourceLabels[item.source_kind] ??
+  foodEvidenceLabel(item);
+
+export function mealProvenanceLabel(estimateSource) {
+  if (estimateSource === undefined) return 'Not recorded';
+  if (estimateSource === null) return 'Direct entry';
+  if (estimateSource.generator === 'openai') return draftSourceLabels.ai_estimate;
+  if (estimateSource.generator === 'catalog') return draftSourceLabels.catalog_estimate;
+  return 'Meal estimate';
+}

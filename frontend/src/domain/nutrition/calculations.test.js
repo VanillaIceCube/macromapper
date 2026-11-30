@@ -3,7 +3,7 @@ import {
   percentageOf,
   scaleCalorieContributions,
   savedMealNutrientValues,
-  summarizeCalorieContributions,
+  rankMealCalorieContributions,
   itemNutrientTotal,
   mealNutrientTotal,
   macroCalorieSegments,
@@ -136,36 +136,35 @@ describe('nutrition calculations', () => {
     expect(macroCalorieSegments({ protein: '', fat: 1 }).map((row) => row.key)).toEqual(['fat']);
   });
 
-  test('scales displayed meals after grouping overflow, preserving unknown grouped nutrients', () => {
+  test('ranks and scales every meal without changing the diary order or its nutrient values', () => {
     const entries = [10, 60, 20, 50, 30, 40].map((calories, i) => ({
       name: `Meal ${i}`,
       calories,
       protein: calories / 4,
       fat: i === 0 ? '0' : null,
     }));
-    const rows = scaleCalorieContributions(summarizeCalorieContributions(entries));
-    expect(rows).toHaveLength(5);
+    const rows = rankMealCalorieContributions(Object.freeze(entries));
+    expect(rows.map((row) => row.calories)).toEqual([60, 50, 40, 30, 20, 10]);
     expect(rows[0]).toMatchObject({ name: 'Meal 1', relativeBarWidth: 100 });
     expect(rows.at(-1)).toMatchObject({
-      calories: 30,
-      protein: 7.5,
-      carbohydrates: null,
-      fat: 0,
-      relativeBarWidth: 50,
+      calories: 10,
+      protein: 2.5,
+      fat: '0',
     });
+    expect(rows[0].fat).toBeNull();
+    expect(rows.at(-1).relativeBarWidth).toBeCloseTo(100 / 6);
     expect(rows.reduce((total, row) => total + row.percentage, 0)).toBeCloseTo(100);
   });
 
   test('orders tied meals by name and excludes invalid calories from the scale', () => {
-    const rows = scaleCalorieContributions(
-      summarizeCalorieContributions([
-        { name: 'B', calories: '100' },
-        { name: 'A', calories: '100' },
-        null,
-        { name: 'Broken', calories: Infinity },
-        { name: 'Zero', calories: 0 },
-      ]),
-    );
+    expect(rankMealCalorieContributions(null)).toEqual([]);
+    const rows = rankMealCalorieContributions([
+      { name: 'B', calories: '100' },
+      { name: 'A', calories: '100' },
+      null,
+      { name: 'Broken', calories: Infinity },
+      { name: 'Zero', calories: 0 },
+    ]);
     expect(rows.map(({ name }) => name)).toEqual(['A', 'B', 'Broken', 'Zero']);
     expect(rows[0]).toMatchObject({ percentage: 50, relativeBarWidth: 100 });
     expect(rows[2]).toMatchObject({ percentage: null, relativeBarWidth: 0 });

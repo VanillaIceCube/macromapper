@@ -25,6 +25,7 @@ import {
   scaleCalorieContributions,
 } from '../../domain/nutrition';
 import {
+  formatConfidenceScore,
   formatNutritionAmount as formatAmount,
   formatNutritionShare,
   formatWholeNutritionAmount as formatWholeAmount,
@@ -34,6 +35,7 @@ import MealItemsSection from '../nutrition/MealItemsSection';
 import MacroBalance from '../nutrition/MacroBalance';
 import { foodEvidenceLabel } from '../nutrition/nutritionPresentation';
 import NutrientFooter from '../nutrition/NutrientFooter';
+import NutritionSourceDetails from '../nutrition/NutritionSourceDetails';
 
 const mealContextText = (notes) => notes.replace(/^Estimated from:\s*/i, '').trim() || notes;
 
@@ -56,8 +58,7 @@ export default function DiaryMealCard({
       ? 'Calories unavailable'
       : `${formatWholeAmount(nutrients.calories)} kcal`;
   const dailyShare = percentageOf(nutrients.calories, dailyCalories);
-  const mealConfidence = Number(meal.confidence_score);
-  const hasMealConfidence = meal.confidence_score !== null && Number.isFinite(mealConfidence);
+  const mealConfidence = formatConfidenceScore(meal.confidence_score);
   const nutritionSummary = (
     <>
       <MacroBalance values={nutrients} hideTitle={compact} label={`${meal.name} Macro Balance`} />
@@ -208,10 +209,10 @@ export default function DiaryMealCard({
                       }}
                     />
                   )}
-                  {hasMealConfidence && (
+                  {mealConfidence && (
                     <Chip
                       size="small"
-                      label={`${Math.round(mealConfidence * 100)}% Confidence`}
+                      label={`${mealConfidence} Confidence`}
                       sx={{
                         bgcolor: 'var(--atlas-forest-soft)',
                         color: 'var(--atlas-forest-dark)',
@@ -317,11 +318,6 @@ function MealNutritionBreakdown({ meal, mealTotals, children }) {
             >
               {foods.map((food) => {
                 const { item } = food;
-                const score = item.confidence_score;
-                const confidence =
-                  score != null && score !== '' && Number.isFinite(Number(score))
-                    ? `${Math.round(Number(score) * 100)}%`
-                    : 'Not scored';
                 return (
                   <li key={item.id}>
                     <MealFoodRow
@@ -330,39 +326,12 @@ function MealNutritionBreakdown({ meal, mealTotals, children }) {
                       mealTotals={mealTotals}
                       portion={savedPortionText(item)}
                     >
-                      <Box
-                        component="dl"
-                        aria-label={`${item.food_name} source details`}
-                        sx={{
-                          display: 'flex',
-                          alignItems: 'baseline',
-                          flexWrap: 'wrap',
-                          gap: '4px 16px',
-                          m: 0,
-                          mt: 1,
-                          pt: 0.75,
-                          borderTop: '1px solid var(--atlas-border)',
-                          typography: 'caption',
-                          '& > div': { display: 'flex', gap: 0.5, minWidth: 0, flexWrap: 'wrap' },
-                          '& dt': { color: 'text.secondary' },
-                          '& dd': { m: 0, overflowWrap: 'anywhere', fontWeight: 600 },
-                        }}
-                      >
-                        <div>
-                          <dt>Provenance</dt>
-                          <dd>{foodEvidenceLabel(item)}</dd>
-                        </div>
-                        {item.provider_name && (
-                          <div>
-                            <dt>Provider</dt>
-                            <dd>{item.provider_name}</dd>
-                          </div>
-                        )}
-                        <div>
-                          <dt>Confidence</dt>
-                          <dd>{confidence}</dd>
-                        </div>
-                      </Box>
+                      <NutritionSourceDetails
+                        label={`${item.food_name} source details`}
+                        provenance={foodEvidenceLabel(item)}
+                        provider={item.provider_name}
+                        confidence={item.confidence_score}
+                      />
                     </MealFoodRow>
                   </li>
                 );

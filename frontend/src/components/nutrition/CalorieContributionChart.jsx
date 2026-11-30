@@ -1,74 +1,9 @@
-import { Box, Paper, Skeleton, Stack, Tooltip, Typography } from '@mui/material';
+import { Box, Paper, Skeleton, Stack, Typography } from '@mui/material';
 import { formatNutritionShare, formatWholeNutritionAmount } from '../../utils/nutritionFormatting';
-import { scaleCalorieContributions, summarizeCalorieContributions } from '../../domain/nutrition';
+import { rankMealCalorieContributions } from '../../domain/nutrition';
 import MacroCalorieBar from './MacroCalorieBar';
 
-function OtherTooltipContent({ items }) {
-  if (!items || !items.length) return null;
-
-  return (
-    <Box sx={{ p: 0.5, maxWidth: 280, minWidth: 160 }}>
-      <Stack spacing={0.5}>
-        {items.map((groupedItem, index) => (
-          <Stack
-            key={groupedItem.key || index}
-            direction="row"
-            spacing={1.5}
-            sx={{
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              minWidth: 0,
-            }}
-          >
-            <Typography
-              variant="caption"
-              noWrap
-              sx={{ minWidth: 0, flex: 1, fontWeight: 600 }}
-              title={groupedItem.name}
-            >
-              {groupedItem.name}
-            </Typography>
-            {groupedItem.calories != null && (
-              <Typography
-                variant="caption"
-                sx={{ whiteSpace: 'nowrap', flex: '0 0 auto', opacity: 0.9 }}
-              >
-                {formatWholeNutritionAmount(groupedItem.calories)} kcal
-              </Typography>
-            )}
-          </Stack>
-        ))}
-      </Stack>
-    </Box>
-  );
-}
-
-function ContributionName({ item, otherKey }) {
-  const groupedItems = item.groupedItems ?? item.componentNames?.map((name) => ({ name }));
-  const grouped = (item.isOther || item.key === otherKey) && groupedItems?.length > 0;
-  const label = (
-    <Typography
-      component="span"
-      variant="inherit"
-      title={grouped ? undefined : item.name}
-      tabIndex={grouped ? 0 : undefined}
-      aria-label={grouped ? item.name : undefined}
-      sx={{ cursor: grouped ? 'help' : undefined }}
-    >
-      {item.name}
-    </Typography>
-  );
-
-  return grouped ? (
-    <Tooltip title={<OtherTooltipContent items={groupedItems} />} arrow placement="top">
-      {label}
-    </Tooltip>
-  ) : (
-    label
-  );
-}
-
-function MealComparisonRow({ item, slim, otherKey }) {
+function MealComparisonRow({ item, slim }) {
   const calories = formatWholeNutritionAmount(item.calories);
   const cell = slim ? 'span' : 'td';
   return (
@@ -94,6 +29,7 @@ function MealComparisonRow({ item, slim, otherKey }) {
       <Typography
         component={cell}
         variant="body2"
+        title={slim ? undefined : item.name}
         sx={{
           gridArea: 'name',
           fontSize: '0.8125rem',
@@ -102,7 +38,7 @@ function MealComparisonRow({ item, slim, otherKey }) {
           overflowWrap: 'anywhere',
         }}
       >
-        {slim ? item.name : <ContributionName item={item} otherKey={otherKey} />}
+        {item.name}
       </Typography>
       <Box component={slim ? 'div' : 'td'} sx={{ gridArea: 'bar' }}>
         <MacroCalorieBar
@@ -139,6 +75,7 @@ function MealComparisonRow({ item, slim, otherKey }) {
           textAlign: 'right',
           whiteSpace: 'nowrap',
         }}
+        aria-label={item.calories == null ? 'Calories unavailable' : undefined}
       >
         {calories} kcal
       </Typography>
@@ -146,10 +83,8 @@ function MealComparisonRow({ item, slim, otherKey }) {
   );
 }
 
-function MealComparison({ rows, slim, chartAriaLabel, otherKey }) {
-  const meals = rows.map((item) => (
-    <MealComparisonRow key={item.key} item={item} slim={slim} otherKey={otherKey} />
-  ));
+function MealComparison({ rows, slim, chartAriaLabel }) {
+  const meals = rows.map((item) => <MealComparisonRow key={item.key} item={item} slim={slim} />);
   if (slim) {
     return (
       <Box component="ul" aria-label={chartAriaLabel} sx={{ m: 0, p: 0 }}>
@@ -207,12 +142,8 @@ export default function CalorieContributionChart({
   emptyText,
   loading = false,
   slim = false,
-  otherKey,
-  otherLabel,
 }) {
-  const rows = scaleCalorieContributions(
-    summarizeCalorieContributions(contributions, { otherKey, otherLabel }),
-  );
+  const rows = rankMealCalorieContributions(contributions);
 
   return (
     <Paper
@@ -243,12 +174,7 @@ export default function CalorieContributionChart({
           ))}
         </Stack>
       ) : rows.length ? (
-        <MealComparison
-          rows={rows}
-          slim={slim}
-          chartAriaLabel={chartAriaLabel}
-          otherKey={otherKey}
-        />
+        <MealComparison rows={rows} slim={slim} chartAriaLabel={chartAriaLabel} />
       ) : emptyText ? (
         <Typography variant="body2" sx={{ color: 'var(--muted-text)' }}>
           {emptyText}

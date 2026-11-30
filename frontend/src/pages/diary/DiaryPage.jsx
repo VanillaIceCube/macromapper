@@ -107,14 +107,12 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
       })),
     [data.meals],
   );
-  const mealCalorieContributions = mealsWithNutrition
-    .filter(({ nutrients }) => nutrients.calories !== null)
-    .map(({ meal, nutrients }) => ({
-      ...nutrients,
-      key: meal.id,
-      name: meal.name,
-      calories: Math.max(nutrients.calories, 0),
-    }));
+  const mealCalorieContributions = mealsWithNutrition.map(({ meal, nutrients }) => ({
+    ...nutrients,
+    key: meal.id,
+    name: meal.name,
+    calories: nutrients.calories == null ? null : Math.max(nutrients.calories, 0),
+  }));
 
   const removeMeal = async () => {
     if (!isCurrentSession()) return;
@@ -291,8 +289,6 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
                   emptyText="Add a meal to see its calorie contribution."
                   loading={loading}
                   slim={isPhone}
-                  otherKey="other-meals"
-                  otherLabel={(count) => `Other meals (${count})`}
                 />
               </Box>
               <NutrientFooter

@@ -130,55 +130,16 @@ export function scaleCalorieContributions(rows = [], totalCalories) {
   });
 }
 
-export function summarizeCalorieContributions(
-  contributions = [],
-  { maxItems = 5, otherKey = 'other-items', otherLabel = (count) => `Other (${count})` } = {},
-) {
-  const sorted = (Array.isArray(contributions) ? contributions : []).filter(
-    (item) => item && typeof item === 'object',
-  );
-  sorted.sort((first, second) => {
-    const firstCalories = Number.isFinite(Number(first.calories)) ? Number(first.calories) : 0;
-    const secondCalories = Number.isFinite(Number(second.calories)) ? Number(second.calories) : 0;
-    if (secondCalories !== firstCalories) {
-      return secondCalories - firstCalories;
-    }
-    const firstName = String(first.name || '');
-    const secondName = String(second.name || '');
-    return firstName.localeCompare(secondName);
+export function rankMealCalorieContributions(contributions) {
+  const rows = scaleCalorieContributions(Array.isArray(contributions) ? contributions : []);
+  return rows.sort((first, second) => {
+    const firstCalories = finiteAmount(first.calories) ?? 0;
+    const secondCalories = finiteAmount(second.calories) ?? 0;
+    return (
+      secondCalories - firstCalories ||
+      String(first.name ?? '').localeCompare(String(second.name ?? ''))
+    );
   });
-
-  if (sorted.length <= maxItems) return sorted;
-  const visibleCount = maxItems - 1;
-  const remaining = sorted.slice(visibleCount);
-  const count = remaining.length;
-  let formattedOtherLabel;
-  if (typeof otherLabel === 'function') {
-    try {
-      formattedOtherLabel = otherLabel(count);
-    } catch (_err) {
-      formattedOtherLabel = `Other (${count})`;
-    }
-  } else if (typeof otherLabel === 'string' && otherLabel.trim() !== '') {
-    formattedOtherLabel = otherLabel.trim();
-  } else {
-    formattedOtherLabel = `Other (${count})`;
-  }
-
-  return [
-    ...sorted.slice(0, visibleCount),
-    {
-      key: otherKey,
-      name: formattedOtherLabel,
-      isOther: true,
-      groupedItems: remaining,
-      componentNames: remaining.map((item) => item.name || 'Item'),
-      calories: sumKnownAmounts(remaining, 'calories') ?? 0,
-      ...Object.fromEntries(
-        MACRO_CALORIE_FIELDS.map(({ key }) => [key, sumKnownAmounts(remaining, key)]),
-      ),
-    },
-  ];
 }
 
 export function draftItemContributions(items, totalCalories, parentServings = 1) {

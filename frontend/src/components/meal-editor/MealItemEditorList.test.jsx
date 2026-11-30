@@ -188,7 +188,7 @@ test.each([
 test('renders unknown legacy classification safely', async () => {
   renderRow(row({ source_kind: 'unknown_old_value' }));
   await details('Costco Pizza');
-  expect(screen.getByText('AI Estimate')).toBeVisible();
+  expect(screen.getByText('Unknown')).toBeVisible();
 });
 
 test('does not present an unrecorded legacy official claim as verified', async () => {
@@ -210,10 +210,12 @@ test('clears prior model and combined confidence after editing nutrition', async
   await details('Costco Pizza');
   expect(edited.evidence.confidence).toEqual({ model: null, evidence: null, combined: null });
   expect(screen.queryByText(/Combined confidence: 50%/)).not.toBeInTheDocument();
-  expect(screen.queryByText('98% Confidence')).not.toBeInTheDocument();
+  const source = within(screen.getByLabelText('Costco Pizza source details'));
+  expect(source.getByText('Not scored')).toBeVisible();
+  expect(source.queryByText('98%')).not.toBeInTheDocument();
 });
 
-test('updates the food bars, calorie shares and expanded macro quantities from the same portions', async () => {
+test('shows calories beside each portion and updates bars and macro quantities when it changes', async () => {
   const user = userEvent.setup();
   const oats = row({
     key: 'oats',
@@ -237,7 +239,8 @@ test('updates the food bars, calorie shares and expanded macro quantities from t
     screen.getByRole('img', { name: new RegExp(`^${name} macro calorie stack`) }).firstElementChild;
   expect(bar('Oats')).toHaveStyle({ width: '100%' });
   expect(bar('Yogurt')).toHaveStyle({ width: '50%' });
-  expect(screen.getByLabelText('33% of meal calories')).toBeVisible();
+  expect(screen.getByLabelText('Yogurt calories')).toHaveTextContent('100 kcal');
+  expect(screen.queryByLabelText(/of meal calories$/)).not.toBeInTheDocument();
   const toggle = screen.getByRole('button', { name: 'Show macro breakdown for Yogurt' });
   toggle.focus();
   await user.keyboard('{Enter}');
@@ -252,6 +255,7 @@ test('updates the food bars, calorie shares and expanded macro quantities from t
     'spinbutton',
   );
   fireEvent.change(count, { target: { value: '4' } });
+  expect(screen.getByLabelText('Yogurt calories')).toHaveTextContent('400 kcal');
   expect(bar('Yogurt')).toHaveStyle({ width: '100%' });
   expect(bar('Oats')).toHaveStyle({ width: '50%' });
   expect(details.getByText('80%')).toBeVisible();
