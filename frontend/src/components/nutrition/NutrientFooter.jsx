@@ -3,11 +3,49 @@ import { visuallyHidden } from '@mui/utils';
 import { formatNutritionAmount } from '../../utils/nutritionFormatting';
 import { NUTRIENT_FIELDS } from './nutritionPresentation';
 
-const nutrients = ['fiber', 'sodium', 'sugar', 'cholesterol'].map((key) =>
+const summaryNutrients = ['fiber', 'sodium', 'sugar', 'cholesterol'].map((key) =>
   NUTRIENT_FIELDS.find((field) => field.key === key),
 );
 
-export default function NutrientFooter({ values, label, id, loading = false }) {
+const foodNutrients = summaryNutrients.filter(({ key }) => key !== 'sodium');
+const summaryLayout = {
+  gridTemplateColumns: { xs: 'minmax(0, 0.9fr) minmax(0, 1.1fr)', sm: 'repeat(2, minmax(0, 1fr))' },
+  mt: { xs: 1, sm: 2 },
+  pt: { xs: 1, sm: 1.5 },
+  gap: { xs: '4px 12px', sm: '5px 18px' },
+  '@container (min-width: 620px)': {
+    gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+    gap: 0,
+    '& > div': { justifyContent: 'flex-start' },
+    '& > div + div': {
+      borderInlineStart: '1px solid var(--atlas-border)',
+      paddingInlineStart: '10px',
+    },
+    '& > div:not(:last-child)': { paddingInlineEnd: '10px' },
+  },
+};
+const foodLayout = {
+  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+  gap: '4px 12px',
+  mt: 1,
+  pt: 0.75,
+  '& > div': { justifyContent: 'flex-start', gap: '0 4px' },
+  '@container (max-width: 360px)': {
+    gridTemplateColumns: 'repeat(3, minmax(min-content, 1fr))',
+    columnGap: '8px',
+    '& > div': { flexDirection: 'column' },
+  },
+};
+
+export default function NutrientFooter({
+  values,
+  label,
+  id,
+  loading = false,
+  variant = 'summary',
+}) {
+  const food = variant === 'food';
+  const nutrients = food ? foodNutrients : summaryNutrients;
   return (
     <Box
       component="dl"
@@ -15,25 +53,9 @@ export default function NutrientFooter({ values, label, id, loading = false }) {
       aria-label={label}
       sx={{
         display: 'grid',
-        gridTemplateColumns: {
-          xs: 'minmax(0, 0.9fr) minmax(0, 1.1fr)',
-          sm: 'repeat(2, minmax(0, 1fr))',
-        },
         m: 0,
-        mt: { xs: 1, sm: 2 },
-        pt: { xs: 1, sm: 1.5 },
         borderTop: '1px solid var(--atlas-border)',
-        gap: { xs: '4px 12px', sm: '5px 18px' },
-        '@container (min-width: 620px)': {
-          gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-          gap: 0,
-          '& > div': { justifyContent: 'flex-start' },
-          '& > div + div': {
-            borderInlineStart: '1px solid var(--atlas-border)',
-            paddingInlineStart: '10px',
-          },
-          '& > div:not(:last-child)': { paddingInlineEnd: '10px' },
-        },
+        ...(food ? foodLayout : summaryLayout),
       }}
     >
       {nutrients.map(({ key, label: name, unit }) => {

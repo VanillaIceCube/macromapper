@@ -325,20 +325,18 @@ describe('DiaryPage', () => {
     expect(cholesterol).toHaveTextContent('12 mg');
     expect(within(dailySummary).queryByRole('group', { name: /daily total/i })).toBeNull();
     expect(screen.getByText('80% Confidence')).toBeInTheDocument();
-    expect(screen.getByText('1 × Apple')).toBeInTheDocument();
-    expect(within(screen.getByRole('article')).getByText('95 kcal')).toBeInTheDocument();
-    expect(screen.getByText('Not scored')).toBeInTheDocument();
-    expect(screen.getByText('User Entered')).toBeInTheDocument();
+    expect(screen.getByText('Apple')).toBeInTheDocument();
+    expect(screen.getByLabelText('Apple calories')).toHaveTextContent('95 kcal');
 
     const nutritionColumns = screen.getByTestId('meal-11-nutrition-columns');
-    const foodTable = within(nutritionColumns).getByRole('table', {
+    const foodList = within(nutritionColumns).getByRole('list', {
       name: 'Breakfast food breakdown',
     });
     const macroBalance = within(nutritionColumns).getByRole('figure', {
       name: 'Breakfast Macro Balance',
     });
     expect(nutritionColumns).toHaveStyle({ alignItems: 'start' });
-    expect(foodTable).toBeVisible();
+    expect(foodList).toBeVisible();
     expect(macroBalance).toBeVisible();
   });
 
@@ -427,23 +425,23 @@ describe('DiaryPage', () => {
     }
   });
 
-  test('centers saved food metadata beside the full food context at table widths', async () => {
+  test('keeps the food’s calorie bar visible and reveals its historical source on demand', async () => {
+    const user = userEvent.setup();
     fetchDailyDiary.mockResolvedValue({ meals: [meal], totals: [] });
     renderWithProviders(<DiaryPage />);
-    const table = await screen.findByRole('table', { name: 'Breakfast food breakdown' });
-    expect(within(table).getByText('Food & Servings', { exact: true })).toHaveAttribute(
-      'role',
-      'columnheader',
-    );
-    const identity = within(table).getByText('1 × Apple').closest('[role="cell"]');
-    expect(within(identity).getByText('one apple')).toBeInTheDocument();
-    expect(responsiveStylesFor(identity.parentElement)).toMatch(
-      /@media \(min-width:\s*0px\).*grid-template-columns:\s*minmax\(0(?:px)?,\s*1fr\) auto/i,
-    );
-    expect(responsiveStylesFor(identity.parentElement)).toMatch(
-      /@media \(min-width:\s*600px\).*align-items:\s*center/i,
-    );
-    expect(within(identity.parentElement).getAllByRole('cell')).toHaveLength(4);
+    const foods = within(await screen.findByRole('list', { name: 'Breakfast food breakdown' }));
+    const toggle = foods.getByRole('button', { name: 'Show macro breakdown for Apple' });
+    expect(foods.getByText('one apple')).toBeVisible();
+    expect(foods.getByRole('img', { name: 'Apple macro calorie stack unavailable' })).toBeVisible();
+    expect(foods.queryByText('User Entered')).not.toBeInTheDocument();
+    await user.click(toggle);
+    expect(foods.getByText('Not scored')).toBeVisible();
+    expect(foods.getByText('User Entered')).toBeVisible();
+    await user.click(toggle);
+    expect(
+      foods.queryByRole('group', { name: 'Apple share of meal macros' }),
+    ).not.toBeInTheDocument();
+    expect(foods.getByRole('img')).toBeVisible();
   });
 
   test('rounds macro charts and shows the original AI follow-up wording', async () => {
@@ -1425,8 +1423,8 @@ describe('DiaryPage', () => {
     };
     fetchDailyDiary.mockResolvedValue({ meals: [savedApples], totals: [] });
     renderWithProviders(<DiaryPage />);
-    expect(await screen.findByText('2 × Red apple')).toBeVisible();
-    expect(screen.getByText('Large')).toBeVisible();
+    expect(await screen.findByText('Red apple')).toBeVisible();
+    expect(screen.getByText('2 × Large')).toBeVisible();
   });
 
   test('renders and saves an AI ingredient move without retaining a top-level duplicate', async () => {

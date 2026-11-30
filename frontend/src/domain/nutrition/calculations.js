@@ -185,7 +185,7 @@ export function draftItemContributions(items, totalCalories, parentServings = 1)
   const rows = items.map((item) => {
     const portionValues = {};
     const consumed = {};
-    for (const { key } of PRIMARY_NUTRIENT_FIELDS) {
+    for (const { key } of NUTRIENT_FIELDS) {
       const amount = itemNutrientTotal(item, key);
       portionValues[key] = amount;
       consumed[key] = amount == null ? null : amount * parentServings;

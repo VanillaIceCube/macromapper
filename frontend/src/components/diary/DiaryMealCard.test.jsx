@@ -39,9 +39,10 @@ test('shows a saved meal’s context and invokes edit and delete for that meal',
   expect(card.getByText('Meal 02')).toBeVisible();
   expect(card.getByText('25% of daily calories')).toBeVisible();
   expect(card.getByText('breakfast at home')).toBeVisible();
-  const foods = within(card.getByRole('table', { name: 'Morning oats food breakdown' }));
-  expect(foods.getByText('1 × Rolled oats')).toBeVisible();
-  expect(foods.getByText('200 kcal')).toBeVisible();
+  const foods = within(card.getByRole('list', { name: 'Morning oats food breakdown' }));
+  expect(foods.getByText('Rolled oats')).toBeVisible();
+  expect(foods.getByText('one bowl')).toBeVisible();
+  expect(foods.getByLabelText('Rolled oats calories')).toHaveTextContent('200 kcal');
   const footer = card.getByLabelText('Additional nutrients for Morning oats');
   expect(
     within(footer)
@@ -116,7 +117,7 @@ test('opens just the selected meal on a phone and keeps its details reachable by
   const footer = breakfast.getByLabelText('Additional nutrients for Morning oats');
   expect(within(footer).getByText('4.5 g')).toBeVisible();
   expect(panel).toHaveAttribute('inert');
-  expect(breakfast.queryByRole('table')).not.toBeInTheDocument();
+  expect(breakfast.queryByRole('list', { name: /food breakdown/ })).not.toBeInTheDocument();
   expect(toggle).toHaveAttribute('aria-expanded', 'false');
   expect(lunch.getByRole('img', { name: 'Lunch Macro Balance unavailable' })).toBeVisible();
   expect(lunch.getByRole('button', { name: /Lunch.*Calories unavailable/ })).toHaveAttribute(
@@ -132,9 +133,9 @@ test('opens just the selected meal on a phone and keeps its details reachable by
   expect(panel).not.toHaveAttribute('inert');
   expect(arc).toBeVisible();
   expect(footer).toBeVisible();
-  expect(breakfast.getByRole('table', { name: 'Morning oats food breakdown' })).toBeVisible();
+  expect(breakfast.getByRole('list', { name: 'Morning oats food breakdown' })).toBeVisible();
   expect(breakfast.getByText('breakfast at home')).toBeVisible();
-  expect(lunch.queryByRole('table')).not.toBeInTheDocument();
+  expect(lunch.queryByRole('list', { name: /food breakdown/ })).not.toBeInTheDocument();
   await user.tab();
   await user.keyboard('{Enter}');
   expect(onEdit).toHaveBeenCalledExactlyOnceWith(meal);
@@ -150,4 +151,72 @@ test('opens just the selected meal on a phone and keeps its details reachable by
   expect(breakfast.queryByRole('button', { name: 'edit Morning oats' })).not.toBeInTheDocument();
   await waitFor(() => expect(panel).toBeEmptyDOMElement());
   expect(footer).toBeVisible();
+});
+
+test('compares saved portions by calories and reveals the selected food’s stored nutrition and source', async () => {
+  const user = userEvent.setup();
+  const items = [
+    {
+      id: 1,
+      food_name: 'Oats',
+      servings: '2',
+      serving_label: 'one scoop',
+      nutrients: [
+        { key: 'calories', amount: '300' },
+        { key: 'protein', amount: '30' },
+        { key: 'carbohydrates', amount: '40' },
+      ],
+    },
+    {
+      id: 2,
+      food_name: 'Yogurt',
+      provider_name: 'Dairy kitchen',
+      provenance: 'official',
+      confidence_score: '0',
+      servings: '0.5',
+      serving_label: 'one cup',
+      nutrients: [
+        { key: 'calories', amount: '150' },
+        { key: 'protein', amount: '10' },
+        { key: 'carbohydrates', amount: '10' },
+        { key: 'fat', amount: 0 },
+        { key: 'fiber', amount: '2' },
+        { key: 'sugar', amount: '0' },
+        { key: 'cholesterol', amount: '3.5' },
+      ],
+    },
+  ];
+  renderWithProviders(
+    <DiaryMealCard
+      meal={{ ...meal, items }}
+      mealNumber={1}
+      nutrients={{ calories: 450, protein: 40, carbohydrates: 50, fat: 0 }}
+    />,
+  );
+  const foods = within(screen.getByRole('list', { name: 'Morning oats food breakdown' }));
+  const [oats, yogurt] = foods.getAllByRole('listitem').map((row) => within(row));
+  expect(oats.getByRole('img').firstElementChild).toHaveStyle({ width: '100%' });
+  expect(yogurt.getByRole('img').firstElementChild).toHaveStyle({ width: '50%' });
+  expect(yogurt.getByText('0.5 × one cup')).toBeVisible();
+  expect(yogurt.getByLabelText('Yogurt calories')).toHaveTextContent('150 kcal');
+  expect(yogurt.getByLabelText('33% of meal calories')).toBeVisible();
+  expect(yogurt.queryByText('Dairy kitchen')).not.toBeInTheDocument();
+  const toggle = yogurt.getByRole('button', { name: 'Show macro breakdown for Yogurt' });
+  toggle.focus();
+  await user.keyboard(' ');
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(oats.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
+  const details = within(yogurt.getByRole('group', { name: 'Yogurt share of meal macros' }));
+  expect(details.getAllByText('10 g')).toHaveLength(2);
+  expect(details.getByText('25%')).toBeVisible();
+  expect(details.getByText('20%')).toBeVisible();
+  expect(details.getByText('0 g')).toBeVisible();
+  const extra = within(yogurt.getByLabelText('Additional food nutrients for Yogurt'));
+  expect(extra.getByText('2 g')).toBeVisible();
+  expect(extra.getByText('0 g')).toBeVisible();
+  expect(extra.getByText('3.5 mg')).toBeVisible();
+  const source = within(yogurt.getByLabelText('Yogurt source details'));
+  expect(source.getByText('Official')).toBeVisible();
+  expect(source.getByText('Dairy kitchen')).toBeVisible();
+  expect(source.getByText('0%')).toBeVisible();
 });

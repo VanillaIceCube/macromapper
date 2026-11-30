@@ -75,7 +75,14 @@ describe('meal item food and portion presentation', () => {
           key: 'recipe',
           name: 'Chilaquiles',
           servings: '0.75',
-          components: [{ ...apple, name: 'Tomato', servings: '3' }],
+          components: [
+            {
+              ...apple,
+              name: 'Tomato',
+              servings: '3',
+              nutrients: { ...apple.nutrients, fiber: 2, sugar: 4, cholesterol: 0 },
+            },
+          ],
         }}
       />,
     );
@@ -92,6 +99,11 @@ describe('meal item food and portion presentation', () => {
       screen.getAllByRole('spinbutton', { name: 'Count' }).map((field) => field.value),
     ).toEqual(['0.75', '3']);
 
+    await user.click(screen.getByRole('button', { name: 'Show macro breakdown for Tomato' }));
+    const nutrients = within(screen.getByLabelText('Additional food nutrients for Tomato'));
+    expect(nutrients.getByText('4.5 g')).toBeVisible();
+    expect(nutrients.getByText('9 g')).toBeVisible();
+    expect(nutrients.getByText('0 mg')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'More actions for Tomato' }));
     await user.click(screen.getByRole('menuitem', { name: 'Edit nutrition for Tomato' }));
     const ingredientCalories = screen.getByRole('spinbutton', { name: 'Calories for Tomato' });
@@ -211,7 +223,14 @@ test('updates the food bars, calorie shares and expanded macro quantities from t
   const yogurt = row({
     key: 'yogurt',
     name: 'Yogurt',
-    nutrients: { calories: 100, protein: 10, carbohydrates: 10 },
+    nutrients: {
+      calories: 100,
+      protein: 10,
+      carbohydrates: 10,
+      fiber: 0.5,
+      sugar: 3.25,
+      cholesterol: 7,
+    },
   });
   renderWithProviders(<EditableRow initialItem={oats} others={[yogurt]} />);
   const bar = (name) =>
@@ -225,6 +244,10 @@ test('updates the food bars, calorie shares and expanded macro quantities from t
   const details = within(screen.getByRole('group', { name: 'Yogurt share of meal macros' }));
   expect(details.getByText('50%')).toBeVisible();
   expect(details.getByText('20%')).toBeVisible();
+  const extra = within(screen.getByLabelText('Additional food nutrients for Yogurt'));
+  expect(extra.getByText('0.5 g')).toBeVisible();
+  expect(extra.getByText('3.25 g')).toBeVisible();
+  expect(extra.getByText('7 mg')).toBeVisible();
   const count = within(screen.getByRole('group', { name: 'Portion of Yogurt' })).getByRole(
     'spinbutton',
   );
@@ -234,6 +257,9 @@ test('updates the food bars, calorie shares and expanded macro quantities from t
   expect(details.getByText('80%')).toBeVisible();
   expect(details.getByText('50%')).toBeVisible();
   expect(details.getAllByText('40 g')).toHaveLength(2);
+  expect(extra.getByText('2 g')).toBeVisible();
+  expect(extra.getByText('13 g')).toBeVisible();
+  expect(extra.getByText('28 mg')).toBeVisible();
   expect(toggle).toHaveAttribute('aria-expanded', 'true');
 });
 

@@ -13,7 +13,12 @@ import {
   useMediaQuery,
 } from '@mui/material';
 import { useState } from 'react';
-import { selectedPortion, servingAmountValue } from '../../domain/meal-item';
+import {
+  portionOptionLabel,
+  selectedPortion,
+  servingAmountValue,
+  standardPortionLabels,
+} from '../../domain/meal-item';
 import {
   nutrientArrayToValues as nutrientValues,
   percentageOf,
@@ -24,7 +29,7 @@ import {
   formatNutritionShare,
   formatWholeNutritionAmount as formatWholeAmount,
 } from '../../utils/nutritionFormatting';
-import MacroCalorieBar from '../nutrition/MacroCalorieBar';
+import MealFoodRow from '../nutrition/MealFoodRow';
 import MacroBalance from '../nutrition/MacroBalance';
 import { foodEvidenceLabel } from '../nutrition/nutritionPresentation';
 import NutrientFooter from '../nutrition/NutrientFooter';
@@ -239,7 +244,7 @@ export default function DiaryMealCard({
                 </IconButton>
               </Stack>
             </Stack>
-            <MealNutritionBreakdown meal={meal} compact={compact}>
+            <MealNutritionBreakdown meal={meal} mealTotals={nutrients}>
               {!compact && (
                 <Box
                   sx={{
@@ -264,9 +269,19 @@ export default function DiaryMealCard({
   );
 }
 
-function MealNutritionBreakdown({ meal, compact, children }) {
+function savedPortionText(item) {
+  const portion = selectedPortion(item);
+  const label = portionOptionLabel(portion);
+  const count = formatAmount(servingAmountValue(item));
+  if (count === '—') return label;
+  if (standardPortionLabels[portion.key]) return `${count} ${label}`;
+  return count === '1' && portion.key === 'base' ? label : `${count} × ${label}`;
+}
+
+function MealNutritionBreakdown({ meal, mealTotals, children }) {
   const foods = scaleCalorieContributions(
     meal.items.map((item) => ({ item, ...nutrientValues(item.nutrients) })),
+    mealTotals.calories,
   );
   return (
     <Box
@@ -289,147 +304,70 @@ function MealNutritionBreakdown({ meal, compact, children }) {
         }}
       >
         <Box sx={{ minWidth: 0 }}>
+          <Typography component="h4" variant="subtitle2" sx={{ fontWeight: 800 }}>
+            Meal items
+          </Typography>
           <Box
-            role="table"
+            component="ul"
             aria-label={`${meal.name} food breakdown`}
             sx={{
-              border: '1px solid var(--atlas-border)',
-              borderRadius: 'var(--atlas-radius-compact)',
-              overflow: 'hidden',
+              listStyle: 'none',
+              m: 0,
+              p: 0,
+              '& > li': { py: 0.75, minWidth: 0 },
+              '& > li + li': { borderTop: '1px solid var(--atlas-border)' },
             }}
           >
-            <Box
-              role="row"
-              sx={{
-                display: { xs: 'none', sm: 'grid' },
-                gridTemplateColumns: 'minmax(0, 1fr) 104px 92px 122px',
-                gap: 1,
-                px: 1.25,
-                py: 0.65,
-                bgcolor: 'var(--page-background)',
-                borderBottom: '1px solid var(--atlas-border)',
-              }}
-            >
-              {['Food & Servings', 'Calories', 'Confidence', 'Provenance'].map((label) => (
-                <Typography
-                  key={label}
-                  role="columnheader"
-                  variant="caption"
-                  sx={{ color: 'var(--muted-text)', fontWeight: 800 }}
-                >
-                  {label}
-                </Typography>
-              ))}
-            </Box>
-            {foods.map((food, itemIndex) => {
+            {foods.map((food) => {
               const { item } = food;
-              const confidence = Number(item.confidence_score);
-              const hasConfidence = item.confidence_score !== null && Number.isFinite(confidence);
-              const missingConfidence = compact ? 'No confidence score' : 'Not scored';
-              const portion = selectedPortion(item);
-              const isNaturalSize = portion.key.startsWith('size:');
-              const count = isNaturalSize ? servingAmountValue(item) : item.servings;
-              const itemContext = [
-                item.provider_name,
-                isNaturalSize ? portion.label : item.serving_label,
-              ]
-                .filter(Boolean)
-                .join(' · ');
-
+              const score = item.confidence_score;
+              const confidence =
+                score != null && score !== '' && Number.isFinite(Number(score))
+                  ? `${Math.round(Number(score) * 100)}%`
+                  : 'Not scored';
               return (
-                <Box
-                  key={item.id}
-                  role="row"
-                  sx={{
-                    display: 'grid',
-                    gridTemplateColumns: {
-                      xs: 'minmax(0, 1fr) auto',
-                      sm: 'minmax(0, 1fr) 104px 92px 122px',
-                    },
-                    gap: { xs: 0.75, sm: 1 },
-                    alignItems: { sm: 'center' },
-                    px: 1.25,
-                    py: 1,
-                    borderBottom:
-                      itemIndex < meal.items.length - 1 ? '1px solid var(--atlas-border)' : 'none',
-                  }}
-                >
-                  <Box
-                    role="cell"
-                    sx={{
-                      minWidth: 0,
-                      overflowWrap: 'anywhere',
-                    }}
+                <li key={item.id}>
+                  <MealFoodRow
+                    name={item.food_name}
+                    food={food}
+                    mealTotals={mealTotals}
+                    portion={savedPortionText(item)}
                   >
-                    <Typography variant="body2" sx={{ fontWeight: 800, lineHeight: 1.25 }}>
-                      {formatAmount(count)} × {item.food_name}
-                    </Typography>
-                    {itemContext && (
-                      <Typography
-                        variant="caption"
-                        sx={{
-                          display: 'block',
-                          mt: 0.2,
-                          color: 'var(--muted-text)',
-                        }}
-                      >
-                        {itemContext}
-                      </Typography>
-                    )}
-                  </Box>
-                  <Box role="cell" sx={{ minWidth: 0, textAlign: { xs: 'right', sm: 'left' } }}>
-                    <Typography
-                      variant="body2"
-                      className="numeric-data"
-                      sx={{ fontWeight: 800, color: 'var(--calorie-color)' }}
-                    >
-                      {formatWholeAmount(food.calories)} kcal
-                    </Typography>
-                    <Box sx={{ mt: 0.35 }}>
-                      <MacroCalorieBar
-                        name={item.food_name}
-                        values={food}
-                        widthPercentage={food.relativeBarWidth}
-                        height={4}
-                        wholeNumbers
-                      />
-                    </Box>
-                  </Box>
-                  <Box
-                    role="presentation"
-                    sx={{
-                      display: { xs: 'flex', sm: 'contents' },
-                      gridColumn: '1 / -1',
-                      alignItems: 'baseline',
-                      flexWrap: 'wrap',
-                      columnGap: 1,
-                      color: { xs: 'var(--muted-text)', sm: 'inherit' },
-                    }}
-                  >
-                    <Typography
-                      role="cell"
-                      variant={compact ? 'caption' : 'body2'}
-                      className="numeric-data"
-                      sx={{ fontWeight: compact ? 400 : 750 }}
-                    >
-                      {hasConfidence ? `${Math.round(confidence * 100)}%` : missingConfidence}
-                      {compact && hasConfidence && ' confidence'}
-                    </Typography>
-                    <Typography
-                      role="cell"
-                      variant={compact ? 'caption' : 'body2'}
+                    <Box
+                      component="dl"
+                      aria-label={`${item.food_name} source details`}
                       sx={{
-                        fontWeight: compact ? 400 : 750,
-                        ...(compact && {
-                          pl: 1,
-                          borderLeft: '1px solid var(--atlas-border-strong)',
-                        }),
+                        display: 'flex',
+                        alignItems: 'baseline',
+                        flexWrap: 'wrap',
+                        gap: '4px 16px',
+                        m: 0,
+                        mt: 1,
+                        pt: 0.75,
+                        borderTop: '1px solid var(--atlas-border)',
+                        typography: 'caption',
+                        '& > div': { display: 'flex', gap: 0.5, minWidth: 0, flexWrap: 'wrap' },
+                        '& dt': { color: 'text.secondary' },
+                        '& dd': { m: 0, overflowWrap: 'anywhere', fontWeight: 600 },
                       }}
                     >
-                      {foodEvidenceLabel(item)}
-                    </Typography>
-                  </Box>
-                </Box>
+                      <div>
+                        <dt>Provenance</dt>
+                        <dd>{foodEvidenceLabel(item)}</dd>
+                      </div>
+                      {item.provider_name && (
+                        <div>
+                          <dt>Provider</dt>
+                          <dd>{item.provider_name}</dd>
+                        </div>
+                      )}
+                      <div>
+                        <dt>Confidence</dt>
+                        <dd>{confidence}</dd>
+                      </div>
+                    </Box>
+                  </MealFoodRow>
+                </li>
               );
             })}
           </Box>

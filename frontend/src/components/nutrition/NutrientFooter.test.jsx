@@ -31,3 +31,22 @@ test('waits for saved totals before announcing nutrient values', () => {
   expect(footer.getAllByRole('definition')).toHaveLength(4);
   expect(footer.queryByText('Unavailable')).not.toBeInTheDocument();
 });
+
+test('shows fiber, sugar and cholesterol for an individual food in their recorded units', () => {
+  renderWithProviders(
+    <NutrientFooter
+      variant="food"
+      label="Food nutrients"
+      values={{ fiber: 2.5, sugar: 0, sodium: 45, cholesterol: null }}
+    />,
+  );
+  const details = within(screen.getByLabelText('Food nutrients'));
+  expect(details.getAllByRole('term').map((term) => term.textContent)).toEqual([
+    'Fiber',
+    'Sugar',
+    'Cholesterol',
+  ]);
+  expect(details.getByText('2.5 g')).toBeVisible();
+  expect(details.getByText('0 g')).toBeVisible();
+  expect(details.getByText('Unavailable')).toBeInTheDocument();
+});

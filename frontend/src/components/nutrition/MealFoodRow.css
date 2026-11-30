@@ -1,0 +1,85 @@
+.meal-food-summary {
+  position: relative;
+  isolation: isolate;
+}
+.meal-item-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 6px;
+}
+.meal-item-description {
+  min-width: 0;
+}
+.meal-food-summary .meal-item-name {
+  position: static;
+  display: inline-flex;
+  gap: 3px;
+  justify-content: start;
+  min-width: 0;
+  min-height: 44px;
+  text-align: start;
+  border-radius: 4px;
+}
+.meal-item-name .MuiSvgIcon-root {
+  flex: none;
+  color: var(--muted-text);
+  transition: transform 200ms ease;
+}
+.meal-item-name[aria-expanded='true'] .MuiSvgIcon-root {
+  transform: rotate(90deg);
+}
+.meal-food-summary .meal-item-serving {
+  padding-inline-start: 18px;
+  align-items: center;
+  flex-wrap: wrap;
+  color: var(--muted-text);
+}
+.meal-item-share {
+  padding-inline-start: 5px;
+  border-inline-start: 1px solid var(--atlas-border-strong);
+  color: var(--muted-text);
+}
+.meal-item-macros {
+  container-type: inline-size;
+  margin-block: 8px 2px;
+  padding: 8px 12px;
+  background: var(--page-background);
+  border-inline-start: 2px solid var(--atlas-border-strong);
+  border-radius: 0 8px 8px 0;
+}
+
+.meal-food-saved .meal-item-row {
+  display: block;
+}
+.meal-food-saved .meal-item-name {
+  min-height: 30px;
+}
+.meal-food-summary .meal-item-name::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: 4px;
+}
+.meal-food-summary .meal-item-name.Mui-focusVisible::after {
+  outline: 2px solid var(--atlas-forest);
+  outline-offset: 2px;
+}
+/* Keep the portion selector and editing controls above the row's stretched button. */
+.meal-food-editable .meal-item-row > :not(.meal-item-description),
+.meal-food-editable .meal-item-serving .MuiInputBase-root {
+  position: relative;
+  z-index: 2;
+}
+@media (hover: hover) {
+  .meal-food-saved:hover .meal-item-name {
+    color: var(--atlas-forest-dark);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .meal-item-name .MuiSvgIcon-root {
+    transition: none;
+  }
+}

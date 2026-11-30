@@ -1,4 +1,3 @@
-import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
@@ -10,7 +9,6 @@ import MoreVertIcon from '@mui/icons-material/MoreVert';
 import {
   Box,
   Button,
-  ButtonBase,
   Chip,
   Collapse,
   IconButton,
@@ -23,7 +21,7 @@ import {
   Select,
   Typography,
 } from '@mui/material';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import {
   displayedPortionOptions,
   portionOptionLabel,
@@ -32,16 +30,9 @@ import {
   servingAmountValue,
 } from '../../domain/meal-item';
 import { NutritionCards } from '../nutrition/NutritionCards';
-import MacroCalorieBar from '../nutrition/MacroCalorieBar';
-import MacroLegend from '../nutrition/MacroLegend';
+import MealFoodRow from '../nutrition/MealFoodRow';
 import { draftFoodSource } from '../nutrition/nutritionPresentation';
-import {
-  draftItemContributions,
-  MACRO_CALORIE_FIELDS,
-  percentageOf,
-  servingsValue,
-} from '../../domain/nutrition';
-import { formatNutritionAmount, formatNutritionShare } from '../../utils/nutritionFormatting';
+import { draftItemContributions, servingsValue } from '../../domain/nutrition';
 
 const researchLabels = {
   no_source_found: 'No matching nutrition source found',
@@ -80,8 +71,6 @@ function MealItemEditorRow({
   onRemove,
 }) {
   const { item, portionValues } = food;
-  const breakdownId = useId();
-  const [foodOpen, setFoodOpen] = useState(false);
   const [componentsOpen, setComponentsOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [nutritionEditing, setNutritionEditing] = useState(false);
@@ -115,190 +104,125 @@ function MealItemEditorRow({
       }}
     >
       <Box>
-        <Box className="meal-item-row">
-          <Box className="meal-item-description" sx={{ minWidth: 0 }}>
-            <ButtonBase
-              className="meal-item-name"
-              aria-label={`${foodOpen ? 'Hide' : 'Show'} macro breakdown for ${item.name}`}
-              aria-expanded={foodOpen}
-              aria-controls={breakdownId}
-              onClick={() => setFoodOpen((open) => !open)}
-            >
-              <ChevronRightIcon fontSize="inherit" />
-              <Typography
-                component="span"
-                variant="body2"
-                sx={{ fontWeight: 750, lineHeight: 1.35, overflowWrap: 'anywhere' }}
-              >
-                {item.name}
-              </Typography>
-            </ButtonBase>
-            <Stack
-              direction="row"
-              className="meal-item-serving"
-              spacing={0.6}
-              useFlexGap
-              sx={{ alignItems: 'center', flexWrap: 'wrap', color: 'text.secondary' }}
-            >
-              {options.length > 1 ? (
-                <Select
-                  size="small"
-                  variant="standard"
-                  disableUnderline
-                  value={activePortion.key}
-                  inputProps={{ 'aria-label': 'Unit' }}
-                  onChange={(event) => onPortionChange(item.key, event.target.value)}
-                  sx={{
-                    minWidth: 0,
-                    maxWidth: '100%',
-                    fontSize: '.8125rem',
-                    color: 'inherit',
-                    '& .MuiSelect-select': {
-                      minHeight: 44,
-                      display: 'flex',
-                      alignItems: 'center',
-                      py: 0,
-                    },
-                  }}
-                >
-                  {options.map((option) => (
-                    <MenuItem key={option.key || option.label} value={option.key || 'base'}>
-                      {portionOptionLabel(option)}
-                    </MenuItem>
-                  ))}
-                </Select>
-              ) : (
-                <Typography variant="caption" sx={{ overflowWrap: 'anywhere' }}>
-                  {portionOptionLabel(activePortion)}
-                </Typography>
-              )}
-              <Typography variant="caption" aria-hidden>
-                ·
-              </Typography>
-              <Typography
-                component="span"
-                variant="caption"
-                className="numeric-data"
-                aria-label={`${item.name} calories`}
-              >
-                <span>{formatNutritionAmount(portionValues.calories)}</span> kcal
-              </Typography>
-              {food.percentage != null && (
-                <Typography
-                  component="span"
-                  variant="caption"
-                  className="numeric-data meal-item-share"
-                  aria-label={`${formatNutritionShare(food.percentage)} of meal calories`}
-                >
-                  {formatNutritionShare(food.percentage)}
-                </Typography>
-              )}
-            </Stack>
-          </Box>
-          <Box role="group" aria-label={`Portion of ${item.name}`} className="meal-quantity">
-            <IconButton
-              size="small"
-              aria-label={`Decrease servings of ${item.name}`}
-              onClick={() => stepQuantity(-0.5)}
-              disabled={!(Number(amount) > 0)}
-            >
-              <RemoveIcon fontSize="inherit" />
-            </IconButton>
-            <InputBase
-              type="number"
-              value={amount}
-              onChange={(event) => onServings(item.key, event.target.value, item)}
-              slotProps={{
-                input: { min: 0, step: 'any', 'aria-label': 'Count', inputMode: 'decimal' },
-              }}
-            />
-            <IconButton
-              size="small"
-              aria-label={`Increase servings of ${item.name}`}
-              onClick={() => stepQuantity(0.5)}
-            >
-              <AddIcon fontSize="inherit" />
-            </IconButton>
-          </Box>
-          <Stack direction="row" className="meal-item-actions">
-            <IconButton
-              size="small"
-              aria-label={`More actions for ${item.name}`}
-              aria-haspopup="menu"
-              aria-expanded={Boolean(actionsAnchorEl)}
-              onClick={(event) => setActionsAnchorEl(event.currentTarget)}
-            >
-              <MoreVertIcon fontSize="small" />
-            </IconButton>
-            <Menu
-              anchorEl={actionsAnchorEl}
-              open={Boolean(actionsAnchorEl)}
-              onClose={() => setActionsAnchorEl(null)}
-              slotProps={{ list: { 'aria-label': `Actions for ${item.name}` } }}
-            >
-              {hasDetails && (
-                <MenuItem
-                  aria-label={`${detailsOpen ? 'Hide' : 'Show'} estimate details for ${item.name}`}
-                  onClick={() => {
-                    setDetailsOpen((current) => !current);
-                    setActionsAnchorEl(null);
-                  }}
-                >
-                  <InfoOutlinedIcon fontSize="small" sx={{ mr: 1.25 }} />
-                  {detailsOpen ? 'Hide details' : 'Estimate details'}
-                </MenuItem>
-              )}
-              <MenuItem
-                aria-label={`${nutritionEditing ? 'Finish editing' : 'Edit'} nutrition for ${item.name}`}
-                selected={nutritionEditing}
-                onClick={() => {
-                  setNutritionEditing((current) => !current);
-                  setActionsAnchorEl(null);
-                }}
-              >
-                <EditOutlinedIcon fontSize="small" sx={{ mr: 1.25 }} />
-                {nutritionEditing ? 'Finish editing' : 'Edit nutrition'}
-              </MenuItem>
-              <MenuItem
-                aria-label={`remove ${item.name}`}
-                onClick={() => {
-                  setActionsAnchorEl(null);
-                  onRemove(item.key);
-                }}
-                sx={{ color: 'error.main' }}
-              >
-                <DeleteOutlineIcon fontSize="small" sx={{ mr: 1.25 }} />
-                Remove
-              </MenuItem>
-            </Menu>
-          </Stack>
-        </Box>
-        <MacroCalorieBar
+        <MealFoodRow
           name={item.name}
-          values={food}
-          widthPercentage={food.relativeBarWidth}
-          height={5}
+          food={food}
+          mealTotals={mealTotals}
+          calories={portionValues.calories}
+          portion={
+            options.length > 1 ? (
+              <Select
+                size="small"
+                variant="standard"
+                disableUnderline
+                value={activePortion.key}
+                inputProps={{ 'aria-label': 'Unit' }}
+                onChange={(event) => onPortionChange(item.key, event.target.value)}
+                sx={{
+                  minWidth: 0,
+                  maxWidth: '100%',
+                  fontSize: '.8125rem',
+                  color: 'inherit',
+                  '& .MuiSelect-select': {
+                    minHeight: 44,
+                    display: 'flex',
+                    alignItems: 'center',
+                    py: 0,
+                  },
+                }}
+              >
+                {options.map((option) => (
+                  <MenuItem key={option.key || option.label} value={option.key || 'base'}>
+                    {portionOptionLabel(option)}
+                  </MenuItem>
+                ))}
+              </Select>
+            ) : (
+              portionOptionLabel(activePortion)
+            )
+          }
+          controls={
+            <>
+              <Box role="group" aria-label={`Portion of ${item.name}`} className="meal-quantity">
+                <IconButton
+                  size="small"
+                  aria-label={`Decrease servings of ${item.name}`}
+                  onClick={() => stepQuantity(-0.5)}
+                  disabled={!(Number(amount) > 0)}
+                >
+                  <RemoveIcon fontSize="inherit" />
+                </IconButton>
+                <InputBase
+                  type="number"
+                  value={amount}
+                  onChange={(event) => onServings(item.key, event.target.value, item)}
+                  slotProps={{
+                    input: { min: 0, step: 'any', 'aria-label': 'Count', inputMode: 'decimal' },
+                  }}
+                />
+                <IconButton
+                  size="small"
+                  aria-label={`Increase servings of ${item.name}`}
+                  onClick={() => stepQuantity(0.5)}
+                >
+                  <AddIcon fontSize="inherit" />
+                </IconButton>
+              </Box>
+              <Stack direction="row" className="meal-item-actions">
+                <IconButton
+                  size="small"
+                  aria-label={`More actions for ${item.name}`}
+                  aria-haspopup="menu"
+                  aria-expanded={Boolean(actionsAnchorEl)}
+                  onClick={(event) => setActionsAnchorEl(event.currentTarget)}
+                >
+                  <MoreVertIcon fontSize="small" />
+                </IconButton>
+                <Menu
+                  anchorEl={actionsAnchorEl}
+                  open={Boolean(actionsAnchorEl)}
+                  onClose={() => setActionsAnchorEl(null)}
+                  slotProps={{ list: { 'aria-label': `Actions for ${item.name}` } }}
+                >
+                  {hasDetails && (
+                    <MenuItem
+                      aria-label={`${detailsOpen ? 'Hide' : 'Show'} estimate details for ${item.name}`}
+                      onClick={() => {
+                        setDetailsOpen((current) => !current);
+                        setActionsAnchorEl(null);
+                      }}
+                    >
+                      <InfoOutlinedIcon fontSize="small" sx={{ mr: 1.25 }} />
+                      {detailsOpen ? 'Hide details' : 'Estimate details'}
+                    </MenuItem>
+                  )}
+                  <MenuItem
+                    aria-label={`${nutritionEditing ? 'Finish editing' : 'Edit'} nutrition for ${item.name}`}
+                    selected={nutritionEditing}
+                    onClick={() => {
+                      setNutritionEditing((current) => !current);
+                      setActionsAnchorEl(null);
+                    }}
+                  >
+                    <EditOutlinedIcon fontSize="small" sx={{ mr: 1.25 }} />
+                    {nutritionEditing ? 'Finish editing' : 'Edit nutrition'}
+                  </MenuItem>
+                  <MenuItem
+                    aria-label={`remove ${item.name}`}
+                    onClick={() => {
+                      setActionsAnchorEl(null);
+                      onRemove(item.key);
+                    }}
+                    sx={{ color: 'error.main' }}
+                  >
+                    <DeleteOutlineIcon fontSize="small" sx={{ mr: 1.25 }} />
+                    Remove
+                  </MenuItem>
+                </Menu>
+              </Stack>
+            </>
+          }
         />
-        <div id={breakdownId}>
-          <Collapse in={foodOpen} unmountOnExit>
-            <div
-              className="meal-item-macros"
-              role="group"
-              aria-label={`${item.name} share of meal macros`}
-            >
-              <MacroLegend
-                values={food}
-                percentages={Object.fromEntries(
-                  MACRO_CALORIE_FIELDS.map(({ key }) => [
-                    key,
-                    percentageOf(food[key], mealTotals[key]),
-                  ]),
-                )}
-                showBars
-              />
-            </div>
-          </Collapse>
-        </div>
         {nutritionEditing && (
           <Box sx={{ py: 1 }}>
             <NutritionCards
