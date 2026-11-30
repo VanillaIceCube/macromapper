@@ -64,3 +64,54 @@ test('omits the daily share when the saved meal has no calorie total', () => {
   expect(screen.getByText('0 foods')).toBeVisible();
   expect(screen.queryByText(/of daily calories/)).not.toBeInTheDocument();
 });
+
+test('opens just the selected meal on a phone and keeps its details reachable by keyboard', async () => {
+  const user = userEvent.setup();
+  const onEdit = vi.fn();
+  const onDelete = vi.fn();
+  renderWithProviders(
+    <>
+      <DiaryMealCard
+        compact
+        meal={meal}
+        mealNumber={1}
+        nutrients={{ calories: 200 }}
+        onEdit={onEdit}
+        onDelete={onDelete}
+      />
+      <DiaryMealCard
+        compact
+        meal={{ ...meal, id: 10, name: 'Lunch' }}
+        mealNumber={2}
+        nutrients={{ calories: null }}
+      />
+    </>,
+  );
+
+  const [breakfast, lunch] = screen.getAllByRole('article').map((card) => within(card));
+  const toggle = breakfast.getByRole('button', { name: /Morning oats.*200 kcal.*1 food/ });
+  const panel = document.getElementById(toggle.getAttribute('aria-controls'));
+  expect(panel).not.toBeVisible();
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(lunch.getByRole('button', { name: /Lunch.*Calories unavailable/ })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  await user.tab();
+  expect(toggle).toHaveFocus();
+  await user.keyboard('{Enter}');
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(panel).toBeVisible();
+  expect(breakfast.getByRole('table', { name: 'Morning oats food breakdown' })).toBeVisible();
+  expect(breakfast.getByText('breakfast at home')).toBeVisible();
+  expect(lunch.queryByRole('table')).not.toBeInTheDocument();
+  await user.tab();
+  await user.keyboard('{Enter}');
+  expect(onEdit).toHaveBeenCalledExactlyOnceWith(meal);
+  await user.tab();
+  await user.keyboard('{Enter}');
+  expect(onDelete).toHaveBeenCalledExactlyOnceWith(meal);
+  await user.click(toggle);
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(panel).not.toBeVisible();
+});

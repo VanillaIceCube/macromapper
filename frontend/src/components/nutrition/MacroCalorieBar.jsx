@@ -6,6 +6,7 @@ export default function MacroCalorieBar({
   name,
   values,
   widthPercentage = 100,
+  minWidthPercentage = 2,
   height = 14,
   wholeNumbers = false,
 }) {
@@ -34,7 +35,7 @@ export default function MacroCalorieBar({
       <Box
         sx={{
           height: '100%',
-          width: `${Math.max(widthPercentage, Number(values.calories) > 0 ? 2 : 0)}%`,
+          width: `${Math.max(widthPercentage, Number(values.calories) > 0 ? minWidthPercentage : 0)}%`,
           display: 'flex',
           bgcolor: segments.length ? 'transparent' : 'var(--calorie-color)',
           borderRadius: 'var(--atlas-radius-pill)',

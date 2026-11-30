@@ -287,7 +287,10 @@ describe('DiaryPage', () => {
       totals: [
         { key: 'calories', name: 'Calories', unit: 'kcal', amount: '95.0000' },
         { key: 'protein', name: 'Protein', unit: 'g', amount: '0.5000' },
+        { key: 'fiber', name: 'Fiber', unit: 'g', amount: '2.5000' },
         { key: 'sugar', name: 'Sugar', unit: 'g', amount: null },
+        { key: 'sodium', name: 'Sodium', unit: 'mg', amount: 0 },
+        { key: 'cholesterol', name: 'Cholesterol', unit: 'mg', amount: '12.0000' },
       ],
     });
 
@@ -295,13 +298,24 @@ describe('DiaryPage', () => {
 
     expect(await screen.findByRole('heading', { name: 'Breakfast' })).toBeInTheDocument();
     const dailySummary = screen.getByRole('region', { name: 'Daily Summary' });
-    expect(within(dailySummary).getByText('95', { selector: 'h5' })).toBeInTheDocument();
-    expect(within(dailySummary).getByText('0.5', { selector: 'h5' })).toBeInTheDocument();
-    const sugarTotal = within(dailySummary).getByRole('group', { name: 'Sugar daily total' });
-    expect(within(sugarTotal).getByText('—')).toBeInTheDocument();
+    const energy = within(dailySummary).getByRole('img', { name: /^Macro Balance:/ });
+    expect(energy).toHaveAccessibleDescription('95 kcal');
+    const details = within(dailySummary).getByLabelText('Additional daily nutrients');
+    expect(
+      within(details)
+        .getAllByRole('term')
+        .map((term) => term.textContent),
+    ).toEqual(['Fiber', 'Sodium', 'Sugar', 'Cholesterol']);
+    const [fiber, sodium, sugar, cholesterol] = within(details).getAllByRole('definition');
+    expect(fiber).toHaveTextContent('2.5 g');
+    expect(sodium).toHaveTextContent('0 mg');
+    expect(within(sugar).getByText('—')).toHaveAttribute('aria-hidden', 'true');
+    expect(within(sugar).getByText('Unavailable')).toBeInTheDocument();
+    expect(cholesterol).toHaveTextContent('12 mg');
+    expect(within(dailySummary).queryByRole('group', { name: /daily total/i })).toBeNull();
     expect(screen.getByText('80% Confidence')).toBeInTheDocument();
     expect(screen.getByText('1 × Apple')).toBeInTheDocument();
-    expect(screen.getByText('95 kcal')).toBeInTheDocument();
+    expect(within(screen.getByRole('article')).getByText('95 kcal')).toBeInTheDocument();
     expect(screen.getByText('Not scored')).toBeInTheDocument();
     expect(screen.getByText('User Entered')).toBeInTheDocument();
 
@@ -375,8 +389,8 @@ describe('DiaryPage', () => {
     );
     const identity = within(table).getByText('1 × Apple').closest('[role="cell"]');
     expect(within(identity).getByText('one apple')).toBeInTheDocument();
-    expect(responsiveStylesFor(identity)).toMatch(
-      /@media \(min-width:\s*0px\).*grid-column:\s*1\s*\/\s*-1/i,
+    expect(responsiveStylesFor(identity.parentElement)).toMatch(
+      /@media \(min-width:\s*0px\).*grid-template-columns:\s*minmax\(0(?:px)?,\s*1fr\) auto/i,
     );
     expect(responsiveStylesFor(identity.parentElement)).toMatch(
       /@media \(min-width:\s*600px\).*align-items:\s*center/i,
@@ -425,12 +439,20 @@ describe('DiaryPage', () => {
 
     const macroSplit = await screen.findByRole('figure', { name: 'Macro Balance' });
     expect(within(macroSplit).getByText('95')).toBeInTheDocument();
-    expect(within(macroSplit).getByText('1 g (17%)')).toBeInTheDocument();
-    expect(within(macroSplit).getByText('2 g (52%)')).toBeInTheDocument();
-    expect(within(macroSplit).getByText('0 g (31%)')).toBeInTheDocument();
+    for (const [label, grams, share] of [
+      ['Protein', '1 g', '17%'],
+      ['Carbs', '2 g', '52%'],
+      ['Fat', '0 g', '31%'],
+    ]) {
+      const row = within(within(macroSplit).getByText(label).parentElement);
+      expect(row.getByText(grams)).toBeVisible();
+      expect(row.getByText(share)).toBeVisible();
+    }
 
     const caloriesByMeal = screen.getByRole('figure', { name: 'Calories by meal' });
-    expect(within(caloriesByMeal).getByText('95 kcal (100%)')).toBeInTheDocument();
+    const breakfast = within(caloriesByMeal).getByRole('row', { name: /^Breakfast / });
+    expect(within(breakfast).getByRole('cell', { name: '95 kcal' })).toBeVisible();
+    expect(within(breakfast).getByRole('cell', { name: '100%' })).toBeVisible();
 
     expect(
       screen.getByText('A single apple AI follow-ups: - I only ate half the apple'),
@@ -1058,18 +1080,14 @@ describe('DiaryPage', () => {
     const actions = screen.getByTestId('meal-log-actions');
 
     expect(toolbar).toHaveStyle({ justifyContent: 'space-between' });
-    // jsdom 31 evaluates responsive CSS at its default 1024px viewport.
     expect(actions).toHaveStyle({ flexDirection: 'row' });
     const toolbarResponsiveStyles = responsiveStylesFor(toolbar);
-    const actionResponsiveStyles = responsiveStylesFor(actions);
-    expect(actionResponsiveStyles).toMatch(/base .*flex-direction:\s*column/i);
     expect(toolbarResponsiveStyles).toMatch(
       /@media \(min-width:\s*900px\).*flex-direction:\s*row/i,
     );
     expect(toolbarResponsiveStyles).toMatch(
       /@media \(min-width:\s*900px\).*align-items:\s*flex-end/i,
     );
-    expect(actionResponsiveStyles).toMatch(/@media \(min-width:\s*600px\).*flex-direction:\s*row/i);
     expect(within(actions).getAllByRole('button')).toEqual([
       screen.getByRole('button', { name: 'Map your Meal with AI' }),
       screen.getByRole('button', { name: 'Chart your Course Manually' }),

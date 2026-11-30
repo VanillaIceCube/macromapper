@@ -30,6 +30,7 @@ describe('App', () => {
   test('shows the protected application shell and meal diary to signed-in users at /', async () => {
     sessionStorage.setItem('accessToken', 'token');
     render(<App />);
+    await act(() => vi.dynamicImportSettled());
 
     expect(await screen.findByRole('heading', { name: 'Daily Summary' })).toBeInTheDocument();
     expect(

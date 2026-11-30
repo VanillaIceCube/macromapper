@@ -1,5 +1,12 @@
 import { MACRO_CALORIE_FIELDS, PRIMARY_NUTRIENT_FIELDS } from './definitions';
 
+export function savedNutrientAmount(nutrients, key) {
+  const value = nutrients.find((nutrient) => nutrient.key === key)?.amount;
+  if (value == null || value === '') return null;
+  const amount = Number(value);
+  return Number.isFinite(amount) ? amount : null;
+}
+
 export const nutrientArrayToValues = (nutrients = [], divisor = 1) => {
   const safeNutrients = Array.isArray(nutrients) ? nutrients : [];
   const safeDivisor = Number(divisor);
