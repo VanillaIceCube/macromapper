@@ -25,7 +25,7 @@ import {
 import MacroCalorieBar from '../nutrition/MacroCalorieBar';
 import MacroCalorieSplit from '../nutrition/MacroCalorieSplit';
 import { foodEvidenceLabel } from '../nutrition/nutritionPresentation';
-import DiaryNutrientFooter from './DiaryNutrientFooter';
+import NutrientFooter from '../nutrition/NutrientFooter';
 
 const mealContextText = (notes) => notes.replace(/^Estimated from:\s*/i, '').trim() || notes;
 
@@ -61,7 +61,7 @@ export default function DiaryMealCard({
     />
   );
   const nutrientFooter = (
-    <DiaryNutrientFooter values={nutrients} label={`Additional nutrients for ${meal.name}`} />
+    <NutrientFooter values={nutrients} label={`Additional nutrients for ${meal.name}`} />
   );
 
   return (

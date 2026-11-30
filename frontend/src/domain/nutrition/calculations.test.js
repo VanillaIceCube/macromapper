@@ -4,6 +4,7 @@ import {
   mealNutrientTotal,
   macroCalorieSegments,
   mealNutrientValues,
+  nutrientArrayToValues,
 } from './calculations';
 
 const leaf = (key, nutrients, servings = '1') => ({
@@ -15,6 +16,23 @@ const leaf = (key, nutrients, servings = '1') => ({
 });
 
 describe('nutrition calculations', () => {
+  test('keeps missing secondary nutrients distinct from a measured zero in a draft', () => {
+    const nutrients = nutrientArrayToValues([
+      { key: 'sodium', amount: null },
+      { key: 'sugar', amount: '' },
+      { key: 'fiber', amount: 0 },
+    ]);
+    const food = leaf('apple', nutrients);
+    const fields = ['sodium', 'sugar', 'fiber'].map((key) => ({ key }));
+    expect(mealNutrientValues([food], fields)).toEqual({ sodium: null, sugar: null, fiber: 0 });
+    expect(
+      itemNutrientTotal(
+        { ...food, evidence: { nutrients: { sugar: { status: 'official_verified' } } } },
+        'sugar',
+      ),
+    ).toBeNull();
+  });
+
   test('rolls recursive component nutrients into item and meal totals', () => {
     const composite = {
       key: 'sandwich',

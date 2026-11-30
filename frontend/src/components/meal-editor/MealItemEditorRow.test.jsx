@@ -51,17 +51,17 @@ describe('meal item food and portion presentation', () => {
     expect(screen.getByText('Red apple')).toBeVisible();
     expect(screen.getByRole('spinbutton', { name: 'Count' })).toHaveValue(2);
     expect(screen.getByRole('combobox', { name: 'Unit' })).toHaveTextContent('Small');
-    expect(within(screen.getByLabelText('Red apple macro values')).getByText('160')).toBeVisible();
+    expect(within(screen.getByLabelText('Red apple calories')).getByText('160')).toBeVisible();
 
     await user.click(screen.getByRole('combobox', { name: 'Unit' }));
     await user.click(screen.getByRole('option', { name: 'Medium' }));
     expect(screen.getByRole('spinbutton', { name: 'Count' })).toHaveValue(2);
-    expect(within(screen.getByLabelText('Red apple macro values')).getByText('192')).toBeVisible();
+    expect(within(screen.getByLabelText('Red apple calories')).getByText('192')).toBeVisible();
 
     await user.click(screen.getByRole('combobox', { name: 'Unit' }));
     await user.click(screen.getByRole('option', { name: 'Large' }));
     expect(screen.getByRole('spinbutton', { name: 'Count' })).toHaveValue(2);
-    expect(within(screen.getByLabelText('Red apple macro values')).getByText('240')).toBeVisible();
+    expect(within(screen.getByLabelText('Red apple calories')).getByText('240')).toBeVisible();
     expect(screen.getByText('Red apple')).toBeVisible();
   });
 
@@ -78,16 +78,14 @@ describe('meal item food and portion presentation', () => {
       />,
     );
 
-    expect(
-      within(screen.getByLabelText('Chilaquiles macro values')).getByText('180'),
-    ).toBeVisible();
+    expect(within(screen.getByLabelText('Chilaquiles calories')).getByText('180')).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Expand components for Chilaquiles' }));
     expect(
       screen.getByText(
         'Ingredients shown per full portion; totals above reflect the amount eaten.',
       ),
     ).toBeVisible();
-    expect(within(screen.getByLabelText('Tomato macro values')).getByText('240')).toBeVisible();
+    expect(within(screen.getByLabelText('Tomato calories')).getByText('240')).toBeVisible();
     expect(
       screen.getAllByRole('spinbutton', { name: 'Count' }).map((field) => field.value),
     ).toEqual(['0.75', '3']);
@@ -97,9 +95,7 @@ describe('meal item food and portion presentation', () => {
     const ingredientCalories = screen.getByRole('spinbutton', { name: 'Calories for Tomato' });
     expect(ingredientCalories).toHaveValue(240);
     fireEvent.change(ingredientCalories, { target: { value: '200' } });
-    expect(
-      within(screen.getByLabelText('Chilaquiles macro values')).getByText('150'),
-    ).toBeVisible();
+    expect(within(screen.getByLabelText('Chilaquiles calories')).getByText('150')).toBeVisible();
   });
 });
 

@@ -240,6 +240,17 @@ const meal = {
   ],
 };
 
+function setPhoneViewport() {
+  const phoneWidth = 390;
+  vi.stubGlobal('matchMedia', (query) => {
+    const maxWidth = /max-width:\s*([\d.]+)px/.exec(query);
+    return Object.assign(new EventTarget(), {
+      media: query,
+      matches: maxWidth !== null && phoneWidth <= Number(maxWidth[1]),
+    });
+  });
+}
+
 describe('DiaryPage', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -332,14 +343,7 @@ describe('DiaryPage', () => {
   });
 
   test('displays daily nutrient totals directly below the charts on phones', async () => {
-    const phoneWidth = 390;
-    vi.stubGlobal('matchMedia', (query) => {
-      const maxWidth = /max-width:\s*([\d.]+)px/.exec(query);
-      return Object.assign(new EventTarget(), {
-        media: query,
-        matches: maxWidth !== null && phoneWidth <= Number(maxWidth[1]),
-      });
-    });
+    setPhoneViewport();
     fetchDailyDiary.mockResolvedValue({ meals: [], totals: [{ key: 'fiber', amount: '5' }] });
     renderWithProviders(<DiaryPage />);
 
@@ -350,6 +354,29 @@ describe('DiaryPage', () => {
     expect(summary.queryByRole('button', { name: /nutrition details/i })).not.toBeInTheDocument();
   });
 
+  test('returns to the local day from inside the phone calendar and restores focus', async () => {
+    setPhoneViewport();
+    const user = userEvent.setup();
+    fetchDailyDiary.mockResolvedValue({ meals: [], totals: [] });
+    renderWithProviders(<DiaryPage />);
+    await screen.findByRole('heading', { name: 'Nothing logged yet' });
+    const original = fetchDailyDiary.mock.calls[0][0];
+    const nav = within(screen.getByRole('navigation', { name: 'diary date navigation' }));
+    const picker = nav.getByRole('button', { name: /choose diary date/ });
+    await user.click(nav.getByRole('button', { name: 'previous day' }));
+    expect(fetchDailyDiary.mock.lastCall[0]).not.toBe(original);
+    expect(nav.getAllByRole('button')).toHaveLength(3);
+    expect(screen.queryByTestId('return-to-today-slot')).not.toBeInTheDocument();
+    await user.click(picker);
+    const calendar = within(screen.getByRole('dialog', { name: 'Choose diary date' }));
+    await user.click(calendar.getByRole('button', { name: /previous month/i }));
+    await user.click(calendar.getByRole('button', { name: 'Go to today' }));
+    expect(fetchDailyDiary).toHaveBeenLastCalledWith(original);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(picker).toHaveFocus();
+    expect(nav.getAllByRole('button')).toHaveLength(3);
+  });
+
   test('dismisses the calendar without changing the diary date', async () => {
     const user = userEvent.setup();
     fetchDailyDiary.mockResolvedValue({ meals: [], totals: [] });
@@ -358,7 +385,9 @@ describe('DiaryPage', () => {
 
     const trigger = screen.getByRole('button', { name: /^choose diary date/ });
     await user.click(trigger);
-    expect(screen.getByRole('dialog', { name: 'Choose diary date' })).toBeVisible();
+    const calendar = screen.getByRole('dialog', { name: 'Choose diary date' });
+    expect(calendar).toBeVisible();
+    expect(within(calendar).queryByRole('button', { name: 'Go to today' })).not.toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(trigger).toHaveFocus();
     expect(trigger).toHaveTextContent('Today');
@@ -492,12 +521,10 @@ describe('DiaryPage', () => {
     await user.type(within(addDialog).getByRole('textbox', { name: /Meal name/ }), 'Lunch');
     await user.type(within(addDialog).getByRole('textbox', { name: 'Search catalog' }), 'Apple');
     await user.click(within(addDialog).getByRole('button', { name: 'search foods' }));
-    await user.click(await within(addDialog).findByRole('button', { name: 'Add' }));
+    await user.click(await within(addDialog).findByRole('button', { name: /^Add .+ to meal$/ }));
     expect(within(addDialog).getByRole('region', { name: 'Meal macro breakdown' })).toBeVisible();
-    expect(within(addDialog).getByLabelText('Apple macro values')).toBeVisible();
-    expect(
-      within(addDialog).getByText('All matching foods are already in this meal.'),
-    ).toBeVisible();
+    expect(within(addDialog).getByLabelText('Apple calories')).toBeVisible();
+    expect(within(addDialog).getByRole('button', { name: 'Remove Apple from meal' })).toBeVisible();
     expect(
       within(addDialog).queryByRole('button', { name: 'remove Apple' }),
     ).not.toBeInTheDocument();
@@ -565,7 +592,7 @@ describe('DiaryPage', () => {
     const dialog = await screen.findByRole('dialog', { name: /Map Your Meal/ });
 
     expect(await within(dialog).findByText('Recent food 01')).toBeVisible();
-    expect(within(dialog).getAllByRole('button', { name: 'Add' })).toHaveLength(20);
+    expect(within(dialog).getAllByRole('button', { name: /^Add .+ to meal$/ })).toHaveLength(20);
     expect(within(dialog).getByText('20 recent')).toBeVisible();
     expect(searchFoods).toHaveBeenCalledWith('', {
       ordering: '-created_at,-id',
@@ -577,13 +604,13 @@ describe('DiaryPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'search foods' }));
 
     expect(await within(dialog).findByText('Catalog food 01')).toBeVisible();
-    expect(within(dialog).getAllByRole('button', { name: 'Add' })).toHaveLength(20);
+    expect(within(dialog).getAllByRole('button', { name: /^Add .+ to meal$/ })).toHaveLength(20);
     expect(within(dialog).queryByText('Catalog food 21')).not.toBeInTheDocument();
     expect(within(dialog).getByText('20 shown')).toBeVisible();
     await user.click(within(dialog).getByRole('button', { name: 'Show 20 more' }));
 
     expect(await within(dialog).findByText('Catalog food 30')).toBeVisible();
-    expect(within(dialog).getAllByRole('button', { name: 'Add' })).toHaveLength(30);
+    expect(within(dialog).getAllByRole('button', { name: /^Add .+ to meal$/ })).toHaveLength(30);
     expect(within(dialog).getByText('30 shown')).toBeVisible();
     expect(within(dialog).queryByRole('button', { name: 'Show 20 more' })).not.toBeInTheDocument();
     expect(searchFoods).toHaveBeenLastCalledWith('catalog', {
@@ -616,6 +643,12 @@ describe('DiaryPage', () => {
       .getByRole('heading', { name: 'Shared Apple' })
       .closest('li');
 
+    await user.click(
+      within(personalResult).getByRole('button', { name: 'Show catalog details for Apple' }),
+    );
+    await user.click(
+      within(sharedResult).getByRole('button', { name: 'Show catalog details for Shared Apple' }),
+    );
     expect(within(personalResult).getByText('My Food')).toBeVisible();
     expect(within(sharedResult).getByText('Shared')).toBeVisible();
   });
@@ -671,6 +704,7 @@ describe('DiaryPage', () => {
     const dialog = await screen.findByRole('dialog', { name: /Map Your Meal/ });
     await within(dialog).findByText('Apple');
 
+    await user.click(within(dialog).getByRole('button', { name: 'Filters' }));
     await user.click(within(dialog).getByRole('combobox', { name: 'Sort' }));
     expect(screen.getByRole('option', { name: 'Alphabetically' })).toBeVisible();
     await user.click(screen.getByRole('option', { name: 'Recently logged' }));
@@ -716,7 +750,7 @@ describe('DiaryPage', () => {
       }),
     );
     expect(within(dialog).getByLabelText('Active catalog filters')).toBeVisible();
-    await user.click(await within(dialog).findByRole('button', { name: 'Add' }));
+    await user.click(await within(dialog).findByRole('button', { name: /^Add .+ to meal$/ }));
     expect(within(dialog).getByText('Apple added to Meal Items.')).toBeVisible();
   });
 
@@ -770,10 +804,10 @@ describe('DiaryPage', () => {
 
     await user.click(within(dialog).getByRole('button', { name: 'All' }));
     await waitFor(() =>
-      expect(searchFoods).toHaveBeenLastCalledWith('', {
+      expect(searchFoods).toHaveBeenLastCalledWith('pear', {
         limit: 21,
         offset: 0,
-        ordering: '-created_at,-id',
+        ordering: 'relevance,name,id',
         provider: 'Orchard',
       }),
     );
@@ -781,7 +815,7 @@ describe('DiaryPage', () => {
     await user.click(within(dialog).getByRole('combobox', { name: 'Sort' }));
     await user.click(screen.getByRole('option', { name: 'Alphabetically' }));
     await waitFor(() =>
-      expect(searchFoods).toHaveBeenLastCalledWith('', {
+      expect(searchFoods).toHaveBeenLastCalledWith('pear', {
         limit: 21,
         offset: 0,
         ordering: 'name,id',
@@ -1002,14 +1036,10 @@ describe('DiaryPage', () => {
     await within(dialog).findByText('Apple');
     await user.click(within(dialog).getByRole('button', { name: 'Filters' }));
 
-    const toolbarStyles = responsiveStylesFor(within(dialog).getByTestId('catalog-filter-toolbar'));
-    const advancedStyles = responsiveStylesFor(
-      within(dialog).getByTestId('catalog-advanced-filter-controls'),
-    );
-    expect(toolbarStyles).toMatch(/base .*flex-direction:\s*column/i);
-    expect(toolbarStyles).toMatch(/@media \(min-width:\s*600px\).*flex-direction:\s*row/i);
-    expect(advancedStyles).toMatch(/base .*flex-direction:\s*column/i);
-    expect(advancedStyles).toMatch(/@media \(min-width:\s*900px\).*flex-direction:\s*row/i);
+    expect(within(dialog).getByTestId('catalog-filter-toolbar')).toHaveStyle({ flexWrap: 'wrap' });
+    expect(within(dialog).getByTestId('catalog-advanced-filter-controls')).toHaveStyle({
+      display: 'grid',
+    });
   });
 
   test('allows a blank meal name for the numbered default', async () => {
@@ -1021,12 +1051,10 @@ describe('DiaryPage', () => {
     await screen.findByText('Nothing logged yet');
     await user.click(screen.getByRole('button', { name: 'Chart your Course Manually' }));
     const addDialog = await screen.findByRole('dialog', { name: /Map Your Meal/ });
-    expect(
-      within(addDialog).getByText('Optional. Leave blank for a numbered name like Meal-00.'),
-    ).toBeVisible();
+    expect(within(addDialog).getByPlaceholderText('Optional · named automatically')).toBeVisible();
     await user.type(within(addDialog).getByRole('textbox', { name: 'Search catalog' }), 'Apple');
     await user.click(within(addDialog).getByRole('button', { name: 'search foods' }));
-    await user.click(await within(addDialog).findByRole('button', { name: 'Add' }));
+    await user.click(await within(addDialog).findByRole('button', { name: /^Add .+ to meal$/ }));
     await user.click(within(addDialog).getByRole('button', { name: 'Save meal' }));
 
     await waitFor(() =>
@@ -1061,11 +1089,11 @@ describe('DiaryPage', () => {
       limit: 21,
       offset: 0,
     });
-    expect(within(dialog).getByRole('region', { name: 'Meal Details' })).toBeVisible();
+    expect(within(dialog).getByRole('region', { name: 'Your meal' })).toBeVisible();
     expect(within(dialog).getByRole('region', { name: 'Meal macro breakdown' })).toBeVisible();
     expect(within(dialog).getByRole('region', { name: 'Meal Items' })).toBeVisible();
-    expect(within(dialog).getByRole('region', { name: 'Add from the Catalog' })).toBeVisible();
-    expect(within(dialog).getByText('AI Adjustments')).toBeVisible();
+    expect(within(dialog).getByRole('region', { name: 'Food catalog' })).toBeVisible();
+    expect(within(dialog).getByRole('button', { name: 'Adjust with AI' })).toBeVisible();
     await waitFor(() =>
       expect(within(dialog).getByRole('textbox', { name: 'Search catalog' })).toHaveFocus(),
     );
@@ -1085,7 +1113,7 @@ describe('DiaryPage', () => {
     await user.click(backdrop);
 
     expect(dialog).toHaveTextContent('Map it with AI');
-    expect(dialog).not.toHaveTextContent('Meal Details');
+    expect(dialog).not.toHaveTextContent('Your meal');
     await waitFor(() => expect(dialog).not.toBeInTheDocument());
   });
 
@@ -1128,11 +1156,13 @@ describe('DiaryPage', () => {
     await screen.findByText('Nothing logged yet');
     await user.click(screen.getByRole('button', { name: 'Chart your Course Manually' }));
     const dialog = await screen.findByRole('dialog', { name: /Map Your Meal/ });
+    await user.click(within(dialog).getByRole('button', { name: 'Adjust with AI' }));
     await user.type(
       within(dialog).getByRole('textbox', { name: 'Describe an AI adjustment' }),
       'Add a carne asada taco',
     );
-    const entryDate = within(dialog).getByLabelText(/Date/i).value;
+    await user.click(within(dialog).getByRole('button', { name: 'Date & notes' }));
+    const entryDate = within(dialog).getByLabelText(/^Date/i).value;
     await user.click(within(dialog).getByRole('button', { name: 'Apply adjustment' }));
 
     await waitFor(() =>
@@ -1140,7 +1170,7 @@ describe('DiaryPage', () => {
         'Estimated lunch',
       ),
     );
-    expect(within(dialog).getByLabelText('Carne Asada Taco macro values')).toBeVisible();
+    expect(within(dialog).getByLabelText('Carne Asada Taco calories')).toBeVisible();
     expect(createDraftAdjustment).toHaveBeenCalledWith(
       expect.objectContaining({
         adjustment: 'Add a carne asada taco',
@@ -1172,14 +1202,14 @@ describe('DiaryPage', () => {
     const dialog = await screen.findByRole('dialog', { name: /Map Your Meal/ });
     await user.type(within(dialog).getByRole('textbox', { name: 'Search catalog' }), 'Apple');
     await user.click(within(dialog).getByRole('button', { name: 'search foods' }));
-    await user.click(await within(dialog).findByRole('button', { name: 'Add' }));
+    await user.click(await within(dialog).findByRole('button', { name: /^Add .+ to meal$/ }));
 
     const mealEditor = within(dialog);
     const sections = [
-      'Meal Details',
-      'Meal macro breakdown',
+      'Food catalog',
+      'Your meal',
       'Meal Items',
-      'Add from the Catalog',
+      'Meal macro breakdown',
       'AI Adjustments',
     ].map((name) => mealEditor.getByRole('region', { name }));
 
@@ -1240,8 +1270,8 @@ describe('DiaryPage', () => {
 
     const dialog = await screen.findByRole('dialog', { name: /Map Your Meal/ });
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
-    expect(await within(dialog).findByLabelText('Carne Asada Taco macro values')).toBeVisible();
-    expect(within(dialog).getByText('AI Adjustments')).toBeVisible();
+    expect(await within(dialog).findByLabelText('Carne Asada Taco calories')).toBeVisible();
+    expect(within(dialog).getByRole('button', { name: 'Adjust with AI' })).toBeVisible();
     await user.click(
       within(dialog).getByRole('button', { name: 'More actions for Carne Asada Taco' }),
     );
@@ -1251,8 +1281,8 @@ describe('DiaryPage', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Edit nutrition for Carne Asada Taco' }));
     await user.type(within(dialog).getByRole('textbox', { name: 'Search catalog' }), 'Apple');
     await user.click(within(dialog).getByRole('button', { name: 'search foods' }));
-    await user.click(await within(dialog).findByRole('button', { name: 'Add' }));
-    expect(within(dialog).getByLabelText('Apple macro values')).toBeVisible();
+    await user.click(await within(dialog).findByRole('button', { name: /^Add .+ to meal$/ }));
+    expect(within(dialog).getByLabelText('Apple calories')).toBeVisible();
     await user.click(within(dialog).getByRole('button', { name: 'Save meal' }));
 
     await waitFor(() => {
@@ -1344,7 +1374,7 @@ describe('DiaryPage', () => {
     const dialog = await screen.findByRole('dialog', { name: /Map Your Meal/ });
     await user.type(within(dialog).getByRole('textbox', { name: 'Search catalog' }), 'Breakfast');
     await user.click(within(dialog).getByRole('button', { name: 'search foods' }));
-    await user.click(await within(dialog).findByRole('button', { name: 'Add' }));
+    await user.click(await within(dialog).findByRole('button', { name: /^Add .+ to meal$/ }));
     await user.click(
       within(dialog).getByRole('button', { name: 'More actions for Breakfast Burrito' }),
     );
@@ -1444,24 +1474,23 @@ describe('DiaryPage', () => {
     );
     await user.click(within(estimateDialog).getByRole('button', { name: 'Create estimate' }));
     const dialog = await screen.findByRole('dialog', { name: /Map Your Meal/ });
-    expect(within(dialog).getByLabelText('Egg macro values')).toBeVisible();
+    expect(within(dialog).getByLabelText('Egg calories')).toBeVisible();
 
+    await user.click(within(dialog).getByRole('button', { name: 'Adjust with AI' }));
     fireEvent.change(within(dialog).getByRole('textbox', { name: 'Describe an AI adjustment' }), {
       target: { value: 'Put the two eggs inside the breaded tilapia' },
     });
     await user.click(within(dialog).getByRole('button', { name: 'Apply adjustment' }));
     await within(dialog).findByText('Moved eggs into breaded tilapia.');
-    expect(within(dialog).queryByLabelText('Egg macro values')).not.toBeInTheDocument();
+    expect(within(dialog).queryByLabelText('Egg calories')).not.toBeInTheDocument();
     expect(
-      within(within(dialog).getByLabelText('Breaded tilapia macro values')).getByText('460'),
+      within(within(dialog).getByLabelText('Breaded tilapia calories')).getByText('460'),
     ).toBeVisible();
     await user.click(
       within(dialog).getByRole('button', { name: 'Expand components for Breaded tilapia' }),
     );
-    expect(within(dialog).getAllByLabelText('Egg macro values')).toHaveLength(1);
-    expect(
-      within(within(dialog).getByLabelText('Egg macro values')).getByText('140'),
-    ).toBeVisible();
+    expect(within(dialog).getAllByLabelText('Egg calories')).toHaveLength(1);
+    expect(within(within(dialog).getByLabelText('Egg calories')).getByText('140')).toBeVisible();
     await user.click(within(dialog).getByRole('button', { name: 'Save meal' }));
     await waitFor(() =>
       expect(updateMealProposal).toHaveBeenCalledWith(
@@ -1501,6 +1530,7 @@ describe('DiaryPage', () => {
     await user.click(within(estimateDialog).getByRole('button', { name: 'Create estimate' }));
 
     const addMealDialog = await screen.findByRole('dialog', { name: /Map Your Meal/ });
+    await user.click(within(addMealDialog).getByRole('button', { name: 'Adjust with AI' }));
     await user.type(
       within(addMealDialog).getByRole('textbox', { name: 'Describe an AI adjustment' }),
       'Add salsa',
@@ -1541,15 +1571,10 @@ describe('DiaryPage', () => {
     ).not.toBeInTheDocument();
 
     await user.click(
-      within(dialog).getByRole('button', { name: 'More actions for Carne Asada Taco' }),
-    );
-    await user.click(
-      screen.getByRole('menuitem', {
-        name: 'Show estimate details for Carne Asada Taco',
-      }),
+      within(dialog).getByRole('button', { name: 'Show catalog details for Carne Asada Taco' }),
     );
     const catalogDetails = within(dialog).getByRole('region', {
-      name: 'Carne Asada Taco estimate details',
+      name: 'Carne Asada Taco catalog details',
     });
     const catalogProvider = within(catalogDetails).getByText('San Diego Taco Co.');
     const catalogProvenance = within(catalogDetails).getByText('AI Estimate');
@@ -1569,8 +1594,10 @@ describe('DiaryPage', () => {
       within(dialog).getByRole('link', { name: 'Restaurant nutrition reference' }),
     ).toHaveAttribute('href', 'https://example.com/taco-nutrition');
 
-    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
-    expect(within(dialog).getByText('All matching foods are already in this meal.')).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: /^Add .+ to meal$/ }));
+    expect(
+      within(dialog).getByRole('button', { name: 'Remove Carne Asada Taco from meal' }),
+    ).toBeVisible();
     expect(
       within(dialog).queryByRole('button', { name: 'remove Carne Asada Taco' }),
     ).not.toBeInTheDocument();
@@ -1613,7 +1640,7 @@ describe('DiaryPage', () => {
     );
     await user.click(screen.getByRole('menuitem', { name: 'remove Carne Asada Taco' }));
 
-    expect(await within(dialog).findByRole('button', { name: 'Add' })).toBeVisible();
+    expect(await within(dialog).findByRole('button', { name: /^Add .+ to meal$/ })).toBeVisible();
     expect(within(dialog).getByText('No meal items yet')).toBeVisible();
   });
 
@@ -1681,14 +1708,15 @@ describe('DiaryPage', () => {
 
     await user.click(await screen.findByRole('button', { name: 'edit Breakfast' }));
     const dialog = screen.getByRole('dialog', { name: /Edit meal/ });
-    expect(within(dialog).getByText('AI Adjustments')).toBeVisible();
+    expect(within(dialog).getByRole('button', { name: 'Adjust with AI' })).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Adjust with AI' }));
     await user.type(
       within(dialog).getByRole('textbox', { name: 'Describe an AI adjustment' }),
       'Add a taco and make that two apples',
     );
     await user.click(within(dialog).getByRole('button', { name: 'Apply adjustment' }));
 
-    expect(await within(dialog).findByLabelText('Carne Asada Taco macro values')).toBeVisible();
+    expect(await within(dialog).findByLabelText('Carne Asada Taco calories')).toBeVisible();
     expect(adjustMeal).toHaveBeenCalledWith(
       11,
       expect.objectContaining({
@@ -1758,20 +1786,20 @@ describe('DiaryPage', () => {
       'Breakfast Burrito',
     );
     await user.click(within(dialog).getByRole('button', { name: 'search foods' }));
-    await within(dialog).findByRole('button', { name: 'Add' });
-    await user.click(within(dialog).getByRole('button', { name: 'Add' }));
+    await within(dialog).findByRole('button', { name: /^Add .+ to meal$/ });
+    await user.click(within(dialog).getByRole('button', { name: /^Add .+ to meal$/ }));
 
     expect(
-      within(within(dialog).getByLabelText('Breakfast Burrito macro values')).getByText('650'),
+      within(within(dialog).getByLabelText('Breakfast Burrito calories')).getByText('650'),
     ).toBeVisible();
     await user.click(
       within(dialog).getByRole('button', { name: 'Expand components for Breakfast Burrito' }),
     );
     expect(
-      within(within(dialog).getByLabelText('Flour tortilla macro values')).getByText('200'),
+      within(within(dialog).getByLabelText('Flour tortilla calories')).getByText('200'),
     ).toBeVisible();
     expect(
-      within(within(dialog).getByLabelText('Egg and potato filling macro values')).getByText('450'),
+      within(within(dialog).getByLabelText('Egg and potato filling calories')).getByText('450'),
     ).toBeVisible();
     const quantities = within(dialog).getAllByRole('spinbutton', { name: 'Count' });
     expect(quantities[0]).toBeEnabled();
@@ -1834,18 +1862,16 @@ describe('DiaryPage', () => {
     await user.click(await screen.findByRole('button', { name: 'edit Lunch' }));
     const dialog = screen.getByRole('dialog', { name: /Edit meal/ });
     expect(
-      within(within(dialog).getByLabelText('Avocado toast macro values')).getByText('220'),
+      within(within(dialog).getByLabelText('Avocado toast calories')).getByText('220'),
     ).toBeVisible();
 
     await user.click(
       within(dialog).getByRole('button', { name: 'Expand components for Avocado toast' }),
     );
     expect(
-      within(within(dialog).getByLabelText('Avocado macro values')).getByText('160'),
+      within(within(dialog).getByLabelText('Avocado calories')).getByText('160'),
     ).toBeVisible();
-    expect(
-      within(within(dialog).getByLabelText('Toast macro values')).getByText('60'),
-    ).toBeVisible();
+    expect(within(within(dialog).getByLabelText('Toast calories')).getByText('60')).toBeVisible();
   });
 
   test('deletes a meal after confirmation', async () => {
@@ -1925,7 +1951,7 @@ describe('DiaryPage', () => {
           );
           await user.click(screen.getByRole('button', { name: 'Chart your Course Manually' }));
           dialog = await screen.findByRole('dialog', { name: /Map Your Meal/ });
-          await user.click(await within(dialog).findByRole('button', { name: 'Add' }));
+          await user.click(await within(dialog).findByRole('button', { name: /^Add .+ to meal$/ }));
         }
       }
       const name = within(dialog).getByRole('textbox', { name: /Meal name/ });

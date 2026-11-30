@@ -15,22 +15,31 @@ vi.mock('../../services/meals/mealApiClient');
 beforeEach(() => startSession({ access: 'access-token', refresh: 'refresh-token' }));
 afterAll(() => clearSession());
 
-test('hides foods already in the draft and sends the chosen food to the editor', async () => {
+test('shows selected foods and toggles draft membership in place', async () => {
   const user = userEvent.setup();
   const apple = { id: 7, name: 'Apple', current_version: { serving_label: 'one apple' } };
   const pear = { id: 8, name: 'Pear', current_version: { serving_label: 'one pear' } };
   const onAddFood = vi.fn();
+  const onRemoveFood = vi.fn();
   searchFoods.mockResolvedValue([apple, pear]);
 
   renderWithProviders(
-    <FoodCatalogPicker open mealItems={[{ food_item_id: '7' }]} onAddFood={onAddFood} />,
+    <FoodCatalogPicker
+      open
+      mealItems={[{ food_item_id: '7', key: 'apple' }]}
+      onAddFood={onAddFood}
+      onRemoveFood={onRemoveFood}
+    />,
   );
 
-  const catalog = within(screen.getByRole('region', { name: 'Add from the Catalog' }));
+  const catalog = within(screen.getByRole('region', { name: 'Food catalog' }));
   expect(await catalog.findByText('Pear')).toBeVisible();
-  expect(catalog.queryByText('Apple')).not.toBeInTheDocument();
+  const selected = catalog.getByRole('button', { name: 'Remove Apple from meal' });
+  expect(selected).toHaveAttribute('aria-pressed', 'true');
+  await user.click(selected);
+  expect(onRemoveFood).toHaveBeenCalledExactlyOnceWith('apple');
 
-  await user.click(catalog.getByRole('button', { name: 'Add', exact: true }));
+  await user.click(catalog.getByRole('button', { name: 'Add Pear to meal' }));
 
   expect(onAddFood).toHaveBeenCalledExactlyOnceWith(pear);
   expect(catalog.getByText('Pear added to Meal Items.')).toBeVisible();
@@ -51,7 +60,7 @@ test('retries a failed page with the applied search and keeps the foods already 
 
   renderWithProviders(<FoodCatalogPicker open mealItems={[]} onAddFood={vi.fn()} />);
 
-  const catalog = within(screen.getByRole('region', { name: 'Add from the Catalog' }));
+  const catalog = within(screen.getByRole('region', { name: 'Food catalog' }));
   const search = catalog.getByRole('textbox', { name: 'Search catalog' });
   await user.type(search, 'orchard{Enter}');
   await user.click(await catalog.findByRole('button', { name: 'Show 20 more' }));
@@ -84,7 +93,7 @@ test('preserves catalog search, filters, and results when the access token rotat
     .mockResolvedValue([]);
   renderWithProviders(<FoodCatalogPicker open mealItems={[]} onAddFood={vi.fn()} />);
 
-  const catalog = within(screen.getByRole('region', { name: 'Add from the Catalog' }));
+  const catalog = within(screen.getByRole('region', { name: 'Food catalog' }));
   const scope = catalog.getByRole('button', { name: 'Shared', exact: true });
   const search = catalog.getByRole('textbox', { name: 'Search catalog' });
   await user.click(scope);

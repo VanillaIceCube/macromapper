@@ -1,189 +1,156 @@
 import AddIcon from '@mui/icons-material/Add';
-import MoreVertIcon from '@mui/icons-material/MoreVert';
+import CheckIcon from '@mui/icons-material/Check';
 import {
   Box,
-  Button,
+  ButtonBase,
   Chip,
   Collapse,
   IconButton,
   Link,
-  Paper,
   Stack,
   Typography,
 } from '@mui/material';
-import { nutrientArrayToValues as nutrientValues } from '../../domain/nutrition';
-import { formatNutritionAmount as formatAmount } from '../../utils/nutritionFormatting';
+import { nutrientArrayToValues, savedNutrientAmount } from '../../domain/nutrition';
+import { formatNutritionAmount } from '../../utils/nutritionFormatting';
 import { NutritionCards } from '../nutrition/NutritionCards';
 import { foodEvidenceLabel } from '../nutrition/nutritionPresentation';
 
 export default function CatalogFoodCard({
   food,
   disabled,
-  actionsOpen,
+  selected,
   detailsOpen,
-  onAddFood,
-  onOpenActions,
+  onToggleFood,
+  onToggleDetails,
 }) {
   const version = food.current_version || {};
-  const source = foodEvidenceLabel(version) || (food.scope === 'personal' ? 'Personal' : 'Catalog');
-  const scopeLabel =
+  const source = foodEvidenceLabel(version);
+  const serving =
+    version.serving_label ||
+    `${formatNutritionAmount(version.serving_quantity)} ${version.serving_unit || 'serving'}`;
+  const calories = savedNutrientAmount(version.nutrients || [], 'calories');
+  const scope =
     food.scope === 'personal' ? 'My Food' : food.scope === 'shared' ? 'Shared' : 'Catalog';
+  const detailsId = `catalog-food-details-${food.id}`;
   return (
-    <Paper
+    <Box
       component="li"
-      elevation={0}
-      sx={{
-        listStyle: 'none',
-        mb: 1,
-        p: 1.25,
-        bgcolor: 'var(--surface-background)',
-        border: '1px solid var(--atlas-border)',
-        borderLeft: `4px solid ${food.scope === 'personal' ? 'var(--atlas-persimmon)' : 'var(--atlas-forest)'}`,
-      }}
+      sx={{ listStyle: 'none', py: 0.75, '& + li': { borderTop: '1px solid var(--atlas-border)' } }}
     >
-      <Stack
-        direction="row"
-        sx={{
-          justifyContent: 'space-between',
-          alignItems: 'flex-start',
-          gap: 1,
-        }}
-      >
-        <Box sx={{ minWidth: 0, flex: 1 }}>
-          <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
-            {food.name}
-          </Typography>
-          <Stack
-            direction="row"
-            spacing={0.5}
-            useFlexGap
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+        <Typography component="h4" aria-label={food.name} sx={{ minWidth: 0, flex: 1, m: 0 }}>
+          <ButtonBase
+            aria-label={`${detailsOpen ? 'Hide' : 'Show'} catalog details for ${food.name}`}
+            aria-controls={detailsId}
+            aria-expanded={detailsOpen}
+            onClick={() => onToggleDetails(food.id)}
             sx={{
-              alignItems: 'baseline',
-              flexWrap: 'wrap',
-              color: 'text.secondary',
+              width: '100%',
+              minHeight: 44,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'flex-start',
+              textAlign: 'left',
+              borderRadius: 'var(--atlas-radius-compact)',
+              '&.Mui-focusVisible': { outline: '2px solid var(--atlas-forest)' },
             }}
           >
-            {food.provider_name && (
-              <Typography
-                component="span"
-                variant="caption"
-                sx={{ color: 'text.primary', fontWeight: 700 }}
-              >
-                {food.provider_name}
-              </Typography>
-            )}
-            {food.provider_name && (
-              <Typography component="span" variant="caption" aria-hidden>
-                ·
-              </Typography>
-            )}
-            <Typography component="span" variant="caption">
-              {version.serving_label ||
-                `${formatAmount(version.serving_quantity)} ${version.serving_unit || 'serving'}`}
-            </Typography>
-            <Typography component="span" variant="caption" aria-hidden>
-              ·
+            <Typography
+              component="span"
+              variant="body2"
+              sx={{ fontWeight: 750, overflowWrap: 'anywhere' }}
+            >
+              {food.name}
             </Typography>
             <Typography
               component="span"
               variant="caption"
-              sx={{ color: 'text.primary', fontWeight: 700 }}
+              color="text.secondary"
+              sx={{ overflowWrap: 'anywhere' }}
             >
-              {scopeLabel}
+              <span>{serving}</span>
+              {' · '}
+              <span className="numeric-data">{formatNutritionAmount(calories)} kcal</span>
+              {food.provider_name && (
+                <>
+                  {' '}
+                  · <span>{food.provider_name}</span>
+                </>
+              )}
             </Typography>
-          </Stack>
-        </Box>
-        <Stack
-          direction="row"
-          spacing={1}
+          </ButtonBase>
+        </Typography>
+        <IconButton
+          size="small"
+          disabled={disabled}
+          aria-pressed={Boolean(selected)}
+          aria-label={selected ? `Remove ${food.name} from meal` : `Add ${food.name} to meal`}
+          onClick={() => onToggleFood(food)}
           sx={{
-            alignItems: 'center',
-            flexShrink: 0,
+            borderRadius: 'var(--atlas-radius-surface)',
+            border: '1px solid',
+            borderColor: selected ? 'transparent' : 'var(--atlas-border-strong)',
+            color: 'var(--atlas-forest-dark)',
+            bgcolor: selected ? 'var(--atlas-forest-soft)' : 'var(--surface-background)',
           }}
         >
-          <Button onClick={() => onAddFood(food)} disabled={disabled} startIcon={<AddIcon />}>
-            Add
-          </Button>
-          <IconButton
-            size="small"
-            disabled={disabled}
-            aria-label={`More actions for ${food.name}`}
-            aria-haspopup="menu"
-            aria-expanded={actionsOpen}
-            onClick={(event) => onOpenActions(food.id, event.currentTarget)}
-          >
-            <MoreVertIcon fontSize="small" />
-          </IconButton>
-        </Stack>
+          {selected ? <CheckIcon fontSize="small" /> : <AddIcon fontSize="small" />}
+        </IconButton>
       </Stack>
-      <Box sx={{ mt: 1 }}>
-        <NutritionCards
-          values={nutrientValues(version.nutrients)}
-          ariaLabel={`${food.name} catalog nutrition`}
-          compact
-        />
-      </Box>
-      <Collapse in={detailsOpen} unmountOnExit>
-        <Paper
-          role="region"
-          aria-label={`${food.name} estimate details`}
-          elevation={0}
-          sx={{
-            mt: 0.75,
-            p: 0.75,
-            border: '1px solid var(--atlas-border)',
-          }}
-        >
+      <Box id={detailsId}>
+        <Collapse in={detailsOpen} unmountOnExit>
           <Stack
-            direction="row"
-            spacing={0.75}
-            useFlexGap
+            component="section"
+            aria-label={`${food.name} catalog details`}
+            spacing={1}
             sx={{
-              flexWrap: 'wrap',
+              p: 1.25,
+              my: 0.5,
+              bgcolor: 'var(--page-background)',
+              borderRadius: 'var(--atlas-radius-compact)',
             }}
           >
-            {food.provider_name && (
-              <Chip size="small" label={food.provider_name} variant="outlined" />
-            )}
-            <Chip size="small" label={source} variant="outlined" />
-            {version.confidence_score != null && (
-              <Chip
-                size="small"
-                label={`${Math.round(Number(version.confidence_score) * 100)}% Confidence`}
-                variant="outlined"
-              />
+            <NutritionCards
+              values={nutrientArrayToValues(version.nutrients)}
+              ariaLabel={`${food.name} catalog nutrition`}
+              compact
+            />
+            <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: 'wrap' }}>
+              {food.provider_name && (
+                <Chip size="small" label={food.provider_name} variant="outlined" />
+              )}
+              <Chip size="small" label={scope} variant="outlined" />
+              <Chip size="small" label={source} variant="outlined" />
+              {version.confidence_score != null && (
+                <Chip
+                  size="small"
+                  label={`${Math.round(Number(version.confidence_score) * 100)}% Confidence`}
+                  variant="outlined"
+                />
+              )}
+            </Stack>
+            {version.sources?.length ? (
+              <Stack component="ul" spacing={0.25} sx={{ m: 0, pl: 2 }}>
+                {version.sources.map((entry) => (
+                  <Typography component="li" variant="caption" key={entry.url || entry.title}>
+                    {entry.url ? (
+                      <Link href={entry.url} target="_blank" rel="noopener noreferrer">
+                        {entry.title || entry.url}
+                      </Link>
+                    ) : (
+                      entry.title
+                    )}
+                  </Typography>
+                ))}
+              </Stack>
+            ) : (
+              <Typography variant="caption" color="text.secondary">
+                No source links were provided for this estimate.
+              </Typography>
             )}
           </Stack>
-          {version.sources?.length ? (
-            <Stack component="ul" spacing={0.25} sx={{ mb: 0, pl: 2.25 }}>
-              {version.sources.map((estimateSource) => (
-                <Typography
-                  component="li"
-                  variant="caption"
-                  key={estimateSource.url || estimateSource.title}
-                >
-                  {estimateSource.url ? (
-                    <Link href={estimateSource.url} target="_blank" rel="noopener noreferrer">
-                      {estimateSource.title || estimateSource.url}
-                    </Link>
-                  ) : (
-                    estimateSource.title
-                  )}
-                </Typography>
-              ))}
-            </Stack>
-          ) : (
-            <Typography
-              variant="caption"
-              sx={{
-                color: 'text.secondary',
-              }}
-            >
-              No source links were provided for this estimate.
-            </Typography>
-          )}
-        </Paper>
-      </Collapse>
-    </Paper>
+        </Collapse>
+      </Box>
+    </Box>
   );
 }

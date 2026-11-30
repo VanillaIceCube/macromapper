@@ -1,13 +1,13 @@
 import { Box, Skeleton, Typography } from '@mui/material';
 import { visuallyHidden } from '@mui/utils';
 import { formatNutritionAmount } from '../../utils/nutritionFormatting';
-import { NUTRIENT_FIELDS } from '../nutrition/nutritionPresentation';
+import { NUTRIENT_FIELDS } from './nutritionPresentation';
 
 const nutrients = ['fiber', 'sodium', 'sugar', 'cholesterol'].map((key) =>
   NUTRIENT_FIELDS.find((field) => field.key === key),
 );
 
-export default function DiaryNutrientFooter({ values, label, id, loading = false }) {
+export default function NutrientFooter({ values, label, id, loading = false }) {
   return (
     <Box
       component="dl"

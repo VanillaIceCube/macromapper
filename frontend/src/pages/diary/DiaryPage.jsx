@@ -31,7 +31,7 @@ import CalorieContributionChart from '../../components/nutrition/CalorieContribu
 import MacroCalorieSplit from '../../components/nutrition/MacroCalorieSplit';
 import { NUTRIENT_FIELDS as launchNutrients } from '../../components/nutrition/nutritionPresentation';
 import DiaryMealCard from '../../components/diary/DiaryMealCard';
-import DiaryNutrientFooter from '../../components/diary/DiaryNutrientFooter';
+import NutrientFooter from '../../components/nutrition/NutrientFooter';
 import MealEditorDialog from '../../components/meal-editor/MealEditorDialog';
 
 const localDate = (value = new Date()) => {
@@ -202,33 +202,35 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
                 sx={{
                   alignItems: 'center',
                   flexShrink: 0,
+                  alignSelf: { xs: 'flex-start', sm: 'center' },
                 }}
               >
-                <Box
-                  data-testid="return-to-today-slot"
-                  sx={{
-                    width: 44,
-                    height: 44,
-                    flexShrink: 0,
-                    display: { xs: isToday ? 'none' : 'block', sm: 'block' },
-                  }}
-                >
-                  {!isToday && (
-                    <IconButton
-                      aria-label="return to today"
-                      onClick={() => setDate(localDate())}
-                      sx={{
-                        width: 44,
-                        height: 44,
-                        color: 'var(--atlas-mineral-dark)',
-                        border: '1px solid transparent',
-                        '&:hover': { borderColor: 'var(--atlas-border)' },
-                      }}
-                    >
-                      <TodayOutlinedIcon />
-                    </IconButton>
-                  )}
-                </Box>
+                {!isPhone && (
+                  <Box
+                    data-testid="return-to-today-slot"
+                    sx={{
+                      width: 44,
+                      height: 44,
+                      flexShrink: 0,
+                    }}
+                  >
+                    {!isToday && (
+                      <IconButton
+                        aria-label="return to today"
+                        onClick={() => setDate(localDate())}
+                        sx={{
+                          width: 44,
+                          height: 44,
+                          color: 'var(--atlas-mineral-dark)',
+                          border: '1px solid transparent',
+                          '&:hover': { borderColor: 'var(--atlas-border)' },
+                        }}
+                      >
+                        <TodayOutlinedIcon />
+                      </IconButton>
+                    )}
+                  </Box>
+                )}
                 <Paper
                   ref={dateControlRef}
                   data-testid="diary-date-control"
@@ -253,6 +255,7 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
                     </IconButton>
                     <DiaryDatePicker
                       controlRef={dateControlRef}
+                      showTodayShortcut={isPhone}
                       date={date}
                       label={isToday ? 'Today' : compactDiaryDate(date)}
                       onSelect={(day) => setDate(localDate(day))}
@@ -306,7 +309,7 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
                   otherLabel={(count) => `Other meals (${count})`}
                 />
               </Box>
-              <DiaryNutrientFooter
+              <NutrientFooter
                 id="daily-nutrition-details"
                 label="Additional daily nutrients"
                 values={dailyNutrientValues}

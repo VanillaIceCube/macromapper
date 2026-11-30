@@ -1,5 +1,9 @@
 import useSession, { useSessionGuard } from '../../hooks/authentication/useSession';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
+import CalendarTodayOutlinedIcon from '@mui/icons-material/CalendarTodayOutlined';
+import CheckIcon from '@mui/icons-material/Check';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import RestaurantMenuOutlinedIcon from '@mui/icons-material/RestaurantMenuOutlined';
 import SendIcon from '@mui/icons-material/Send';
 import {
@@ -8,16 +12,19 @@ import {
   Button,
   Chip,
   CircularProgress,
+  Collapse,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
-  Paper,
   Stack,
+  Tab,
+  Tabs,
   TextField,
   Typography,
+  useMediaQuery,
 } from '@mui/material';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   acceptMealProposal,
   adjustMeal,
@@ -42,8 +49,9 @@ import { randomMealEstimateExample } from '../../mealEstimateExamples';
 import MealItemEditorRow from './MealItemEditorRow';
 import MealNutritionSummary from '../nutrition/MealNutritionSummary';
 import FoodCatalogPicker from './FoodCatalogPicker';
-
-const mealBuilderSurfaceRadius = 'var(--atlas-radius-prominent)';
+import { mealNutrientValues, NUTRIENT_FIELDS } from '../../domain/nutrition';
+import { formatWholeNutritionAmount } from '../../utils/nutritionFormatting';
+import './MealEditorDialog.css';
 
 const mealDraftFingerprint = ({ name, notes, entryDate, items }) =>
   JSON.stringify({
@@ -54,6 +62,11 @@ const mealDraftFingerprint = ({ name, notes, entryDate, items }) =>
   });
 
 export default function MealEditorDialog({ date, meal, open, launchMode, onClose, onSaved }) {
+  const narrow = useMediaQuery((theme) => theme.breakpoints.down('md'));
+  const [pane, setPane] = useState(meal ? 'draft' : 'catalog');
+  const [dateNotesOpen, setDateNotesOpen] = useState(false);
+  const [aiOpen, setAiOpen] = useState(false);
+  const draftTabRef = useRef(null);
   const { version: sessionVersion } = useSession();
   const isCurrentSession = useSessionGuard();
   const [estimateDescription, setEstimateDescription] = useState('');
@@ -63,6 +76,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
   const [notes, setNotes] = useState('');
   const [entryDate, setEntryDate] = useState(date);
   const [items, setItems] = useState([]);
+  const nutrition = useMemo(() => mealNutrientValues(items, NUTRIENT_FIELDS), [items]);
   const [proposalId, setProposalId] = useState(null);
   const [proposalContext, setProposalContext] = useState(null);
   const [adjustment, setAdjustment] = useState('');
@@ -79,6 +93,9 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
     const initialNotes = meal?.notes ?? '';
     const initialDate = meal?.entry_date ?? date;
     const initialItems = meal ? meal.items.map(savedMealItemToEditableMealItem) : [];
+    setPane(meal ? 'draft' : 'catalog');
+    setDateNotesOpen(false);
+    setAiOpen(false);
     setEstimateDescription('');
     setEstimating(false);
     setName(initialName);
@@ -125,6 +142,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
       setNotes(proposalNotes);
       setEntryDate(proposalDate);
       setItems(proposalItems);
+      setPane('draft');
       setProposalId(proposal.id);
       setProposalContext({
         provider_name: proposal.provider_name,
@@ -244,6 +262,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
   const save = async () => {
     if (!isCurrentSession()) return;
     if (!entryDate || !items.length) {
+      if (!entryDate) setDateNotesOpen(true);
       setError('Choose a date and add at least one food.');
       return;
     }
@@ -289,121 +308,68 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
   };
 
   const isEstimateStep = launchMode === 'estimate' && !meal && !proposalId;
-  const mealHeader = isEstimateStep
-    ? {
-        eyebrow: null,
-        title: 'Map it with AI',
-        description: 'Tell us what you ate and we’ll create a meal estimate for you to fine tune.',
-      }
-    : meal
-      ? {
-          title: 'Edit meal',
-          description: 'Update the meal details, catalog foods, and quantities in one place.',
-        }
-      : proposalContext
-        ? {
-            eyebrow: 'Review estimate',
-            title: 'Map Your Meal',
-            description: 'Your estimate is ready. Adjust anything you need before saving.',
-          }
-        : {
-            eyebrow: null,
-            title: 'Map Your Meal',
-            description:
-              'Chart today’s journey with catalog foods, personal foods, or AI guidance.',
-          };
-  const MealHeaderIcon =
+  const headerTitle = isEstimateStep ? 'Map it with AI' : meal ? 'Edit meal' : 'Map Your Meal';
+  const HeaderIcon =
     isEstimateStep || proposalContext ? AutoAwesomeIcon : RestaurantMenuOutlinedIcon;
+  const busy = estimating || saving || adjustmentBusy;
+  const reviewing = narrow && pane === 'catalog' && !isEstimateStep;
+  const foodCount = `${items.length} ${items.length === 1 ? 'food' : 'foods'}`;
 
   return (
     <>
       <Dialog
         open={open}
-        onClose={estimating || saving || adjustmentBusy ? undefined : requestClose}
-        fullWidth
-        maxWidth="md"
+        onClose={busy ? undefined : requestClose}
+        fullScreen={narrow}
+        maxWidth={false}
         aria-labelledby="map-your-meal-header-title"
-        aria-describedby="map-your-meal-description"
-        sx={{
-          '& .MuiDialog-paper': {
-            m: { xs: 0, sm: 2 },
-            width: { xs: '100%', sm: 'calc(100% - 32px)' },
-            height: { xs: '100%', sm: 'auto' },
-            maxHeight: { xs: '100%', sm: 'calc(100% - 32px)' },
-            borderRadius: { xs: 0, sm: mealBuilderSurfaceRadius },
-            bgcolor: 'var(--surface-background)',
-            border: '1px solid var(--atlas-border-strong)',
-            boxShadow: '0 24px 64px rgba(23, 50, 77, 0.16)',
-          },
+        slotProps={{
+          paper: { className: `meal-editor${isEstimateStep ? ' meal-editor-estimate' : ''}` },
         }}
       >
-        <DialogTitle
-          component="div"
-          sx={{
-            bgcolor: meal ? 'var(--atlas-mineral-soft)' : 'var(--atlas-persimmon-soft)',
-            color: 'var(--surface-text)',
-            borderBottom: '1px solid var(--atlas-border)',
-            px: { xs: 2, sm: 3 },
-            py: { xs: 2, sm: 2.5 },
-          }}
-        >
-          <Stack
-            direction="row"
-            spacing={1.5}
-            sx={{
-              alignItems: 'center',
-            }}
+        <header className="meal-editor-header">
+          <Box className="meal-editor-mark">
+            <HeaderIcon fontSize="small" />
+          </Box>
+          <Typography id="map-your-meal-header-title" component="h2" variant="h4">
+            {headerTitle}
+          </Typography>
+          {entryDate && (
+            <time className="meal-editor-date" dateTime={entryDate}>
+              <CalendarTodayOutlinedIcon fontSize="inherit" />
+              {new Date(`${entryDate}T12:00:00`).toLocaleDateString(undefined, {
+                month: 'short',
+                day: 'numeric',
+              })}
+            </time>
+          )}
+        </header>
+        {narrow && !isEstimateStep && (
+          <Tabs
+            className="meal-editor-tabs"
+            value={pane}
+            variant="fullWidth"
+            aria-label="Meal editor"
+            onChange={(_, value) => setPane(value)}
           >
-            <MealHeaderIcon
-              sx={{
-                flex: '0 0 auto',
-                fontSize: { xs: 48, sm: 52 },
-                color: meal ? 'var(--atlas-mineral)' : 'var(--atlas-persimmon-dark)',
-              }}
+            <Tab
+              value="catalog"
+              id="meal-catalog-tab"
+              aria-controls="meal-catalog-pane"
+              label="Find food"
             />
-            <Box sx={{ minWidth: 0 }}>
-              {mealHeader.eyebrow && (
-                <Typography
-                  component="p"
-                  variant="overline"
-                  sx={{ color: 'var(--muted-text)', fontWeight: 800, lineHeight: 1.2 }}
-                >
-                  {mealHeader.eyebrow}
-                </Typography>
-              )}
-              <Typography
-                id="map-your-meal-header-title"
-                component="h2"
-                variant="h5"
-                sx={{ display: 'block', mt: mealHeader.eyebrow ? 0.25 : 0 }}
-              >
-                {mealHeader.title}
-              </Typography>
-              <Typography
-                id="map-your-meal-description"
-                component="p"
-                variant="body2"
-                sx={{ color: 'var(--muted-text)', mt: 0.5, maxWidth: 620 }}
-              >
-                {mealHeader.description}
-              </Typography>
-            </Box>
-          </Stack>
-        </DialogTitle>
-        <DialogContent
-          sx={{
-            bgcolor: 'var(--surface-background)',
-            borderColor: 'transparent',
-            px: { xs: 2, sm: 3 },
-            pt: '0 !important',
-            '& > .MuiStack-root': {
-              mt: { xs: 2.5, sm: 3 },
-            },
-          }}
-        >
+            <Tab
+              value="draft"
+              ref={draftTabRef}
+              id="meal-draft-tab"
+              aria-controls="meal-draft-pane"
+              label={`Your meal (${items.length})`}
+            />
+          </Tabs>
+        )}
+        <DialogContent className="meal-editor-body">
           {isEstimateStep ? (
-            <Stack spacing={2.5}>
-              {error && <Alert severity="error">{error}</Alert>}
+            <Stack spacing={2} className="meal-editor-estimate-prompt">
               <TextField
                 label="Describe what you ate"
                 value={estimateDescription}
@@ -413,159 +379,122 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
                 minRows={3}
                 autoFocus
               />
-              <Typography variant="body2" sx={{ color: 'var(--muted-text)' }}>
+              <Typography variant="body2" color="text.secondary">
                 MacroMapper checks your visible food catalog first. Matched foods use their existing
                 nutrition data, while unmatched foods are estimated by GPT with web sources and
                 remain editable before saving.
               </Typography>
               {estimating && (
-                <Typography role="status" variant="body2" sx={{ color: 'var(--muted-text)' }}>
+                <Typography role="status" variant="body2" color="text.secondary">
                   Estimation can take up to two minutes. Keep this dialog open while we check
                   sources.
                 </Typography>
               )}
             </Stack>
           ) : (
-            <Stack spacing={1.25}>
-              {error && <Alert severity="error">{error}</Alert>}
-              {proposalContext && (
-                <Stack
-                  direction="row"
-                  spacing={0.75}
-                  useFlexGap
-                  sx={{
-                    flexWrap: 'wrap',
-                  }}
-                >
-                  {proposalContext.provider_name && (
-                    <Chip size="small" label={proposalContext.provider_name} variant="outlined" />
-                  )}
-                  <Chip size="small" label="AI Estimate" color="secondary" variant="outlined" />
-                  {proposalContext.confidence_score != null && (
-                    <Chip
-                      size="small"
-                      label={`${Math.round(Number(proposalContext.confidence_score) * 100)}% Confidence`}
-                      variant="outlined"
-                    />
-                  )}
-                </Stack>
-              )}
-
-              <Paper
-                component="section"
-                aria-labelledby="meal-identity-heading"
-                elevation={0}
-                sx={{
-                  p: { xs: 1.5, sm: 2 },
-                  border: '1px solid var(--atlas-border)',
-                }}
+            <div className="meal-editor-columns">
+              <div
+                id="meal-catalog-pane"
+                className="meal-editor-pane meal-editor-catalog"
+                role={narrow ? 'tabpanel' : undefined}
+                aria-labelledby={narrow ? 'meal-catalog-tab' : undefined}
+                hidden={narrow && pane !== 'catalog'}
               >
-                <Typography id="meal-identity-heading" component="h3" variant="h6">
-                  Meal Details
-                </Typography>
-                <Stack spacing={1.5} sx={{ mt: 1.5 }}>
-                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
-                    <TextField
-                      label="Meal name"
-                      value={name}
-                      onChange={(event) => setName(event.target.value)}
-                      helperText={
-                        meal || proposalId
-                          ? 'A name is required when updating an existing meal or proposal.'
-                          : 'Optional. Leave blank for a numbered name like Meal-00.'
-                      }
-                      required={Boolean(meal || proposalId)}
-                      fullWidth
-                    />
-                    <TextField
-                      label="Date"
-                      type="date"
-                      value={entryDate}
-                      onChange={(event) => setEntryDate(event.target.value)}
-                      slotProps={{ inputLabel: { shrink: true } }}
-                      required
-                      sx={{ minWidth: { sm: 180 } }}
-                    />
-                  </Stack>
+                <FoodCatalogPicker
+                  open={open}
+                  mealItems={items}
+                  focusSearchOnOpen={!meal && launchMode === 'add'}
+                  onAddFood={addFood}
+                  onRemoveFood={removeItem}
+                />
+              </div>
+              <div
+                id="meal-draft-pane"
+                className="meal-editor-pane meal-editor-draft"
+                role={narrow ? 'tabpanel' : undefined}
+                aria-labelledby={narrow ? 'meal-draft-tab' : undefined}
+                hidden={narrow && pane !== 'draft'}
+              >
+                <section aria-labelledby="meal-identity-heading">
+                  <div className="meal-editor-section-title">
+                    <Typography id="meal-identity-heading" component="h3" variant="h5">
+                      Your meal
+                    </Typography>
+                    <Chip size="small" label={foodCount} className="meal-editor-count" />
+                  </div>
+                  {proposalContext && (
+                    <Stack
+                      direction="row"
+                      spacing={0.75}
+                      useFlexGap
+                      sx={{ flexWrap: 'wrap', mb: 1.5 }}
+                    >
+                      {proposalContext.provider_name && (
+                        <Chip
+                          size="small"
+                          label={proposalContext.provider_name}
+                          variant="outlined"
+                        />
+                      )}
+                      <Chip size="small" label="AI Estimate" color="secondary" variant="outlined" />
+                      {proposalContext.confidence_score != null && (
+                        <Chip
+                          size="small"
+                          label={`${Math.round(Number(proposalContext.confidence_score) * 100)}% Confidence`}
+                          variant="outlined"
+                        />
+                      )}
+                    </Stack>
+                  )}
                   <TextField
-                    label="Notes (optional)"
-                    value={notes}
-                    onChange={(event) => setNotes(event.target.value)}
-                    multiline
-                    minRows={2}
-                    helperText="Add preparation details or context you want saved with this meal."
-                  />
-                </Stack>
-              </Paper>
-
-              <MealNutritionSummary items={items} />
-
-              <Paper
-                component="section"
-                aria-labelledby="meal-items-heading"
-                elevation={0}
-                sx={{
-                  p: { xs: 1.5, sm: 2 },
-                  border: '1px solid var(--atlas-border-strong)',
-                }}
-              >
-                <Stack
-                  direction="row"
-                  sx={{
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    gap: 1,
-                  }}
-                >
-                  <Box>
-                    <Typography id="meal-items-heading" component="h3" variant="h6">
-                      Meal Items
-                    </Typography>
-                    <Typography
-                      variant="body2"
-                      sx={{
-                        color: 'text.secondary',
-                      }}
-                    >
-                      Adjust quantities, units, nutrition, and components, or review each item’s
-                      estimate details and sources.
-                    </Typography>
-                  </Box>
-                  <Chip
+                    label="Meal name"
                     size="small"
-                    label={`${items.length} ${items.length === 1 ? 'item' : 'items'}`}
-                    color={items.length ? 'success' : 'default'}
-                    variant="outlined"
+                    value={name}
+                    fullWidth
+                    onChange={(event) => setName(event.target.value)}
+                    required={Boolean(meal || proposalId)}
+                    placeholder={meal || proposalId ? undefined : 'Optional · named automatically'}
+                    slotProps={{ inputLabel: { shrink: true } }}
                   />
-                </Stack>
-                {!items.length ? (
-                  <Box
-                    sx={{
-                      mt: 1.5,
-                      p: 2.5,
-                      textAlign: 'center',
-                      bgcolor: 'var(--page-background)',
-                      border: '1px dashed var(--atlas-border-strong)',
-                      borderRadius: 'var(--atlas-radius-surface)',
-                    }}
+                  <Button
+                    size="small"
+                    className="meal-editor-disclosure"
+                    aria-expanded={dateNotesOpen}
+                    aria-controls="meal-date-notes"
+                    startIcon={
+                      <ExpandMoreIcon className={dateNotesOpen ? 'disclosure-open' : ''} />
+                    }
+                    onClick={() => setDateNotesOpen((value) => !value)}
                   >
-                    <RestaurantMenuOutlinedIcon sx={{ color: 'var(--atlas-mineral-dark)' }} />
-                    <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
-                      No meal items yet
-                    </Typography>
-                    <Typography
-                      variant="body2"
-                      sx={{
-                        color: 'text.secondary',
-                      }}
-                    >
-                      Choose a recent or searched catalog food below, or use AI Adjustments to get
-                      started.
-                    </Typography>
-                  </Box>
-                ) : (
-                  <Stack spacing={1.5} sx={{ mt: 1.5 }} aria-label="Selected meal items">
-                    {items.map((item) => (
+                    Date &amp; notes
+                  </Button>
+                  <div id="meal-date-notes">
+                    <Collapse in={dateNotesOpen} unmountOnExit>
+                      <Stack spacing={1.5} sx={{ pt: 0.75, pb: 1.5 }}>
+                        <TextField
+                          label="Date"
+                          type="date"
+                          size="small"
+                          value={entryDate}
+                          onChange={(event) => setEntryDate(event.target.value)}
+                          slotProps={{ inputLabel: { shrink: true } }}
+                          required
+                        />
+                        <TextField
+                          label="Notes (optional)"
+                          value={notes}
+                          onChange={(event) => setNotes(event.target.value)}
+                          size="small"
+                          multiline
+                          minRows={2}
+                        />
+                      </Stack>
+                    </Collapse>
+                  </div>
+                </section>
+                <section aria-label="Meal Items" className="meal-editor-items">
+                  {items.length ? (
+                    items.map((item) => (
                       <MealItemEditorRow
                         key={item.key}
                         item={item}
@@ -574,131 +503,121 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
                         onNutrientChange={changeNutrient}
                         onRemove={removeItem}
                       />
-                    ))}
-                  </Stack>
-                )}
-              </Paper>
-
-              <FoodCatalogPicker
-                open={open}
-                mealItems={items}
-                focusSearchOnOpen={!meal && launchMode === 'add'}
-                onAddFood={addFood}
-              />
-
-              <Paper
-                component="section"
-                aria-labelledby="ai-adjustments-heading"
-                elevation={0}
-                sx={{ p: 1.25, border: '1px solid var(--atlas-border)' }}
-              >
-                <Stack spacing={0.75}>
-                  <Stack
-                    direction="row"
-                    spacing={0.75}
-                    sx={{
-                      alignItems: 'center',
-                    }}
-                  >
-                    <AutoAwesomeIcon
-                      fontSize="small"
-                      sx={{ color: 'var(--atlas-persimmon-dark)' }}
-                    />
-                    <Typography
-                      id="ai-adjustments-heading"
-                      variant="subtitle2"
-                      sx={{ fontWeight: 800 }}
-                    >
-                      AI Adjustments
+                    ))
+                  ) : (
+                    <Typography variant="body2" color="text.secondary" sx={{ py: 1 }}>
+                      No meal items yet
                     </Typography>
-                  </Stack>
-                  <Stack
-                    direction={{ xs: 'column', sm: 'row' }}
-                    spacing={0.75}
-                    sx={{
-                      alignItems: { sm: 'flex-end' },
-                    }}
-                  >
-                    <TextField
-                      label="Describe an AI adjustment"
-                      value={adjustment}
-                      onChange={(event) => {
-                        setAdjustment(event.target.value);
-                        setAdjustmentFeedback(null);
-                      }}
-                      onKeyDown={(event) => {
-                        if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
-                          event.preventDefault();
-                          applyAdjustment();
-                        }
-                      }}
-                      placeholder="Add a medium chocolate milkshake"
-                      multiline
-                      minRows={1}
-                      maxRows={3}
-                      size="small"
-                      slotProps={{ htmlInput: { maxLength: 500 } }}
-                      disabled={adjustmentBusy}
-                      fullWidth
-                    />
-                    <Button
-                      variant="outlined"
-                      color="secondary"
-                      startIcon={
-                        adjustmentBusy ? (
-                          <CircularProgress size={16} color="inherit" />
-                        ) : (
-                          <SendIcon />
-                        )
-                      }
-                      onClick={applyAdjustment}
-                      disabled={adjustmentBusy || !adjustment.trim()}
-                      sx={{ whiteSpace: 'nowrap', width: { xs: '100%', sm: 'auto' } }}
-                    >
-                      {adjustmentBusy ? 'Adjusting…' : 'Apply adjustment'}
-                    </Button>
-                  </Stack>
-                  {adjustmentFeedback && (
-                    <Alert severity={adjustmentFeedback.severity} sx={{ py: 0 }}>
-                      {adjustmentFeedback.message}
-                    </Alert>
                   )}
-                </Stack>
-              </Paper>
-            </Stack>
+                </section>
+                <MealNutritionSummary items={items} values={nutrition} />
+                <section aria-label="AI Adjustments">
+                  <Button
+                    className="meal-editor-disclosure"
+                    startIcon={<AutoAwesomeIcon />}
+                    aria-expanded={aiOpen}
+                    aria-controls="meal-ai-adjustment"
+                    onClick={() => setAiOpen((value) => !value)}
+                  >
+                    Adjust with AI
+                  </Button>
+                  <div id="meal-ai-adjustment">
+                    <Collapse in={aiOpen} unmountOnExit>
+                      <Stack spacing={1} sx={{ py: 1 }}>
+                        <TextField
+                          label="Describe an AI adjustment"
+                          value={adjustment}
+                          onChange={(event) => {
+                            setAdjustment(event.target.value);
+                            setAdjustmentFeedback(null);
+                          }}
+                          onKeyDown={(event) => {
+                            if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+                              event.preventDefault();
+                              if (!adjustmentBusy) applyAdjustment();
+                            }
+                          }}
+                          placeholder="Add a medium chocolate milkshake"
+                          multiline
+                          minRows={1}
+                          maxRows={3}
+                          size="small"
+                          slotProps={{ htmlInput: { maxLength: 500 } }}
+                          disabled={adjustmentBusy}
+                          fullWidth
+                        />
+                        <Button
+                          variant="outlined"
+                          color="secondary"
+                          startIcon={
+                            adjustmentBusy ? (
+                              <CircularProgress size={16} color="inherit" />
+                            ) : (
+                              <SendIcon />
+                            )
+                          }
+                          onClick={applyAdjustment}
+                          disabled={adjustmentBusy || !adjustment.trim()}
+                          sx={{ alignSelf: 'flex-start' }}
+                        >
+                          {adjustmentBusy ? 'Adjusting…' : 'Apply adjustment'}
+                        </Button>
+                        {adjustmentFeedback && (
+                          <Alert severity={adjustmentFeedback.severity}>
+                            {adjustmentFeedback.message}
+                          </Alert>
+                        )}
+                      </Stack>
+                    </Collapse>
+                  </div>
+                </section>
+              </div>
+            </div>
           )}
         </DialogContent>
-        <DialogActions
-          sx={{
-            bgcolor: 'var(--surface-background)',
-            borderTop: '1px solid var(--atlas-border)',
-            px: { xs: 1.5, sm: 3 },
-            py: 1.25,
-          }}
-        >
+        {error && (
+          <Alert severity="error" sx={{ mx: 2, my: 0.5 }}>
+            {error}
+          </Alert>
+        )}
+        <DialogActions className="meal-editor-footer" disableSpacing>
+          {!isEstimateStep && (
+            <Box className="meal-editor-total">
+              <Typography variant="body2" className="numeric-data" sx={{ fontWeight: 750 }}>
+                {formatWholeNutritionAmount(nutrition.calories)} kcal
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                {foodCount}
+              </Typography>
+            </Box>
+          )}
+          <Button onClick={requestClose} disabled={busy}>
+            Cancel
+          </Button>
           {isEstimateStep ? (
-            <>
-              <Button onClick={requestClose} disabled={estimating}>
-                Cancel
-              </Button>
-              <Button
-                variant="contained"
-                color="secondary"
-                onClick={createEstimate}
-                disabled={estimating}
-              >
-                {estimating ? 'Estimating…' : 'Create estimate'}
-              </Button>
-            </>
+            <Button variant="contained" color="secondary" onClick={createEstimate} disabled={busy}>
+              {estimating ? 'Estimating…' : 'Create estimate'}
+            </Button>
+          ) : reviewing ? (
+            <Button
+              variant="contained"
+              endIcon={<ArrowForwardIcon />}
+              onClick={() => {
+                setPane('draft');
+                draftTabRef.current?.focus();
+              }}
+            >
+              Review meal
+            </Button>
           ) : (
-            <>
-              <Button onClick={requestClose} disabled={saving || adjustmentBusy}>
-                Cancel
-              </Button>
-              <Button variant="contained" onClick={save} disabled={saving || adjustmentBusy}>
-                {saving ? 'Saving…' : meal ? 'Save changes' : 'Save meal'}
-              </Button>
-            </>
+            <Button
+              variant="contained"
+              startIcon={<CheckIcon />}
+              onClick={save}
+              disabled={busy || !items.length}
+            >
+              {saving ? 'Saving…' : meal ? 'Save changes' : 'Save meal'}
+            </Button>
           )}
         </DialogActions>
       </Dialog>

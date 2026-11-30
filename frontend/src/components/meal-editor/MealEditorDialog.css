@@ -1,0 +1,275 @@
+.MuiDialog-paper.meal-editor {
+  width: min(1056px, calc(100% - 48px));
+  height: min(752px, calc(100% - 48px));
+  max-height: calc(100% - 48px);
+  margin: 0;
+  overflow: hidden;
+  background: var(--surface-background);
+  border: 1px solid var(--atlas-border);
+  border-radius: var(--atlas-radius-prominent);
+}
+
+.MuiDialog-paper.meal-editor-estimate {
+  width: min(540px, calc(100% - 32px));
+  height: auto;
+}
+
+.meal-editor .meal-editor-header,
+.meal-editor .meal-editor-footer {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 24px;
+}
+
+.meal-editor .meal-editor-header {
+  border-bottom: 1px solid var(--atlas-border);
+}
+
+.meal-editor .meal-editor-header h2 {
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  line-height: 1.15;
+}
+
+.meal-editor-mark {
+  display: grid;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  place-items: center;
+  border-radius: 11px;
+  color: var(--atlas-forest-dark);
+  background: var(--atlas-forest-soft);
+}
+
+.meal-editor-date {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-inline-start: auto;
+  color: var(--muted-text);
+  font:
+    500 0.8125rem/1.4 Inter,
+    'Segoe UI',
+    sans-serif;
+  white-space: nowrap;
+}
+
+.meal-editor .MuiDialogContent-root.meal-editor-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+}
+
+.meal-editor-estimate .MuiDialogContent-root.meal-editor-body {
+  overflow: auto;
+}
+
+.meal-editor-estimate-prompt {
+  padding: 24px;
+}
+
+.meal-editor-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
+  height: 100%;
+  min-height: 0;
+}
+
+.meal-editor-pane {
+  min-width: 0;
+  min-height: 0;
+  padding: 20px 24px;
+  overflow: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--atlas-border-strong) transparent;
+}
+
+.meal-editor-draft {
+  background: var(--page-background);
+  border-inline-start: 1px solid var(--atlas-border);
+}
+
+.meal-editor-section-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.meal-editor .meal-editor-count {
+  color: var(--atlas-forest-dark);
+  background: var(--atlas-forest-soft);
+}
+
+.meal-editor .meal-editor-disclosure {
+  padding-inline: 4px;
+  color: var(--atlas-forest-dark);
+  font-size: 0.8125rem;
+}
+
+.meal-editor-disclosure .MuiSvgIcon-root {
+  transition: transform 180ms ease;
+}
+.meal-editor-disclosure .disclosure-open {
+  transform: rotate(180deg);
+}
+.meal-editor-items {
+  margin-bottom: 12px;
+}
+.meal-editor-draft > section:last-child {
+  margin-top: 4px;
+}
+.meal-editor-total {
+  margin-inline-end: auto;
+}
+.meal-editor-total > * {
+  display: block;
+}
+
+.meal-editor .meal-editor-footer {
+  justify-content: flex-end;
+  padding-block: 10px;
+  border-top: 1px solid var(--atlas-border);
+  background: var(--surface-background);
+}
+
+.meal-editor .meal-editor-tabs {
+  flex: none;
+  min-height: 44px;
+  margin: 10px 14px;
+  padding: 2px;
+  background: var(--page-background);
+  border: 1px solid var(--atlas-border);
+  border-radius: 12px;
+}
+
+.meal-editor-tabs .MuiTab-root {
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 9px;
+}
+
+.meal-editor-tabs .MuiTab-root.Mui-selected {
+  color: var(--atlas-forest-dark);
+  background: var(--surface-background);
+  border-color: var(--atlas-border);
+}
+
+.meal-editor-tabs .MuiTabs-indicator {
+  display: none;
+}
+
+.meal-item-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 2px;
+}
+
+.meal-quantity {
+  display: inline-flex;
+  align-items: center;
+  background: var(--surface-background);
+  border: 1px solid var(--atlas-border);
+  border-radius: 9px;
+}
+
+.meal-quantity:focus-within {
+  outline: 2px solid var(--atlas-forest);
+  outline-offset: 1px;
+}
+
+.meal-editor .meal-quantity .MuiIconButton-root {
+  width: 34px;
+  height: 42px;
+  color: var(--atlas-forest-dark);
+  border-radius: inherit;
+}
+
+.meal-quantity .MuiInputBase-root {
+  width: 4ch;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.meal-quantity input {
+  padding: 0;
+  text-align: center;
+  appearance: textfield;
+}
+
+.meal-quantity input::-webkit-inner-spin-button,
+.meal-quantity input::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
+}
+
+@media (max-width: 899.95px) {
+  .MuiDialog-paper.meal-editor {
+    width: 100%;
+    height: 100%;
+    max-height: 100%;
+    border: 0;
+    border-radius: 0;
+  }
+  .meal-editor-columns {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: minmax(0, 1fr);
+  }
+  .meal-editor-pane {
+    padding: 10px 16px 16px;
+  }
+  .meal-editor-draft {
+    border: 0;
+  }
+  .meal-editor .meal-editor-header {
+    padding: max(12px, env(safe-area-inset-top)) 16px 12px;
+  }
+  .meal-editor .meal-editor-footer {
+    gap: 4px;
+    padding: 8px 12px max(8px, env(safe-area-inset-bottom));
+  }
+  .meal-editor-footer .MuiButton-root {
+    padding-inline: 12px;
+  }
+  .meal-editor-estimate-prompt {
+    padding: 18px 16px;
+  }
+  .meal-editor .meal-quantity .MuiIconButton-root {
+    width: 42px;
+  }
+}
+
+@media (max-width: 399.95px) {
+  .meal-item-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .meal-item-description {
+    display: contents;
+  }
+  .meal-item-name {
+    grid-row: 1;
+    grid-column: 1 / -1;
+    padding-inline-end: 46px;
+  }
+  .meal-item-actions {
+    grid-row: 1;
+    grid-column: 2;
+    justify-self: end;
+  }
+  .meal-item-serving {
+    grid-row: 2;
+    grid-column: 1;
+  }
+  .meal-item-row > .meal-quantity {
+    grid-row: 2;
+    grid-column: 2;
+  }
+}

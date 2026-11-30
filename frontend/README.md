@@ -93,10 +93,14 @@ The same Map Your Meal editor and full set of nutrition, portion, catalog, and
 nested-component controls are used for AI-reviewed meals, manual mapping, and
 editing existing diary entries. Existing meals save back to the same entry
 rather than creating a duplicate.
-Add from the Catalog combines text search with personal/shared scope, provider,
-and provenance filters. Active filters can be cleared individually or reset,
-results retain serving/source/nutrition details, and adding a result leaves the
-builder open with an explicit confirmation.
+On desktop, the food catalog sits beside the draft. On narrower screens, Find food
+and Your meal share one draft, with the food count, calories and review or save
+action at the bottom. Use a catalog row’s plus or check to add or remove a food.
+Select its name for nutrition and sources. Search updates as you type. Scope,
+sort, provider and provenance filters also work with pagination.
+Change portion sizes in the draft to update calories, Macro Balance and the
+additional nutrients. Date and notes, per-food calories and AI adjustments expand
+in place.
 Official/verified, catalog-estimate, AI-estimate, and **AI estimate — adjusted
 by you** labels always accompany their sources and confidence rather than
 relying on color alone. Initial AI definitions are reusable shared catalog
@@ -250,9 +254,9 @@ Use `package.json` for supported dependency ranges and `package-lock.json` for i
 The flat ESLint configuration uses Vitest globals, matching the configured test
 runner.
 
-The Meal Diary calendar opens from the visible date button. When changing the
-date controls, verify the open calendar stays in the viewport after selecting a
-date and returning to Today.
+The Meal Diary calendar opens from the date button between the arrows. On phones,
+Go to today sits below the calendar grid. On larger screens, the Today shortcut
+appears beside the arrows when another day is selected.
 
 The scoped `minimatch` override applies to the lint toolchain. Inspect `npm ls minimatch glob --all` after a clean install and run lint, tests and the production build when changing it. [Shared override rationale](https://github.com/VanillaIceCube/fullstack-template/blob/main/frontend/README.md#minimatch-override)
 

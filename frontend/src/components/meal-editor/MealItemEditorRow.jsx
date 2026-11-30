@@ -1,3 +1,5 @@
+import AddIcon from '@mui/icons-material/Add';
+import RemoveIcon from '@mui/icons-material/Remove';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import ExpandLessIcon from '@mui/icons-material/ExpandLess';
@@ -10,22 +12,26 @@ import {
   Chip,
   Collapse,
   IconButton,
+  InputBase,
   Link,
   Menu,
   MenuItem,
   Paper,
   Stack,
-  TextField,
+  Select,
   Typography,
 } from '@mui/material';
 import { useState } from 'react';
 import {
   displayedPortionOptions,
   portionOptionLabel,
+  roundedNumberString,
   selectedPortion,
   servingAmountValue,
 } from '../../domain/meal-item';
 import { ItemNutritionCards } from '../nutrition/NutritionCards';
+import { itemNutrientTotal } from '../../domain/nutrition';
+import { formatNutritionAmount } from '../../utils/nutritionFormatting';
 
 const evidenceLabels = {
   source_backed_ai_components: { label: 'Official parent; AI components', color: 'success' },
@@ -74,152 +80,119 @@ export default function MealItemEditorRow({
     item.provider_name ||
     Boolean(item.sources?.length) ||
     Boolean(item.evidence);
-  const accentColor =
-    source.color === 'warning'
-      ? 'var(--atlas-persimmon)'
-      : source.color === 'success'
-        ? 'var(--atlas-forest)'
-        : 'var(--atlas-mineral)';
+  const amount = servingAmountValue(item);
+  const stepQuantity = (step) => {
+    const next = Number(amount || 0) + step;
+    if (next <= 0) onRemove(item.key);
+    else onServings(item.key, roundedNumberString(next), item);
+  };
 
   return (
     <Paper
       elevation={0}
       sx={{
-        ml: depth > 1 ? { xs: 1, sm: 2 } : 0,
-        my: isComponent ? 0.25 : 0.35,
-        bgcolor: isComponent ? 'var(--page-background)' : 'var(--surface-background)',
-        border: isComponent
-          ? '1px solid var(--atlas-border-strong)'
-          : '1px solid var(--atlas-border)',
-        borderLeft: `4px solid ${accentColor}`,
-        overflow: 'hidden',
+        minWidth: 0,
+        bgcolor: 'transparent',
+        borderRadius: 0,
+        borderBottom: '1px solid var(--atlas-border)',
+        py: 0.75,
+        ...(isComponent && { borderLeft: '2px solid var(--atlas-border)', pl: 1 }),
       }}
     >
-      <Box sx={{ p: 0.6 }}>
-        <Box
-          sx={{
-            display: 'grid',
-            gridTemplateColumns: {
-              xs: 'minmax(0, 1fr) auto',
-              sm: 'minmax(110px, 0.65fr) minmax(280px, 1.7fr) 80px',
-              md: '150px minmax(270px, 1fr) auto 80px',
-            },
-            gridTemplateAreas: {
-              xs: '"identity actions" "nutrition nutrition" "controls controls"',
-              sm: '"identity nutrition actions" "controls controls controls"',
-              md: '"identity nutrition controls actions"',
-            },
-            columnGap: 0.75,
-            rowGap: { xs: 0, sm: 0.5 },
-            alignItems: 'center',
-          }}
-        >
-          <Box sx={{ gridArea: 'identity', minWidth: 0, pl: 0.25 }}>
+      <Box>
+        <Box className="meal-item-row">
+          <Box className="meal-item-description" sx={{ minWidth: 0 }}>
             <Typography
               variant="body2"
-              title={item.name}
-              sx={{
-                color: 'var(--surface-text)',
-                fontSize: '0.84rem',
-                fontWeight: 800,
-                lineHeight: 1.15,
-                overflowWrap: 'anywhere',
-              }}
+              className="meal-item-name"
+              sx={{ fontWeight: 750, lineHeight: 1.35, overflowWrap: 'anywhere' }}
             >
               {item.name}
             </Typography>
-          </Box>
-          <Box sx={{ minWidth: 0, gridArea: 'nutrition' }}>
-            <ItemNutritionCards
-              item={item}
-              compact
-              onNutrientChange={
-                nutritionEditing
-                  ? (nutrient, value) => onNutrientChange(item.key, nutrient, value)
-                  : undefined
-              }
-            />
-          </Box>
-          <Box
-            sx={{
-              gridArea: 'controls',
-              mt: { xs: 1.1, sm: 0 },
-              display: 'grid',
-              width: '100%',
-              gridTemplateColumns: {
-                xs: '72px minmax(0, 1fr)',
-                sm: '72px 112px',
-              },
-              gridTemplateAreas: '"quantity portion"',
-              alignItems: 'center',
-              justifyContent: { sm: 'end' },
-              columnGap: 0.75,
-            }}
-          >
-            <TextField
-              label="Count"
-              type="number"
-              size="small"
-              value={servingAmountValue(item)}
-              onChange={(event) => onServings(item.key, event.target.value, item)}
-              slotProps={{ htmlInput: { min: 0, step: 'any' } }}
-              sx={{ gridArea: 'quantity', minWidth: 0, width: '100%' }}
-            />
-            <TextField
-              select
-              label="Unit"
-              size="small"
-              value={activePortion?.key || 'base'}
-              onChange={(event) => onPortionChange(item.key, event.target.value)}
-              disabled={options.length < 2}
-              sx={{ gridArea: 'portion', minWidth: 0, width: '100%' }}
+            <Stack
+              direction="row"
+              className="meal-item-serving"
+              spacing={0.6}
+              useFlexGap
+              sx={{ alignItems: 'center', flexWrap: 'wrap', color: 'text.secondary' }}
             >
-              {options.map((option) => (
-                <MenuItem key={option.key || option.label} value={option.key || 'base'}>
-                  {portionOptionLabel(option)}
-                </MenuItem>
-              ))}
-            </TextField>
-          </Box>
-          <Stack
-            direction="row"
-            spacing={0}
-            sx={{
-              alignItems: 'center',
-              justifyContent: 'flex-end',
-              gridArea: 'actions',
-              flexShrink: 0,
-            }}
-          >
-            {!!item.components?.length && (
-              <Button
-                size="small"
-                color="inherit"
-                endIcon={componentsOpen ? <ExpandLessIcon /> : <ExpandMoreIcon />}
-                aria-label={`${componentsOpen ? 'Collapse' : 'Expand'} components for ${item.name}`}
-                aria-expanded={componentsOpen}
-                onClick={() => setComponentsOpen((current) => !current)}
-                title={`${componentsOpen ? 'Hide' : 'Show'} components`}
-                sx={{
-                  minWidth: 0,
-                  minHeight: 24,
-                  px: 0.35,
-                  py: 0,
-                  color: 'var(--muted-text)',
-                  fontWeight: 800,
-                  '& .MuiButton-endIcon': { ml: 0.2 },
-                }}
+              {options.length > 1 ? (
+                <Select
+                  size="small"
+                  variant="standard"
+                  disableUnderline
+                  value={activePortion.key}
+                  inputProps={{ 'aria-label': 'Unit' }}
+                  onChange={(event) => onPortionChange(item.key, event.target.value)}
+                  sx={{
+                    minWidth: 0,
+                    maxWidth: '100%',
+                    fontSize: '.8125rem',
+                    color: 'inherit',
+                    '& .MuiSelect-select': {
+                      minHeight: 44,
+                      display: 'flex',
+                      alignItems: 'center',
+                      py: 0,
+                    },
+                  }}
+                >
+                  {options.map((option) => (
+                    <MenuItem key={option.key || option.label} value={option.key || 'base'}>
+                      {portionOptionLabel(option)}
+                    </MenuItem>
+                  ))}
+                </Select>
+              ) : (
+                <Typography variant="caption" sx={{ overflowWrap: 'anywhere' }}>
+                  {portionOptionLabel(activePortion)}
+                </Typography>
+              )}
+              <Typography variant="caption" aria-hidden>
+                ·
+              </Typography>
+              <Typography
+                component="span"
+                variant="caption"
+                className="numeric-data"
+                aria-label={`${item.name} calories`}
               >
-                {item.components.length}
-              </Button>
-            )}
+                <span>{formatNutritionAmount(itemNutrientTotal(item, 'calories'))}</span> kcal
+              </Typography>
+            </Stack>
+          </Box>
+          <Box role="group" aria-label={`Portion of ${item.name}`} className="meal-quantity">
+            <IconButton
+              size="small"
+              aria-label={`Decrease servings of ${item.name}`}
+              onClick={() => stepQuantity(-0.5)}
+              disabled={!(Number(amount) > 0)}
+            >
+              <RemoveIcon fontSize="inherit" />
+            </IconButton>
+            <InputBase
+              type="number"
+              value={amount}
+              onChange={(event) => onServings(item.key, event.target.value, item)}
+              slotProps={{
+                input: { min: 0, step: 'any', 'aria-label': 'Count', inputMode: 'decimal' },
+              }}
+            />
+            <IconButton
+              size="small"
+              aria-label={`Increase servings of ${item.name}`}
+              onClick={() => stepQuantity(0.5)}
+            >
+              <AddIcon fontSize="inherit" />
+            </IconButton>
+          </Box>
+          <Stack direction="row" className="meal-item-actions">
             <IconButton
               size="small"
               aria-label={`More actions for ${item.name}`}
               aria-haspopup="menu"
               aria-expanded={Boolean(actionsAnchorEl)}
               onClick={(event) => setActionsAnchorEl(event.currentTarget)}
-              sx={{ p: 0.2 }}
             >
               <MoreVertIcon fontSize="small" />
             </IconButton>
@@ -227,7 +200,7 @@ export default function MealItemEditorRow({
               anchorEl={actionsAnchorEl}
               open={Boolean(actionsAnchorEl)}
               onClose={() => setActionsAnchorEl(null)}
-              MenuListProps={{ 'aria-label': `Actions for ${item.name}` }}
+              slotProps={{ list: { 'aria-label': `Actions for ${item.name}` } }}
             >
               {hasDetails && (
                 <MenuItem
@@ -266,6 +239,28 @@ export default function MealItemEditorRow({
             </Menu>
           </Stack>
         </Box>
+        {nutritionEditing && (
+          <Box sx={{ py: 1 }}>
+            <ItemNutritionCards
+              item={item}
+              compact
+              onNutrientChange={(key, value) => onNutrientChange(item.key, key, value)}
+            />
+          </Box>
+        )}
+        {!!item.components?.length && (
+          <Button
+            size="small"
+            color="inherit"
+            aria-label={`${componentsOpen ? 'Collapse' : 'Expand'} components for ${item.name}`}
+            aria-expanded={componentsOpen}
+            endIcon={componentsOpen ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+            onClick={() => setComponentsOpen((current) => !current)}
+            sx={{ px: 0.5, color: 'text.secondary' }}
+          >
+            {item.components.length} {item.components.length === 1 ? 'ingredient' : 'ingredients'}
+          </Button>
+        )}
         {hasDetails && (
           <Collapse in={detailsOpen} unmountOnExit>
             <Paper

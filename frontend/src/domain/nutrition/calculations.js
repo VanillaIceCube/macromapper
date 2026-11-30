@@ -15,6 +15,7 @@ export const nutrientArrayToValues = (nutrients = [], divisor = 1) => {
   return Object.fromEntries(
     safeNutrients.map((nutrient) => {
       if (!nutrient || typeof nutrient !== 'object') return ['', ''];
+      if (nutrient.amount == null || nutrient.amount === '') return [nutrient.key, nutrient.amount];
       const amount = Number(nutrient.amount);
       return [
         nutrient.key,
@@ -34,8 +35,9 @@ function perServingNutrient(item, key) {
   if (!item || typeof item !== 'object') return null;
   const components = Array.isArray(item.components) ? item.components : [];
   const coverage = item.evidence?.nutrients?.[key];
-  if (coverage?.status === 'official_verified' && item.nutrients?.[key] != null) {
-    const numeric = Number(item.nutrients[key]);
+  const value = item.nutrients?.[key];
+  if (coverage?.status === 'official_verified' && value != null && value !== '') {
+    const numeric = Number(value);
     if (Number.isFinite(numeric)) return numeric;
   }
   if (components.length) {
@@ -48,7 +50,6 @@ function perServingNutrient(item, key) {
     if (!knownValues.length) return null;
     return knownValues.reduce((total, entry) => total + entry.value * entry.servings, 0);
   }
-  const value = item.nutrients?.[key];
   if (value == null || value === '') return null;
   const numeric = Number(value);
   return Number.isFinite(numeric) ? numeric : null;
@@ -67,10 +68,8 @@ export function mealNutrientTotal(items = [], key) {
   return knownValues.length ? knownValues.reduce((total, value) => total + value, 0) : null;
 }
 
-export const mealNutrientValues = (items = []) =>
-  Object.fromEntries(
-    PRIMARY_NUTRIENT_FIELDS.map(({ key }) => [key, mealNutrientTotal(items, key)]),
-  );
+export const mealNutrientValues = (items = [], fields = PRIMARY_NUTRIENT_FIELDS) =>
+  Object.fromEntries(fields.map(({ key }) => [key, mealNutrientTotal(items, key)]));
 
 export function macroCalorieSegments(values = {}) {
   if (!values || typeof values !== 'object') return [];

@@ -18,6 +18,8 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Map Your Meal now shows the catalog beside the draft on desktop and uses Find food and Your meal tabs on phones. Portion changes update the calorie total and macro chart as you edit. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+- On phones, return to today from the diary calendar. The previous and next day buttons stay in place while browsing. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 - Shorten the Meal Log subtitle and show it on both desktop and phones. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 - On phones, add meals manually or estimate with AI from one row. Each meal shows calories and its macro breakdown. Tap it to slide the food list and editing controls open beneath the chart. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 - Daily Summary shows calories and macros in Macro Balance. On desktop, compare meals beside it by calories, macro mix, and percentage of daily calories. On phones, the same comparison uses slim rows. The highest-calorie meal fills its bar. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)

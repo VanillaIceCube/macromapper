@@ -1,16 +1,14 @@
-import ExpandLessIcon from '@mui/icons-material/ExpandLess';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
-import { Box, Chip, Collapse, IconButton, Paper, Stack, Typography } from '@mui/material';
-import { useState } from 'react';
+import { Box, Button, Collapse, Paper, Typography } from '@mui/material';
+import { useId, useState } from 'react';
+import { itemCalorieContributions } from '../../domain/nutrition';
 import CalorieContributionChart from './CalorieContributionChart';
 import MacroCalorieSplit from './MacroCalorieSplit';
-import { NutritionCards } from './NutritionCards';
-import { formatNutritionAmount } from '../../utils/nutritionFormatting';
-import { itemCalorieContributions, mealNutrientValues } from '../../domain/nutrition';
+import NutrientFooter from './NutrientFooter';
 
-export default function MealNutritionSummary({ items }) {
-  const [open, setOpen] = useState(true);
-  const values = mealNutrientValues(items);
+export default function MealNutritionSummary({ items, values }) {
+  const [showItems, setShowItems] = useState(false);
+  const chartId = useId();
   const contributions = itemCalorieContributions(items);
 
   return (
@@ -19,73 +17,43 @@ export default function MealNutritionSummary({ items }) {
       aria-label="Meal macro breakdown"
       elevation={0}
       sx={{
-        p: 1.25,
-        border: '1px solid var(--atlas-border-strong)',
-        bgcolor: 'var(--page-background)',
+        p: 1.5,
+        border: '1px solid var(--atlas-border)',
+        containerType: 'inline-size',
+        '& > dl': { mt: 1, pt: 1 },
       }}
     >
-      <Stack
-        direction="row"
-        spacing={1}
-        sx={{
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
-        <Box sx={{ minWidth: 0 }}>
-          <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>
-            Meal Nutritional Summary
-          </Typography>
-          <Typography variant="body2" sx={{ color: 'var(--muted-text)' }}>
-            Your meal’s nutrition, mapped at a glance.
-          </Typography>
-        </Box>
-        <Stack
-          direction="row"
-          spacing={0.5}
-          sx={{
-            alignItems: 'center',
-          }}
-        >
-          {!open && (
-            <Chip
-              size="small"
-              label={`${formatNutritionAmount(values.calories)} kcal`}
-              sx={{ fontWeight: 800, bgcolor: 'var(--surface-background)' }}
-            />
-          )}
-          <IconButton
+      <Typography component="h4" variant="subtitle2" sx={{ fontWeight: 750, mb: 1 }}>
+        Macro Balance
+      </Typography>
+      <MacroCalorieSplit values={values} variant="mini" />
+      <NutrientFooter values={values} label="Additional meal nutrients" />
+      {contributions.length > 0 && (
+        <>
+          <Button
             size="small"
-            aria-label={`${open ? 'Collapse' : 'Expand'} meal nutrition summary`}
-            aria-expanded={open}
-            onClick={() => setOpen((current) => !current)}
+            aria-controls={chartId}
+            aria-expanded={showItems}
+            endIcon={
+              <ExpandMoreIcon sx={{ transform: showItems ? 'rotate(180deg)' : undefined }} />
+            }
+            onClick={() => setShowItems((value) => !value)}
+            sx={{ px: 0.5, mt: 0.5, color: 'text.secondary' }}
           >
-            {open ? <ExpandLessIcon /> : <ExpandMoreIcon />}
-          </IconButton>
-        </Stack>
-      </Stack>
-      <Collapse in={open} unmountOnExit>
-        <Box sx={{ mt: 1 }}>
-          <NutritionCards values={values} ariaLabel="Full meal nutrition values" />
-          <Box
-            sx={{
-              display: 'grid',
-              gridTemplateColumns: { xs: '1fr', sm: 'minmax(210px, 0.8fr) minmax(0, 1.2fr)' },
-              gap: 0.75,
-              mt: 0.75,
-            }}
-          >
-            <MacroCalorieSplit values={values} />
-            <CalorieContributionChart
-              contributions={contributions}
-              title="Calories by Meal Item"
-              chartAriaLabel="Meal item calorie chart"
-              emptyText=""
-              otherKey="other-components"
-            />
+            Calories by meal item
+          </Button>
+          <Box id={chartId}>
+            <Collapse in={showItems} unmountOnExit>
+              <CalorieContributionChart
+                contributions={contributions}
+                title="Calories by Meal Item"
+                chartAriaLabel="Meal item calorie chart"
+                otherKey="other-components"
+              />
+            </Collapse>
           </Box>
-        </Box>
-      </Collapse>
+        </>
+      )}
     </Paper>
   );
 }

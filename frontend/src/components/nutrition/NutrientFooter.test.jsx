@@ -1,10 +1,10 @@
 import { screen, within } from '@testing-library/react';
 import { renderWithProviders } from '../../test-helpers/utils';
-import DiaryNutrientFooter from './DiaryNutrientFooter';
+import NutrientFooter from './NutrientFooter';
 
 test('pairs the four nutrients with their units and distinguishes zero from missing amounts', () => {
   renderWithProviders(
-    <DiaryNutrientFooter
+    <NutrientFooter
       label="Additional nutrients for lunch"
       values={{ fiber: '4.50', sodium: 85, sugar: null, cholesterol: 0 }}
     />,
@@ -26,7 +26,7 @@ test('pairs the four nutrients with their units and distinguishes zero from miss
 });
 
 test('waits for saved totals before announcing nutrient values', () => {
-  renderWithProviders(<DiaryNutrientFooter label="Daily totals" values={{}} loading />);
+  renderWithProviders(<NutrientFooter label="Daily totals" values={{}} loading />);
   const footer = within(screen.getByLabelText('Daily totals'));
   expect(footer.getAllByRole('definition')).toHaveLength(4);
   expect(footer.queryByText('Unavailable')).not.toBeInTheDocument();
