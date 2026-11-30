@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../test-helpers/utils';
 import DiaryMealCard from './DiaryMealCard';
@@ -27,7 +27,7 @@ test('shows a saved meal’s context and invokes edit and delete for that meal',
     <DiaryMealCard
       meal={meal}
       mealNumber={2}
-      nutrients={{ calories: 200 }}
+      nutrients={{ calories: 200, fiber: 4.5, sodium: 12, sugar: 2, cholesterol: 0 }}
       dailyCalories={800}
       onEdit={onEdit}
       onDelete={onDelete}
@@ -42,6 +42,13 @@ test('shows a saved meal’s context and invokes edit and delete for that meal',
   const foods = within(card.getByRole('table', { name: 'Morning oats food breakdown' }));
   expect(foods.getByText('1 × Rolled oats')).toBeVisible();
   expect(foods.getByText('200 kcal')).toBeVisible();
+  const footer = card.getByLabelText('Additional nutrients for Morning oats');
+  expect(
+    within(footer)
+      .getAllByRole('definition')
+      .map((value) => value.textContent),
+  ).toEqual(['4.5 g', '12 mg', '2 g', '0 mg']);
+  expect(card.getByTestId('meal-9-nutrition-columns')).not.toContainElement(footer);
 
   await user.click(card.getByRole('button', { name: 'edit Morning oats' }));
   await user.click(card.getByRole('button', { name: 'delete Morning oats' }));
@@ -75,7 +82,7 @@ test('opens just the selected meal on a phone and keeps its details reachable by
         compact
         meal={meal}
         mealNumber={1}
-        nutrients={{ calories: 200 }}
+        nutrients={{ calories: 200, protein: 10, carbohydrates: 22, fat: 8, fiber: 4.5 }}
         onEdit={onEdit}
         onDelete={onDelete}
       />
@@ -91,8 +98,26 @@ test('opens just the selected meal on a phone and keeps its details reachable by
   const [breakfast, lunch] = screen.getAllByRole('article').map((card) => within(card));
   const toggle = breakfast.getByRole('button', { name: /Morning oats.*200 kcal.*1 food/ });
   const panel = document.getElementById(toggle.getAttribute('aria-controls'));
-  expect(panel).not.toBeVisible();
+  const split = 'protein 20 percent, carbs 44 percent, fat 36 percent';
+  const mini = within(breakfast.getByRole('figure', { name: 'Morning oats Macro Balance' }));
+  const ring = mini.getByRole('img', { name: `Morning oats Macro Balance: ${split}` });
+  expect(ring).toHaveAccessibleDescription('200 kcal');
+  expect(within(ring).getByText('200')).toBeVisible();
+  for (const [label, grams, share] of [
+    ['Protein', '10 g', '20%'],
+    ['Carbs', '22 g', '44%'],
+    ['Fat', '8 g', '36%'],
+  ]) {
+    const row = within(mini.getByText(label).parentElement);
+    expect(row.getByText(grams)).toBeVisible();
+    expect(row.getByText(share)).toBeVisible();
+  }
+  const footer = breakfast.getByLabelText('Additional nutrients for Morning oats');
+  expect(within(footer).getByText('4.5 g')).toBeVisible();
+  expect(panel).toHaveAttribute('inert');
+  expect(breakfast.queryByRole('table')).not.toBeInTheDocument();
   expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  expect(lunch.getByRole('img', { name: 'Lunch Macro Balance unavailable' })).toBeVisible();
   expect(lunch.getByRole('button', { name: /Lunch.*Calories unavailable/ })).toHaveAttribute(
     'aria-expanded',
     'false',
@@ -101,7 +126,11 @@ test('opens just the selected meal on a phone and keeps its details reachable by
   expect(toggle).toHaveFocus();
   await user.keyboard('{Enter}');
   expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  expect(breakfast.getAllByRole('figure', { name: 'Morning oats Macro Balance' })).toHaveLength(1);
   expect(panel).toBeVisible();
+  expect(panel).not.toHaveAttribute('inert');
+  expect(ring).toBeVisible();
+  expect(footer).toBeVisible();
   expect(breakfast.getByRole('table', { name: 'Morning oats food breakdown' })).toBeVisible();
   expect(breakfast.getByText('breakfast at home')).toBeVisible();
   expect(lunch.queryByRole('table')).not.toBeInTheDocument();
@@ -113,5 +142,11 @@ test('opens just the selected meal on a phone and keeps its details reachable by
   expect(onDelete).toHaveBeenCalledExactlyOnceWith(meal);
   await user.click(toggle);
   expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  expect(panel).not.toBeVisible();
+  expect(
+    breakfast.getByRole('img', { name: `Morning oats Macro Balance: ${split}` }),
+  ).toBeVisible();
+  expect(panel).toHaveAttribute('inert');
+  expect(breakfast.queryByRole('button', { name: 'edit Morning oats' })).not.toBeInTheDocument();
+  await waitFor(() => expect(panel).toBeEmptyDOMElement());
+  expect(footer).toBeVisible();
 });

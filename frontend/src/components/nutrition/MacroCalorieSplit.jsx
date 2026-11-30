@@ -7,6 +7,53 @@ import {
   macroDonutBackground,
 } from './nutritionPresentation';
 
+const ringSizes = {
+  compact: 'clamp(104px, 38%, 144px)',
+  dashboard: 'clamp(136px, 48%, 190px)',
+  comparison: 105,
+  'meal-card': { xs: 120, sm: 140 },
+  mini: 72,
+};
+
+function MacroCalorieRing({
+  segments,
+  label = 'Macro Balance',
+  size,
+  inset,
+  describedBy,
+  children,
+}) {
+  const split = segments
+    .map((macro) => `${macro.label} ${Math.round(macro.percentage)} percent`)
+    .join(', ');
+  return (
+    <Box
+      role="img"
+      aria-label={split ? `${label}: ${split}` : `${label} unavailable`}
+      aria-describedby={describedBy}
+      sx={{
+        position: 'relative',
+        width: size,
+        aspectRatio: '1 / 1',
+        flex: '0 0 auto',
+        borderRadius: '50%',
+        background: macroDonutBackground(segments),
+        display: 'grid',
+        placeItems: 'center',
+        '&::after': {
+          content: '""',
+          position: 'absolute',
+          inset,
+          borderRadius: '50%',
+          bgcolor: 'var(--surface-background)',
+        },
+      }}
+    >
+      {children}
+    </Box>
+  );
+}
+
 export default function MacroCalorieSplit({
   values,
   loading = false,
@@ -15,20 +62,23 @@ export default function MacroCalorieSplit({
   chartAriaLabel,
 }) {
   const comparison = variant === 'comparison';
+  const mini = variant === 'mini';
+  const separateShare = comparison || mini;
   const dashboard = variant === 'dashboard' || comparison;
   const mealCard = variant === 'meal-card';
   const segments = macroCalorieSegments(values);
-  const legend = dashboard
-    ? MACRO_CALORIE_FIELDS.map(
-        (field) =>
-          segments.find((segment) => segment.key === field.key) ?? {
-            ...field,
-            grams: values[field.key],
-          },
-      )
-    : segments;
-  const calories = formatWholeNutritionAmount(values.calories);
   const calorieLabelId = useId();
+  const legend =
+    dashboard || mini
+      ? MACRO_CALORIE_FIELDS.map(
+          (field) =>
+            segments.find((segment) => segment.key === field.key) ?? {
+              ...field,
+              grams: values[field.key],
+            },
+        )
+      : segments;
+  const calories = formatWholeNutritionAmount(values.calories);
   const direction = comparison ? { xs: 'row', md: 'column' } : 'row';
 
   return (
@@ -38,9 +88,9 @@ export default function MacroCalorieSplit({
       elevation={0}
       sx={{
         m: 0,
-        p: comparison ? 0 : 1,
-        border: comparison ? 0 : '1px solid var(--atlas-border)',
-        borderRadius: comparison ? 0 : 'var(--atlas-radius-surface)',
+        p: mini || comparison ? 0 : 1,
+        border: mini || comparison ? 0 : '1px solid var(--atlas-border)',
+        borderRadius: mini || comparison ? 0 : 'var(--atlas-radius-surface)',
         ...(comparison && {
           pr: { md: 2.5 },
           pb: { sm: 1.5, md: 0 },
@@ -52,13 +102,15 @@ export default function MacroCalorieSplit({
         flexDirection: 'column',
       }}
     >
-      <Typography
-        component="figcaption"
-        variant="subtitle2"
-        sx={{ fontWeight: 800, mb: comparison ? 1.5 : 0.75 }}
-      >
-        {title}
-      </Typography>
+      {!mini && (
+        <Typography
+          component="figcaption"
+          variant="subtitle2"
+          sx={{ fontWeight: 800, mb: comparison ? 1.5 : 0.75 }}
+        >
+          {title}
+        </Typography>
+      )}
       {loading ? (
         <Stack
           direction={direction}
@@ -84,74 +136,61 @@ export default function MacroCalorieSplit({
         <Stack
           direction={direction}
           useFlexGap
-          spacing={comparison ? 1.5 : dashboard ? 1 : mealCard ? { xs: 1.5, sm: 2 } : 1.5}
+          spacing={separateShare ? 1.5 : dashboard ? 1 : mealCard ? { xs: 1.5, sm: 2 } : 1.5}
           sx={{
             alignItems: 'center',
-            flexWrap: { xs: 'wrap', sm: 'nowrap' },
-            justifyContent: comparison
-              ? { xs: 'center', md: 'flex-start' }
-              : dashboard
-                ? 'space-evenly'
-                : 'center',
+            flexWrap: mini ? 'nowrap' : { xs: 'wrap', sm: 'nowrap' },
+            justifyContent: mini
+              ? 'flex-start'
+              : comparison
+                ? { xs: 'center', md: 'flex-start' }
+                : dashboard
+                  ? 'space-evenly'
+                  : 'center',
             width: '100%',
             maxWidth: dashboard || mealCard ? undefined : 380,
-            mx: 'auto',
+            mx: mini ? 0 : 'auto',
             flex: 1,
           }}
         >
-          <Box
-            role="img"
-            aria-label={
-              segments.length
-                ? `${chartAriaLabel || 'Macro Balance'}: ${segments
-                    .map((macro) => `${macro.label} ${Math.round(macro.percentage)} percent`)
-                    .join(', ')}`
-                : `${chartAriaLabel || 'Macro Balance'} unavailable`
-            }
-            aria-describedby={dashboard ? calorieLabelId : undefined}
-            sx={{
-              position: 'relative',
-              width: comparison
-                ? 105
-                : dashboard
-                  ? 'clamp(136px, 48%, 190px)'
-                  : mealCard
-                    ? { xs: 120, sm: 140 }
-                    : 'clamp(104px, 38%, 144px)',
-              aspectRatio: '1 / 1',
-              flex: '0 0 auto',
-              borderRadius: '50%',
-              background: macroDonutBackground(segments),
-              display: 'grid',
-              placeItems: 'center',
-              '&::after': {
-                content: '""',
-                position: 'absolute',
-                inset: comparison ? '14%' : dashboard || mealCard ? '21%' : '15%',
-                borderRadius: '50%',
-                bgcolor: 'var(--surface-background)',
-              },
-            }}
+          <MacroCalorieRing
+            segments={segments}
+            label={chartAriaLabel}
+            describedBy={dashboard || mini ? calorieLabelId : undefined}
+            size={ringSizes[variant] ?? ringSizes.compact}
+            inset={separateShare ? '14%' : dashboard || mealCard ? '21%' : '15%'}
           >
             <Box id={calorieLabelId} sx={{ position: 'relative', zIndex: 1, textAlign: 'center' }}>
               <Typography
                 variant="subtitle1"
                 className="numeric-data"
-                sx={{ fontWeight: 800, lineHeight: 1.1, ...(comparison && { fontSize: '1.2rem' }) }}
+                sx={{
+                  fontWeight: 800,
+                  lineHeight: 1.1,
+                  ...(comparison && { fontSize: '1.2rem' }),
+                  ...(mini && { fontSize: '0.9375rem' }),
+                }}
               >
                 {calories}
               </Typography>
-              <Typography variant="caption" sx={{ color: 'var(--muted-text)' }}>
+              <Typography
+                variant="caption"
+                sx={{
+                  color: 'var(--muted-text)',
+                  ...(mini && { display: 'block', fontSize: '0.6875rem', lineHeight: 1.2 }),
+                }}
+              >
                 kcal
               </Typography>
             </Box>
-          </Box>
+          </MacroCalorieRing>
           <Stack
             spacing={0.5}
             sx={{
               minWidth: 0,
               flex: '0 0 auto',
               ...(comparison && { width: '100%', maxWidth: 188 }),
+              ...(mini && { flex: '1 1 0', maxWidth: 220 }),
             }}
           >
             {legend.map((macro) => {
@@ -163,7 +202,7 @@ export default function MacroCalorieSplit({
                   key={macro.key}
                   sx={{
                     display: 'grid',
-                    gridTemplateColumns: comparison
+                    gridTemplateColumns: separateShare
                       ? '8px minmax(0, 1fr) auto 4ch'
                       : '8px 48px auto',
                     columnGap: 0.75,
@@ -180,9 +219,9 @@ export default function MacroCalorieSplit({
                     className="numeric-data"
                     sx={{ fontWeight: 800, textAlign: 'right', whiteSpace: 'nowrap' }}
                   >
-                    {comparison || macro.percentage == null ? amount : `${amount} (${share})`}
+                    {separateShare || macro.percentage == null ? amount : `${amount} (${share})`}
                   </Typography>
-                  {comparison && (
+                  {separateShare && (
                     <Typography
                       variant="caption"
                       className="numeric-data"

@@ -1,6 +1,5 @@
 import useSession, { useSessionGuard } from '../../hooks/authentication/useSession';
 import AddIcon from '@mui/icons-material/Add';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import DiaryDatePicker from '../../components/diary/DiaryDatePicker';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
@@ -25,20 +24,15 @@ import {
   Typography,
   useMediaQuery,
 } from '@mui/material';
-import { visuallyHidden } from '@mui/utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { deleteMeal, fetchDailyDiary } from '../../services/meals/mealApiClient';
 import { savedNutrientAmount } from '../../domain/nutrition';
 import CalorieContributionChart from '../../components/nutrition/CalorieContributionChart';
 import MacroCalorieSplit from '../../components/nutrition/MacroCalorieSplit';
 import { NUTRIENT_FIELDS as launchNutrients } from '../../components/nutrition/nutritionPresentation';
-import { formatNutritionAmount as formatAmount } from '../../utils/nutritionFormatting';
 import DiaryMealCard from '../../components/diary/DiaryMealCard';
+import DiaryNutrientFooter from '../../components/diary/DiaryNutrientFooter';
 import MealEditorDialog from '../../components/meal-editor/MealEditorDialog';
-
-const detailNutrients = ['fiber', 'sodium', 'sugar', 'cholesterol'].map((key) =>
-  launchNutrients.find((nutrient) => nutrient.key === key),
-);
 
 const localDate = (value = new Date()) => {
   const offset = value.getTimezoneOffset() * 60_000;
@@ -85,7 +79,6 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
   const [error, setError] = useState('');
   const [mealEditor, setMealEditor] = useState({ open: false, meal: null, launchMode: 'add' });
   const [pendingDelete, setPendingDelete] = useState(null);
-  const [detailsOpen, setDetailsOpen] = useState(false);
   const dateControlRef = useRef(null);
   const diaryRequestIdRef = useRef(0);
   const isSignedIn = Boolean(useSession().accessToken);
@@ -281,9 +274,6 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
               elevation={0}
               sx={{
                 containerType: 'inline-size',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: 1,
                 p: { xs: 2, sm: 2.5 },
                 bgcolor: 'var(--surface-background)',
                 border: '1px solid var(--atlas-border)',
@@ -316,104 +306,12 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
                   otherLabel={(count) => `Other meals (${count})`}
                 />
               </Box>
-              {isPhone && (
-                <Button
-                  aria-expanded={detailsOpen}
-                  aria-controls="daily-nutrition-details"
-                  onClick={() => setDetailsOpen((open) => !open)}
-                  endIcon={
-                    <ExpandMoreIcon
-                      sx={{ transform: detailsOpen ? 'rotate(180deg)' : undefined }}
-                    />
-                  }
-                  sx={{
-                    minHeight: 44,
-                    justifyContent: 'space-between',
-                    px: 1,
-                    color: 'var(--atlas-forest-dark)',
-                  }}
-                >
-                  Nutrition details
-                </Button>
-              )}
-              <Box
-                component="dl"
+              <DiaryNutrientFooter
                 id="daily-nutrition-details"
-                aria-label="Additional daily nutrients"
-                sx={{
-                  display: isPhone && !detailsOpen ? 'none' : 'grid',
-                  gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-                  m: 0,
-                  mt: { sm: 1 },
-                  pt: { xs: 1, sm: 1.5 },
-                  borderTop: '1px solid var(--atlas-border)',
-                  gap: { xs: 1.25, sm: '5px 18px' },
-                  '@container (min-width: 620px)': {
-                    gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
-                    gap: 0,
-                    '& > div': { justifyContent: 'flex-start' },
-                    '& > div + div': {
-                      borderInlineStart: '1px solid var(--atlas-border)',
-                      paddingInlineStart: '10px',
-                    },
-                    '& > div:not(:last-child)': { paddingInlineEnd: '10px' },
-                  },
-                }}
-              >
-                {detailNutrients.map(({ key, label, unit }) => {
-                  const amount = formatAmount(dailyNutrientValues[key]);
-                  const unavailable = amount === '—';
-                  return (
-                    <Box
-                      key={key}
-                      sx={{
-                        minWidth: 0,
-                        display: 'flex',
-                        alignItems: 'baseline',
-                        justifyContent: { sm: 'space-between' },
-                        flexWrap: 'wrap',
-                        gap: 0.75,
-                      }}
-                    >
-                      <Typography
-                        component="dt"
-                        variant="body2"
-                        sx={{
-                          fontSize: { sm: '0.75rem' },
-                          color: { xs: 'var(--muted-text)', sm: 'var(--surface-text)' },
-                        }}
-                      >
-                        {label}
-                      </Typography>
-                      <Typography
-                        component="dd"
-                        variant="body2"
-                        className="numeric-data"
-                        sx={{
-                          m: 0,
-                          fontSize: { sm: unavailable ? '0.75rem' : '0.8125rem' },
-                          fontWeight: unavailable ? 400 : { xs: 600, sm: 700 },
-                          color: unavailable ? 'var(--muted-text)' : 'var(--surface-text)',
-                          whiteSpace: 'nowrap',
-                        }}
-                      >
-                        {loading ? (
-                          <Skeleton width={32} />
-                        ) : unavailable ? (
-                          <>
-                            <span aria-hidden="true">{amount}</span>
-                            <Box component="span" sx={visuallyHidden}>
-                              Unavailable
-                            </Box>
-                          </>
-                        ) : (
-                          `${amount} ${unit}`
-                        )}
-                      </Typography>
-                    </Box>
-                  );
-                })}
-              </Box>
+                label="Additional daily nutrients"
+                values={dailyNutrientValues}
+                loading={loading}
+              />
             </Paper>
           </Box>
 

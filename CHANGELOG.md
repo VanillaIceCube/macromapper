@@ -18,9 +18,9 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
-- On phones, add meals manually or estimate with AI from one row. Tap a saved meal to see its foods and nutrition or to edit or delete it. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+- On phones, add meals manually or estimate with AI from one row. Each meal shows calories and its macro breakdown. Tap it to slide the food list and editing controls open beneath the chart. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 - Daily Summary shows calories and macros in Macro Balance. On desktop, compare meals beside it by calories, macro mix, and percentage of daily calories. On phones, the same comparison uses slim rows. The highest-calorie meal fills its bar. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
-- Read fiber, sodium, sugar, and cholesterol together in the Daily Summary footer on desktop. Open **Nutrition details** to see the same totals on phones. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+- Read fiber, sodium, sugar, and cholesterol at the bottom of the Daily Summary and each logged meal. The four totals fit on one line on desktop and two lines on phones, including when a meal is collapsed. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 - Show “Meal Diary” beside the compass logo in the header and use the same title in the sidebar. Start the diary with “Daily Summary” and its date subtitle beside the calendar. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 
 ### Removed

@@ -331,6 +331,25 @@ describe('DiaryPage', () => {
     expect(macroBalance).toBeVisible();
   });
 
+  test('displays daily nutrient totals directly below the charts on phones', async () => {
+    const phoneWidth = 390;
+    vi.stubGlobal('matchMedia', (query) => {
+      const maxWidth = /max-width:\s*([\d.]+)px/.exec(query);
+      return Object.assign(new EventTarget(), {
+        media: query,
+        matches: maxWidth !== null && phoneWidth <= Number(maxWidth[1]),
+      });
+    });
+    fetchDailyDiary.mockResolvedValue({ meals: [], totals: [{ key: 'fiber', amount: '5' }] });
+    renderWithProviders(<DiaryPage />);
+
+    const summary = within(screen.getByRole('region', { name: 'Daily Summary' }));
+    const totals = summary.getByLabelText('Additional daily nutrients');
+    expect(await within(totals).findByText('5 g')).toBeVisible();
+    expect(summary.queryByText(/^nutrition details$/i)).not.toBeInTheDocument();
+    expect(summary.queryByRole('button', { name: /nutrition details/i })).not.toBeInTheDocument();
+  });
+
   test('dismisses the calendar without changing the diary date', async () => {
     const user = userEvent.setup();
     fetchDailyDiary.mockResolvedValue({ meals: [], totals: [] });
