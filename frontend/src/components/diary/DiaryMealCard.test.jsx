@@ -48,7 +48,8 @@ test('shows a saved meal’s context and invokes edit and delete for that meal',
       .getAllByRole('definition')
       .map((value) => value.textContent),
   ).toEqual(['4.5 g', '12 mg', '2 g', '0 mg']);
-  expect(card.getByTestId('meal-9-nutrition-columns')).not.toContainElement(footer);
+  const chart = card.getByRole('figure', { name: 'Morning oats Macro Balance' });
+  expect(chart.nextElementSibling).toBe(footer);
 
   await user.click(card.getByRole('button', { name: 'edit Morning oats' }));
   await user.click(card.getByRole('button', { name: 'delete Morning oats' }));

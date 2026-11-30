@@ -66,6 +66,7 @@ export default function MacroCalorieSplit({
   const separateShare = comparison || mini;
   const dashboard = variant === 'dashboard' || comparison;
   const mealCard = variant === 'meal-card';
+  const embedded = mini || comparison || mealCard;
   const segments = macroCalorieSegments(values);
   const calorieLabelId = useId();
   const legend =
@@ -88,9 +89,9 @@ export default function MacroCalorieSplit({
       elevation={0}
       sx={{
         m: 0,
-        p: mini || comparison ? 0 : 1,
-        border: mini || comparison ? 0 : '1px solid var(--atlas-border)',
-        borderRadius: mini || comparison ? 0 : 'var(--atlas-radius-surface)',
+        p: embedded ? 0 : 1,
+        border: embedded ? 0 : '1px solid var(--atlas-border)',
+        borderRadius: embedded ? 0 : 'var(--atlas-radius-surface)',
         ...(comparison && {
           pr: { md: 2.5 },
           pb: { sm: 1.5, md: 0 },

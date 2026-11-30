@@ -53,6 +53,16 @@ export default function DiaryMealCard({
       : null;
   const mealConfidence = Number(meal.confidence_score);
   const hasMealConfidence = meal.confidence_score !== null && Number.isFinite(mealConfidence);
+  const macroBalance = (
+    <MacroCalorieSplit
+      values={nutrients}
+      variant={compact ? 'mini' : 'meal-card'}
+      chartAriaLabel={`${meal.name} Macro Balance`}
+    />
+  );
+  const nutrientFooter = (
+    <DiaryNutrientFooter values={nutrients} label={`Additional nutrients for ${meal.name}`} />
+  );
 
   return (
     <Paper
@@ -132,13 +142,7 @@ export default function DiaryMealCard({
               />
             </ButtonBase>
           </Box>
-          <Box sx={{ px: 1.75 }}>
-            <MacroCalorieSplit
-              values={nutrients}
-              variant="mini"
-              chartAriaLabel={`${meal.name} Macro Balance`}
-            />
-          </Box>
+          <Box sx={{ px: 1.75 }}>{macroBalance}</Box>
         </Box>
       )}
       <Box id={detailsId} aria-hidden={!showDetails || undefined} inert={!showDetails}>
@@ -240,18 +244,32 @@ export default function DiaryMealCard({
                 </IconButton>
               </Stack>
             </Stack>
-            <MealNutritionBreakdown meal={meal} nutrients={nutrients} compact={compact} />
+            <MealNutritionBreakdown meal={meal} compact={compact}>
+              {!compact && (
+                <Box
+                  sx={{
+                    containerType: 'inline-size',
+                    minWidth: 0,
+                    p: 1,
+                    border: '1px solid var(--atlas-border)',
+                    borderRadius: 'var(--atlas-radius-surface)',
+                    '& > dl': { mt: 1, pt: 1 },
+                  }}
+                >
+                  {macroBalance}
+                  {nutrientFooter}
+                </Box>
+              )}
+            </MealNutritionBreakdown>
           </Box>
         </Collapse>
       </Box>
-      <Box sx={{ px: compact ? 1.75 : 0, pb: compact ? 1.5 : 0 }}>
-        <DiaryNutrientFooter values={nutrients} label={`Additional nutrients for ${meal.name}`} />
-      </Box>
+      {compact && <Box sx={{ px: 1.75, pb: 1.5 }}>{nutrientFooter}</Box>}
     </Paper>
   );
 }
 
-function MealNutritionBreakdown({ meal, nutrients, compact }) {
+function MealNutritionBreakdown({ meal, compact, children }) {
   const highestFoodCalories = Math.max(
     ...meal.items.map((item) => savedNutrientAmount(item.nutrients, 'calories') ?? 0),
   );
@@ -459,15 +477,7 @@ function MealNutritionBreakdown({ meal, nutrients, compact }) {
           )}
         </Box>
 
-        {!compact && (
-          <Box sx={{ minWidth: 0 }}>
-            <MacroCalorieSplit
-              values={nutrients}
-              variant="meal-card"
-              chartAriaLabel={`${meal.name} Macro Balance`}
-            />
-          </Box>
-        )}
+        {children}
       </Box>
     </Box>
   );

@@ -365,12 +365,9 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
                     </Stack>
                   )}
                 </Stack>
-                {!isPhone && (
-                  <Typography variant="body2" sx={{ mt: 0.25, color: 'var(--muted-text)' }}>
-                    Food calories, serving context, confidence, provenance, and macro balance for
-                    each meal.
-                  </Typography>
-                )}
+                <Typography variant="body2" sx={{ mt: 0.25, color: 'var(--muted-text)' }}>
+                  Calories, macros, and food details.
+                </Typography>
               </Box>
               <Stack
                 data-testid="meal-log-actions"
