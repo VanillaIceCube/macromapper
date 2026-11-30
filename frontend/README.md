@@ -16,7 +16,7 @@ Start with the entry points below. The architecture guide covers folder ownershi
 | Diary and daily totals | [DiaryPage](src/pages/diary/DiaryPage.jsx) and [saved meal cards](src/components/diary/DiaryMealCard.jsx) |
 | Macro Balance and calorie comparisons | [Shared arc](src/components/nutrition/MacroBalance.jsx), [macro legend](src/components/nutrition/MacroLegend.jsx), and [stacked calorie bar](src/components/nutrition/MacroCalorieBar.jsx) |
 | Meal drafts, estimates, and saving | [MealEditorDialog](src/components/meal-editor/MealEditorDialog.jsx) |
-| Food rows in the editor and Meal Log | [Shared expandable row](src/components/nutrition/MealFoodRow.jsx), [editable portions](src/components/meal-editor/MealItemEditorList.jsx), and [saved meal cards](src/components/diary/DiaryMealCard.jsx) |
+| Food rows in the editor and Meal Log | [Shared food row](src/components/nutrition/MealFoodRow.jsx), [editable portions](src/components/meal-editor/MealItemEditorList.jsx), and [saved meal cards](src/components/diary/DiaryMealCard.jsx) |
 | Food search, filters, and pagination | [FoodCatalogPicker](src/components/meal-editor/FoodCatalogPicker.jsx) and [food result cards](src/components/meal-editor/CatalogFoodCard.jsx) |
 
 <a id="-domain-architecture"></a>

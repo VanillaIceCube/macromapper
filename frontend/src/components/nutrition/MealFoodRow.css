@@ -31,10 +31,12 @@
   transform: rotate(90deg);
 }
 .meal-food-summary .meal-item-serving {
-  padding-inline-start: 18px;
   align-items: center;
   flex-wrap: wrap;
   color: var(--muted-text);
+}
+.meal-item-name + .meal-item-serving {
+  padding-inline-start: 18px;
 }
 .meal-item-share {
   padding-inline-start: 5px;
@@ -47,7 +49,7 @@
   padding: 8px 12px;
   background: var(--page-background);
   border-inline-start: 2px solid var(--atlas-border-strong);
-  border-radius: 0 8px 8px 0;
+  border-radius: var(--atlas-radius-compact);
 }
 
 .meal-food-saved .meal-item-row {

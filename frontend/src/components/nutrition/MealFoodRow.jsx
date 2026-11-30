@@ -19,30 +19,39 @@ export default function MealFoodRow({
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
+  const desktop = useMediaQuery((theme) => theme.breakpoints.up('md'));
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const showDetails = desktop || open;
   const share = formatNutritionShare(food.percentage);
+  const title = (
+    <Typography
+      component="span"
+      variant="body2"
+      sx={{ display: 'block', fontWeight: 750, lineHeight: 1.35, overflowWrap: 'anywhere' }}
+    >
+      {name}
+    </Typography>
+  );
   return (
     <>
       <div className={`meal-food-summary ${controls ? 'meal-food-editable' : 'meal-food-saved'}`}>
         <div className="meal-item-row">
           <div className="meal-item-description">
-            <ButtonBase
-              className="meal-item-name"
-              aria-label={`${open ? 'Hide' : 'Show'} macro breakdown for ${name}`}
-              aria-controls={id}
-              aria-expanded={open}
-              aria-describedby={controls ? undefined : `${id}-serving`}
-              onClick={() => setOpen((current) => !current)}
-            >
-              <ChevronRightIcon fontSize="inherit" />
-              <Typography
-                component="span"
-                variant="body2"
-                sx={{ fontWeight: 750, lineHeight: 1.35, overflowWrap: 'anywhere' }}
+            {desktop ? (
+              title
+            ) : (
+              <ButtonBase
+                className="meal-item-name"
+                aria-label={`${open ? 'Hide' : 'Show'} macro breakdown for ${name}`}
+                aria-controls={id}
+                aria-expanded={open}
+                aria-describedby={controls ? undefined : `${id}-serving`}
+                onClick={() => setOpen((current) => !current)}
               >
-                {name}
-              </Typography>
-            </ButtonBase>
+                <ChevronRightIcon fontSize="inherit" />
+                {title}
+              </ButtonBase>
+            )}
             <Stack
               id={`${id}-serving`}
               direction="row"
@@ -85,8 +94,8 @@ export default function MealFoodRow({
           height={5}
         />
       </div>
-      <div id={id} inert={!open} aria-hidden={!open || undefined}>
-        <Collapse in={open} timeout={reduceMotion ? 0 : 'auto'} unmountOnExit>
+      <div id={id} inert={!showDetails} aria-hidden={!showDetails || undefined}>
+        <Collapse in={showDetails} timeout={desktop || reduceMotion ? 0 : 'auto'} unmountOnExit>
           <div className="meal-item-macros">
             <div role="group" aria-label={`${name} share of meal macros`}>
               <MacroLegend

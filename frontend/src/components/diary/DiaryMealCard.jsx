@@ -57,11 +57,11 @@ export default function DiaryMealCard({
   const dailyShare = percentageOf(nutrients.calories, dailyCalories);
   const mealConfidence = Number(meal.confidence_score);
   const hasMealConfidence = meal.confidence_score !== null && Number.isFinite(mealConfidence);
-  const macroBalance = (
-    <MacroBalance values={nutrients} hideTitle={compact} label={`${meal.name} Macro Balance`} />
-  );
-  const nutrientFooter = (
-    <NutrientFooter values={nutrients} label={`Additional nutrients for ${meal.name}`} />
+  const nutritionSummary = (
+    <>
+      <MacroBalance values={nutrients} hideTitle={compact} label={`${meal.name} Macro Balance`} />
+      <NutrientFooter values={nutrients} label={`Additional nutrients for ${meal.name}`} />
+    </>
   );
 
   return (
@@ -142,12 +142,12 @@ export default function DiaryMealCard({
               />
             </ButtonBase>
           </Box>
-          <Box sx={{ px: 1.75 }}>{macroBalance}</Box>
+          <Box sx={{ px: 1.75, pb: 1.5 }}>{nutritionSummary}</Box>
         </Box>
       )}
       <Box id={detailsId} aria-hidden={!showDetails || undefined} inert={!showDetails}>
         <Collapse in={showDetails} timeout={compact && !reduceMotion ? 'auto' : 0} unmountOnExit>
-          <Box sx={{ px: compact ? 1.75 : 0, pt: compact ? 1 : 0 }}>
+          <Box sx={{ px: compact ? 1.75 : 0, pt: compact ? 1 : 0, pb: compact ? 1.5 : 0 }}>
             <Stack
               direction="row"
               spacing={1}
@@ -256,15 +256,13 @@ export default function DiaryMealCard({
                     '& > dl': { mt: 1, pt: 1 },
                   }}
                 >
-                  {macroBalance}
-                  {nutrientFooter}
+                  {nutritionSummary}
                 </Box>
               )}
             </MealNutritionBreakdown>
           </Box>
         </Collapse>
       </Box>
-      {compact && <Box sx={{ px: 1.75, pb: 1.5 }}>{nutrientFooter}</Box>}
     </Paper>
   );
 }

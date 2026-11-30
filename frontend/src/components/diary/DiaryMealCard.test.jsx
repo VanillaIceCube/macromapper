@@ -101,7 +101,8 @@ test('opens just the selected meal on a phone and keeps its details reachable by
   const toggle = breakfast.getByRole('button', { name: /Morning oats.*200 kcal.*1 food/ });
   const panel = document.getElementById(toggle.getAttribute('aria-controls'));
   const split = 'protein 20 percent, carbs 44 percent, fat 36 percent';
-  const mini = within(breakfast.getByRole('figure', { name: 'Morning oats Macro Balance' }));
+  const chart = breakfast.getByRole('figure', { name: 'Morning oats Macro Balance' });
+  const mini = within(chart);
   const arc = mini.getByRole('img', { name: `Morning oats Macro Balance: ${split}` });
   expect(arc).toHaveAccessibleDescription('200 kcal');
   expect(within(arc).getByText('200')).toBeVisible();
@@ -115,6 +116,8 @@ test('opens just the selected meal on a phone and keeps its details reachable by
     expect(row.getByText(share)).toBeVisible();
   }
   const footer = breakfast.getByLabelText('Additional nutrients for Morning oats');
+  expect(chart.nextElementSibling).toBe(footer);
+  expect(footer.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   expect(within(footer).getByText('4.5 g')).toBeVisible();
   expect(panel).toHaveAttribute('inert');
   expect(breakfast.queryByRole('list', { name: /food breakdown/ })).not.toBeInTheDocument();
@@ -133,7 +136,8 @@ test('opens just the selected meal on a phone and keeps its details reachable by
   expect(panel).not.toHaveAttribute('inert');
   expect(arc).toBeVisible();
   expect(footer).toBeVisible();
-  expect(breakfast.getByRole('list', { name: 'Morning oats food breakdown' })).toBeVisible();
+  expect(chart.nextElementSibling).toBe(footer);
+  expect(within(panel).getByRole('list', { name: 'Morning oats food breakdown' })).toBeVisible();
   expect(breakfast.getByText('breakfast at home')).toBeVisible();
   expect(lunch.queryByRole('list', { name: /food breakdown/ })).not.toBeInTheDocument();
   await user.tab();
