@@ -47,6 +47,7 @@ import {
 import { randomMealEstimateExample } from '../../mealEstimateExamples';
 import MealItemEditorList from './MealItemEditorList';
 import MacroBalance from '../nutrition/MacroBalance';
+import MealItemsSection from '../nutrition/MealItemsSection';
 import NutrientFooter from '../nutrition/NutrientFooter';
 import FoodCatalogPicker from './FoodCatalogPicker';
 import { mealNutrientValues, NUTRIENT_FIELDS } from '../../domain/nutrition';
@@ -452,10 +453,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
                   <MacroBalance values={nutrition} />
                   <NutrientFooter values={nutrition} label="Additional meal nutrients" />
                 </section>
-                <section aria-label="Meal Items" className="meal-editor-items">
-                  <Typography component="h4" variant="subtitle2" sx={{ fontWeight: 800 }}>
-                    Meal items
-                  </Typography>
+                <MealItemsSection>
                   {items.length ? (
                     <MealItemEditorList
                       items={items}
@@ -470,7 +468,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
                       No meal items yet
                     </Typography>
                   )}
-                </section>
+                </MealItemsSection>
                 <section aria-label="Date, notes and AI adjustments" className="meal-editor-tools">
                   <div className="meal-editor-tool-actions">
                     <Button

@@ -18,6 +18,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Meal Log and Edit meal group the foods inside a faint outline that matches Macro Balance. A full-width divider beneath “Meal items” separates the heading from the first food. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 - Meal Log and Map Your Meal show a macro bar beneath each food. Food detail panels have the same rounded corners as the Context box. On desktop, every food shows its macro shares, fiber, sugar and cholesterol. On smaller screens, tap a food to see those details. Saved foods also show their recorded provider, provenance and confidence. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 - Read Macro Balance as an arc in Daily Summary, saved meals, and Map Your Meal. In the editor, see the chart above the foods and adjust portions beside their calorie bars. Date and notes sit beside Adjust with AI. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 - Map Your Meal now shows the catalog beside the draft on desktop and uses Find food and Your meal tabs on phones. Portion changes update the calorie total and macro chart as you edit. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)

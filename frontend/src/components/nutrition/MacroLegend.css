@@ -61,3 +61,11 @@
     var(--atlas-border) var(--macro-width)
   );
 }
+@container (max-width: 248px) {
+  .macro-legend-bars > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .macro-legend-bars .macro-share {
+    text-align: start;
+  }
+}

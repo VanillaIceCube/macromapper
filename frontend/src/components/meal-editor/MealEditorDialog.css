@@ -107,10 +107,13 @@
   font-size: 0.8125rem;
 }
 
+.meal-editor-nutrition,
+.meal-editor-draft .meal-items-section {
+  padding: 12px 16px;
+}
 .meal-editor-nutrition {
   container-type: inline-size;
   margin-block: 16px;
-  padding: 12px 16px;
   border: 1px solid var(--atlas-border);
   border-radius: var(--atlas-radius-surface);
   background: var(--surface-background);
@@ -140,8 +143,8 @@
 .meal-editor-tools .MuiCollapse-wrapperInner > .MuiStack-root {
   padding-inline: 4px;
 }
-.meal-editor-draft .meal-item-macros {
-  background: var(--surface-background);
+.meal-items-section > .meal-item-entry:last-child {
+  border-bottom: 0;
 }
 .meal-editor-total {
   margin-inline-end: auto;

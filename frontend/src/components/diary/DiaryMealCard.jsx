@@ -30,6 +30,7 @@ import {
   formatWholeNutritionAmount as formatWholeAmount,
 } from '../../utils/nutritionFormatting';
 import MealFoodRow from '../nutrition/MealFoodRow';
+import MealItemsSection from '../nutrition/MealItemsSection';
 import MacroBalance from '../nutrition/MacroBalance';
 import { foodEvidenceLabel } from '../nutrition/nutritionPresentation';
 import NutrientFooter from '../nutrition/NutrientFooter';
@@ -302,73 +303,72 @@ function MealNutritionBreakdown({ meal, mealTotals, children }) {
         }}
       >
         <Box sx={{ minWidth: 0 }}>
-          <Typography component="h4" variant="subtitle2" sx={{ fontWeight: 800 }}>
-            Meal items
-          </Typography>
-          <Box
-            component="ul"
-            aria-label={`${meal.name} food breakdown`}
-            sx={{
-              listStyle: 'none',
-              m: 0,
-              p: 0,
-              '& > li': { py: 0.75, minWidth: 0 },
-              '& > li + li': { borderTop: '1px solid var(--atlas-border)' },
-            }}
-          >
-            {foods.map((food) => {
-              const { item } = food;
-              const score = item.confidence_score;
-              const confidence =
-                score != null && score !== '' && Number.isFinite(Number(score))
-                  ? `${Math.round(Number(score) * 100)}%`
-                  : 'Not scored';
-              return (
-                <li key={item.id}>
-                  <MealFoodRow
-                    name={item.food_name}
-                    food={food}
-                    mealTotals={mealTotals}
-                    portion={savedPortionText(item)}
-                  >
-                    <Box
-                      component="dl"
-                      aria-label={`${item.food_name} source details`}
-                      sx={{
-                        display: 'flex',
-                        alignItems: 'baseline',
-                        flexWrap: 'wrap',
-                        gap: '4px 16px',
-                        m: 0,
-                        mt: 1,
-                        pt: 0.75,
-                        borderTop: '1px solid var(--atlas-border)',
-                        typography: 'caption',
-                        '& > div': { display: 'flex', gap: 0.5, minWidth: 0, flexWrap: 'wrap' },
-                        '& dt': { color: 'text.secondary' },
-                        '& dd': { m: 0, overflowWrap: 'anywhere', fontWeight: 600 },
-                      }}
+          <MealItemsSection label={`Meal items for ${meal.name}`}>
+            <Box
+              component="ul"
+              aria-label={`${meal.name} food breakdown`}
+              sx={{
+                listStyle: 'none',
+                m: 0,
+                p: 0,
+                '& > li': { py: 0.75, minWidth: 0 },
+                '& > li + li': { borderTop: '1px solid var(--atlas-border)' },
+              }}
+            >
+              {foods.map((food) => {
+                const { item } = food;
+                const score = item.confidence_score;
+                const confidence =
+                  score != null && score !== '' && Number.isFinite(Number(score))
+                    ? `${Math.round(Number(score) * 100)}%`
+                    : 'Not scored';
+                return (
+                  <li key={item.id}>
+                    <MealFoodRow
+                      name={item.food_name}
+                      food={food}
+                      mealTotals={mealTotals}
+                      portion={savedPortionText(item)}
                     >
-                      <div>
-                        <dt>Provenance</dt>
-                        <dd>{foodEvidenceLabel(item)}</dd>
-                      </div>
-                      {item.provider_name && (
+                      <Box
+                        component="dl"
+                        aria-label={`${item.food_name} source details`}
+                        sx={{
+                          display: 'flex',
+                          alignItems: 'baseline',
+                          flexWrap: 'wrap',
+                          gap: '4px 16px',
+                          m: 0,
+                          mt: 1,
+                          pt: 0.75,
+                          borderTop: '1px solid var(--atlas-border)',
+                          typography: 'caption',
+                          '& > div': { display: 'flex', gap: 0.5, minWidth: 0, flexWrap: 'wrap' },
+                          '& dt': { color: 'text.secondary' },
+                          '& dd': { m: 0, overflowWrap: 'anywhere', fontWeight: 600 },
+                        }}
+                      >
                         <div>
-                          <dt>Provider</dt>
-                          <dd>{item.provider_name}</dd>
+                          <dt>Provenance</dt>
+                          <dd>{foodEvidenceLabel(item)}</dd>
                         </div>
-                      )}
-                      <div>
-                        <dt>Confidence</dt>
-                        <dd>{confidence}</dd>
-                      </div>
-                    </Box>
-                  </MealFoodRow>
-                </li>
-              );
-            })}
-          </Box>
+                        {item.provider_name && (
+                          <div>
+                            <dt>Provider</dt>
+                            <dd>{item.provider_name}</dd>
+                          </div>
+                        )}
+                        <div>
+                          <dt>Confidence</dt>
+                          <dd>{confidence}</dd>
+                        </div>
+                      </Box>
+                    </MealFoodRow>
+                  </li>
+                );
+              })}
+            </Box>
+          </MealItemsSection>
           {meal.notes && (
             <Box
               sx={{
