@@ -257,7 +257,7 @@ describe('DiaryPage', () => {
     await screen.findByRole('heading', { name: 'Nothing logged yet' });
     expect(screen.queryByRole('button', { name: 'return to today' })).not.toBeInTheDocument();
     const dateNavigation = screen.getByRole('navigation', { name: 'diary date navigation' });
-    const diaryHeader = screen.getByTestId('diary-header');
+    const dailySummary = screen.getByRole('region', { name: 'Daily Summary' });
     const todaySlot = screen.getByTestId('return-to-today-slot');
     const dateControl = screen.getByTestId('diary-date-control');
     const dateControlContent = dateControl.querySelector('.MuiStack-root');
@@ -269,11 +269,7 @@ describe('DiaryPage', () => {
     expect(screen.getByRole('button', { name: 'return to today' })).toBeVisible();
     expect(Array.from(dateNavigation.children)).toEqual([todaySlot, dateControl]);
 
-    expect(diaryHeader).toHaveStyle({
-      alignItems: 'flex-start',
-      justifyContent: 'space-between',
-    });
-    expect(dateNavigation).toHaveStyle({ alignItems: 'center', alignSelf: 'flex-end' });
+    expect(dailySummary).toContainElement(dateNavigation);
     expect(dateControl).toHaveStyle({ flexShrink: 0 });
     expect(dateControlContent).toHaveStyle({ alignItems: 'center' });
     expect(within(dateNavigation).getAllByRole('button')[0]).toHaveAccessibleName(

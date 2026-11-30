@@ -13,9 +13,17 @@ All notable changes to this project are documented in this file.
 
 - Right-align the Meal Diary calendar with its date control. Center the month and year between the navigation arrows and show adjacent-month dates in a muted color to complete each week. [#255](https://github.com/VanillaIceCube/macromapper/issues/255)
 - Show account Settings in the navigation drawer only while signed in.
+- Align the wordmark vertically with the compass logo in the header and navigation drawer. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+- Align the header logo and menu controls with the sides of the diary card. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+
+### Changed
+
+- Show “Meal Diary” beside the compass logo in the header and use the same title in the sidebar. Start the diary with “Daily Summary” and its date subtitle beside the calendar. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 
 ### Removed
 
+- Remove the “Daily nutrition” label and tagline from the Meal Log header. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+- Remove the tagline beneath Meal diary in the navigation drawer. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 - Remove the tagline and introductory sentence from authentication screens and the visible Login heading above the email field. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 
 ## 2026-11-28

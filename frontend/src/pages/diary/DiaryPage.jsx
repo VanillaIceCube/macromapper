@@ -159,100 +159,6 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
     <Box className="atlas-contours" sx={{ minHeight: 'calc(100vh - 65px)' }}>
       <Container maxWidth="lg" sx={{ py: { xs: 2.5, sm: 4.5 } }}>
         <Stack spacing={{ xs: 2.5, sm: 3 }}>
-          <Stack
-            data-testid="diary-header"
-            direction={{ xs: 'column', md: 'row' }}
-            spacing={1.5}
-            sx={{
-              alignItems: 'flex-start',
-              justifyContent: 'space-between',
-            }}
-          >
-            <Box>
-              <Typography
-                variant="overline"
-                sx={{ color: 'var(--atlas-forest-dark)', fontWeight: 700, letterSpacing: '0.12em' }}
-              >
-                Daily nutrition
-              </Typography>
-              <Typography
-                component="h1"
-                variant="h3"
-                sx={{ fontSize: { xs: '2.4rem', sm: '3.35rem' }, lineHeight: 1.02 }}
-              >
-                Meal Log
-              </Typography>
-              <Typography sx={{ mt: 0.75, color: 'var(--muted-text)' }}>
-                Find your way to better nutrition, one meal at a time.
-              </Typography>
-            </Box>
-            <Stack
-              component="nav"
-              aria-label="diary date navigation"
-              direction="row"
-              spacing={0.75}
-              sx={{
-                alignItems: 'center',
-                alignSelf: 'flex-end',
-              }}
-            >
-              <Box data-testid="return-to-today-slot" sx={{ width: 44, height: 44, flexShrink: 0 }}>
-                {!isToday && (
-                  <IconButton
-                    aria-label="return to today"
-                    onClick={() => setDate(localDate())}
-                    sx={{
-                      width: 44,
-                      height: 44,
-                      color: 'var(--atlas-mineral-dark)',
-                      border: '1px solid transparent',
-                      '&:hover': { borderColor: 'var(--atlas-border)' },
-                    }}
-                  >
-                    <TodayOutlinedIcon />
-                  </IconButton>
-                )}
-              </Box>
-              <Paper
-                ref={dateControlRef}
-                data-testid="diary-date-control"
-                elevation={0}
-                sx={{
-                  position: 'relative',
-                  flexShrink: 0,
-                  p: 0.375,
-                  bgcolor: 'var(--surface-background)',
-                  color: 'var(--surface-text)',
-                  border: '1px solid var(--atlas-border)',
-                  borderRadius: 'var(--atlas-radius-pill)',
-                }}
-              >
-                <Stack direction="row" spacing={0.125} sx={{ alignItems: 'center' }}>
-                  <IconButton
-                    aria-label="previous day"
-                    onClick={() => setDate((current) => shiftDate(current, -1))}
-                    sx={{ width: 44, height: 44 }}
-                  >
-                    <ChevronLeftIcon />
-                  </IconButton>
-                  <DiaryDatePicker
-                    controlRef={dateControlRef}
-                    date={date}
-                    label={isToday ? 'Today' : compactDiaryDate(date)}
-                    onSelect={(day) => setDate(localDate(day))}
-                  />
-                  <IconButton
-                    aria-label="next day"
-                    onClick={() => setDate((current) => shiftDate(current, 1))}
-                    sx={{ width: 44, height: 44 }}
-                  >
-                    <ChevronRightIcon />
-                  </IconButton>
-                </Stack>
-              </Paper>
-            </Stack>
-          </Stack>
-
           {error && (
             <Alert
               severity="error"
@@ -271,128 +177,200 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
             </Alert>
           )}
 
-          <Paper
-            component="section"
-            aria-labelledby="daily-totals-heading"
-            elevation={0}
-            sx={{
-              p: { xs: 2, sm: 2.5 },
-              bgcolor: 'var(--surface-background)',
-              border: '1px solid var(--atlas-border)',
-              borderRadius: 'var(--atlas-radius-prominent)',
-            }}
-          >
+          <Box component="section" aria-labelledby="daily-totals-heading">
             <Stack
-              direction={{ xs: 'column', sm: 'row' }}
-              spacing={0.5}
-              sx={{
-                justifyContent: 'space-between',
-                mb: 1.75,
-              }}
+              direction="row"
+              sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1, mb: 1.5 }}
             >
-              <Typography id="daily-totals-heading" component="h2" variant="h5">
-                Daily Summary
-              </Typography>
-              <Typography variant="body2" sx={{ color: 'var(--muted-text)' }}>
-                Saved nutrition for {isToday ? 'today' : `${dateParts.weekday}, ${dateParts.date}`}
-              </Typography>
-            </Stack>
-            <Box
-              aria-label="Daily nutrition totals"
-              sx={{
-                display: 'grid',
-                gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(4, 1fr)' },
-                gap: 1,
-              }}
-            >
-              {launchNutrients.map((nutrient) => (
-                <Paper
-                  key={nutrient.key}
-                  role="group"
-                  aria-label={`${nutrient.label} daily total`}
-                  elevation={0}
+              <Box sx={{ minWidth: 0 }}>
+                <Typography id="daily-totals-heading" component="h2" variant="h5">
+                  Daily Summary
+                </Typography>
+                <Typography variant="body2" sx={{ mt: 0.25, color: 'var(--muted-text)' }}>
+                  Saved nutrition for{' '}
+                  {isToday ? 'today' : `${dateParts.weekday}, ${dateParts.date}`}
+                </Typography>
+              </Box>
+              <Stack
+                component="nav"
+                aria-label="diary date navigation"
+                direction="row"
+                spacing={0.75}
+                sx={{
+                  alignItems: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                <Box
+                  data-testid="return-to-today-slot"
                   sx={{
-                    minWidth: 0,
-                    p: { xs: 1.25, sm: 1.5 },
-                    bgcolor: 'var(--surface-background)',
-                    border: '1px solid var(--atlas-border)',
-                    borderTop: `3px solid ${nutrient.color}`,
-                    borderRadius: 'var(--atlas-radius-surface)',
+                    width: 44,
+                    height: 44,
+                    flexShrink: 0,
+                    display: { xs: isToday ? 'none' : 'block', sm: 'block' },
                   }}
                 >
-                  <Typography
-                    variant="overline"
-                    sx={{
-                      display: 'block',
-                      color: nutrient.color,
-                      fontWeight: 800,
-                      lineHeight: 1.1,
-                    }}
-                  >
-                    {nutrient.label}
-                  </Typography>
-                  {loading ? (
-                    <Skeleton width="72%" height={34} />
-                  ) : (
-                    <Stack
-                      direction="row"
-                      spacing={0.5}
+                  {!isToday && (
+                    <IconButton
+                      aria-label="return to today"
+                      onClick={() => setDate(localDate())}
                       sx={{
-                        alignItems: 'baseline',
-                        mt: 0.5,
+                        width: 44,
+                        height: 44,
+                        color: 'var(--atlas-mineral-dark)',
+                        border: '1px solid transparent',
+                        '&:hover': { borderColor: 'var(--atlas-border)' },
                       }}
                     >
-                      <Typography
-                        variant="h5"
-                        noWrap
-                        className="numeric-data"
-                        sx={{
-                          minWidth: 0,
-                          fontWeight: 750,
-                          fontSize: { xs: '1.25rem', sm: '1.5rem' },
-                        }}
-                      >
-                        {totalsByKey[nutrient.key]
-                          ? formatAmount(totalsByKey[nutrient.key].amount)
-                          : '—'}
-                      </Typography>
-                      <Typography variant="caption" noWrap sx={{ color: 'var(--muted-text)' }}>
-                        {nutrient.unit}
-                      </Typography>
-                    </Stack>
+                      <TodayOutlinedIcon />
+                    </IconButton>
                   )}
+                </Box>
+                <Paper
+                  ref={dateControlRef}
+                  data-testid="diary-date-control"
+                  elevation={0}
+                  sx={{
+                    position: 'relative',
+                    flexShrink: 0,
+                    p: 0.375,
+                    bgcolor: 'var(--surface-background)',
+                    color: 'var(--surface-text)',
+                    border: '1px solid var(--atlas-border)',
+                    borderRadius: 'var(--atlas-radius-pill)',
+                  }}
+                >
+                  <Stack direction="row" spacing={0.125} sx={{ alignItems: 'center' }}>
+                    <IconButton
+                      aria-label="previous day"
+                      onClick={() => setDate((current) => shiftDate(current, -1))}
+                      sx={{ width: 44, height: 44 }}
+                    >
+                      <ChevronLeftIcon />
+                    </IconButton>
+                    <DiaryDatePicker
+                      controlRef={dateControlRef}
+                      date={date}
+                      label={isToday ? 'Today' : compactDiaryDate(date)}
+                      onSelect={(day) => setDate(localDate(day))}
+                    />
+                    <IconButton
+                      aria-label="next day"
+                      onClick={() => setDate((current) => shiftDate(current, 1))}
+                      sx={{ width: 44, height: 44 }}
+                    >
+                      <ChevronRightIcon />
+                    </IconButton>
+                  </Stack>
                 </Paper>
-              ))}
-            </Box>
-
-            <Box
+              </Stack>
+            </Stack>
+            <Paper
+              elevation={0}
               sx={{
-                display: 'grid',
-                gridTemplateColumns: {
-                  xs: '1fr',
-                  md: 'minmax(320px, 0.65fr) minmax(0, 1.35fr)',
-                },
-                gap: 1,
-                mt: 1,
+                p: { xs: 2, sm: 2.5 },
+                bgcolor: 'var(--surface-background)',
+                border: '1px solid var(--atlas-border)',
+                borderRadius: 'var(--atlas-radius-prominent)',
               }}
             >
-              <MacroCalorieSplit
-                values={dailyNutrientValues}
-                loading={loading}
-                variant="dashboard"
-              />
-              <CalorieContributionChart
-                contributions={mealCalorieContributions}
-                title="Calories by meal"
-                chartAriaLabel="Meal calorie chart"
-                emptyText="Add a meal to see its calorie contribution."
-                loading={loading}
-                variant="dashboard"
-                otherKey="other-meals"
-                otherLabel={(count) => `Other meals (${count})`}
-              />
-            </Box>
-          </Paper>
+              <Box
+                aria-label="Daily nutrition totals"
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', sm: 'repeat(4, 1fr)' },
+                  gap: 1,
+                }}
+              >
+                {launchNutrients.map((nutrient) => (
+                  <Paper
+                    key={nutrient.key}
+                    role="group"
+                    aria-label={`${nutrient.label} daily total`}
+                    elevation={0}
+                    sx={{
+                      minWidth: 0,
+                      p: { xs: 1.25, sm: 1.5 },
+                      bgcolor: 'var(--surface-background)',
+                      border: '1px solid var(--atlas-border)',
+                      borderTop: `3px solid ${nutrient.color}`,
+                      borderRadius: 'var(--atlas-radius-surface)',
+                    }}
+                  >
+                    <Typography
+                      variant="overline"
+                      sx={{
+                        display: 'block',
+                        color: nutrient.color,
+                        fontWeight: 800,
+                        lineHeight: 1.1,
+                      }}
+                    >
+                      {nutrient.label}
+                    </Typography>
+                    {loading ? (
+                      <Skeleton width="72%" height={34} />
+                    ) : (
+                      <Stack
+                        direction="row"
+                        spacing={0.5}
+                        sx={{
+                          alignItems: 'baseline',
+                          mt: 0.5,
+                        }}
+                      >
+                        <Typography
+                          variant="h5"
+                          noWrap
+                          className="numeric-data"
+                          sx={{
+                            minWidth: 0,
+                            fontWeight: 750,
+                            fontSize: { xs: '1.25rem', sm: '1.5rem' },
+                          }}
+                        >
+                          {totalsByKey[nutrient.key]
+                            ? formatAmount(totalsByKey[nutrient.key].amount)
+                            : '—'}
+                        </Typography>
+                        <Typography variant="caption" noWrap sx={{ color: 'var(--muted-text)' }}>
+                          {nutrient.unit}
+                        </Typography>
+                      </Stack>
+                    )}
+                  </Paper>
+                ))}
+              </Box>
+
+              <Box
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: {
+                    xs: '1fr',
+                    md: 'minmax(320px, 0.65fr) minmax(0, 1.35fr)',
+                  },
+                  gap: 1,
+                  mt: 1,
+                }}
+              >
+                <MacroCalorieSplit
+                  values={dailyNutrientValues}
+                  loading={loading}
+                  variant="dashboard"
+                />
+                <CalorieContributionChart
+                  contributions={mealCalorieContributions}
+                  title="Calories by meal"
+                  chartAriaLabel="Meal calorie chart"
+                  emptyText="Add a meal to see its calorie contribution."
+                  loading={loading}
+                  variant="dashboard"
+                  otherKey="other-meals"
+                  otherLabel={(count) => `Other meals (${count})`}
+                />
+              </Box>
+            </Paper>
+          </Box>
 
           <Box component="section" aria-labelledby="meals-heading">
             <Stack
