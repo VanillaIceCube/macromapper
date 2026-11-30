@@ -1,7 +1,6 @@
 import { Box, InputAdornment, Paper, Stack, TextField, Typography } from '@mui/material';
 import { PRIMARY_NUTRIENT_FIELDS } from './nutritionPresentation';
 import { formatNutritionAmount } from '../../utils/nutritionFormatting';
-import { itemNutrientTotal } from '../../domain/nutrition';
 
 export function NutritionCards({
   values,
@@ -110,21 +109,5 @@ export function NutritionCards({
         );
       })}
     </Box>
-  );
-}
-
-export function ItemNutritionCards({ item, compact = false, onNutrientChange }) {
-  const values = Object.fromEntries(
-    PRIMARY_NUTRIENT_FIELDS.map(({ key }) => [key, itemNutrientTotal(item, key)]),
-  );
-  return (
-    <NutritionCards
-      values={values}
-      ariaLabel={`${item.name} macro values`}
-      compact={compact}
-      itemName={item.name}
-      onNutrientChange={onNutrientChange}
-      editableNutrientKeys={item.components?.length ? ['calories'] : undefined}
-    />
   );
 }

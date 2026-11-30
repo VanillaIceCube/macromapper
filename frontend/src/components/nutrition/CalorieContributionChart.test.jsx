@@ -7,7 +7,7 @@ describe('CalorieContributionChart', () => {
   test('scales slim bars to the largest meal and labels each with its share of the day', () => {
     renderWithProviders(
       <CalorieContributionChart
-        variant="slim"
+        slim
         title="Calories by meal"
         contributions={[
           {
@@ -46,7 +46,7 @@ describe('CalorieContributionChart', () => {
   ])('handles equal %i kcal meals on the slim bar scale', (calories, expectedWidth, share) => {
     renderWithProviders(
       <CalorieContributionChart
-        variant="slim"
+        slim
         title="Calories by meal"
         contributions={['Breakfast', 'Lunch'].map((name) => ({ key: name, name, calories }))}
       />,
@@ -64,7 +64,7 @@ describe('CalorieContributionChart', () => {
     const user = userEvent.setup();
     renderWithProviders(
       <CalorieContributionChart
-        variant="slim"
+        slim
         title="Calories by meal"
         otherLabel={(count) => `Other meals (${count})`}
         contributions={[600, 500, 400, 300, 100, 200].map((calories, i) => ({
@@ -84,7 +84,7 @@ describe('CalorieContributionChart', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
-  test('renders, summarizes, and explains a reusable calories-by-x chart on hover only for Other (...)', async () => {
+  test('shows the grouped meals when the desktop Other label is hovered', async () => {
     const user = userEvent.setup();
     const contributions = [600, 500, 400, 300, 100, 200].map((calories, index) => ({
       key: `meal-${index}`,
@@ -100,7 +100,6 @@ describe('CalorieContributionChart', () => {
         title="Calories by meal"
         chartAriaLabel="Meal calorie chart"
         emptyText="No meals."
-        variant="dashboard"
         otherKey="other-meals"
         otherLabel={(count) => `Other meals (${count})`}
       />,
@@ -167,7 +166,6 @@ describe('CalorieContributionChart', () => {
         title="Calories by meal"
         chartAriaLabel="Meal calorie chart"
         emptyText="No meals."
-        variant="dashboard"
         otherKey="other-meals"
         otherLabel={(count) => `Other meals (${count})`}
       />,
@@ -196,13 +194,13 @@ describe('CalorieContributionChart', () => {
     renderWithProviders(
       <CalorieContributionChart
         contributions={contributions}
-        title="Calories by Meal Item"
-        chartAriaLabel="Meal item calorie chart"
+        title="Calories by meal"
+        chartAriaLabel="Meal calorie chart"
         otherKey="other-items"
       />,
     );
 
-    const figure = screen.getByRole('figure', { name: 'Calories by Meal Item' });
+    const figure = screen.getByRole('figure', { name: 'Calories by meal' });
     const otherLabel = within(figure).getByText('Other (2)');
     await user.hover(otherLabel);
 
@@ -216,12 +214,12 @@ describe('CalorieContributionChart', () => {
     renderWithProviders(
       <CalorieContributionChart
         contributions={[]}
-        title="Calories by Meal Item"
+        title="Calories by meal"
         emptyText="No calorie contribution data."
       />,
     );
 
-    const figure = screen.getByRole('figure', { name: 'Calories by Meal Item' });
+    const figure = screen.getByRole('figure', { name: 'Calories by meal' });
     expect(within(figure).getByText('No calorie contribution data.')).toBeInTheDocument();
   });
 });

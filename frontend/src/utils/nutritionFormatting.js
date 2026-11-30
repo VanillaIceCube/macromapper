@@ -11,3 +11,10 @@ export const formatWholeNutritionAmount = (amount) => {
   const numeric = Number(amount);
   return Number.isFinite(numeric) ? Math.round(numeric).toLocaleString() : '—';
 };
+
+export function formatNutritionShare(percentage, { spoken = false } = {}) {
+  if (percentage == null) return '—';
+  const rounded = Math.round(percentage);
+  if (percentage > 0 && rounded === 0) return spoken ? 'less than 1 percent' : '<1%';
+  return spoken ? `${rounded} percent` : `${rounded}%`;
+}

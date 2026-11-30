@@ -105,6 +105,7 @@ test('reviews the same draft across phone tabs and saves the adjusted portion', 
         serving_label: 'one apple',
         nutrients: [
           { key: 'calories', amount: 100 },
+          { key: 'carbohydrates', amount: 25 },
           { key: 'fiber', amount: 4 },
         ],
       },
@@ -131,6 +132,12 @@ test('reviews the same draft across phone tabs and saves the adjusted portion', 
   await waitFor(() => expect(draftTab).toHaveFocus());
   await user.click(dialog.getByRole('button', { name: 'Increase servings of Apple' }));
   expect(dialog.getByLabelText('Apple calories')).toHaveTextContent('150 kcal');
+  const balance = within(dialog.getByRole('figure', { name: 'Macro Balance' }));
+  expect(balance.getByRole('img')).toHaveAccessibleDescription('150 kcal');
+  expect(balance.getByText('37.5 g')).toBeVisible();
+  expect(
+    dialog.getByRole('img', { name: 'Apple macro calorie stack: carbs 150 kcal' }),
+  ).toBeVisible();
   expect(within(dialog.getByLabelText('Additional meal nutrients')).getByText('6 g')).toBeVisible();
   await user.click(dialog.getByRole('tab', { name: 'Find food' }));
   expect(search).toHaveValue('apple');

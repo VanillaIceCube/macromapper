@@ -1,3 +1,4 @@
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
@@ -9,6 +10,7 @@ import MoreVertIcon from '@mui/icons-material/MoreVert';
 import {
   Box,
   Button,
+  ButtonBase,
   Chip,
   Collapse,
   IconButton,
@@ -21,7 +23,7 @@ import {
   Select,
   Typography,
 } from '@mui/material';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
   displayedPortionOptions,
   portionOptionLabel,
@@ -29,14 +31,17 @@ import {
   selectedPortion,
   servingAmountValue,
 } from '../../domain/meal-item';
-import { ItemNutritionCards } from '../nutrition/NutritionCards';
-import { itemNutrientTotal } from '../../domain/nutrition';
-import { formatNutritionAmount } from '../../utils/nutritionFormatting';
-
-const evidenceLabels = {
-  source_backed_ai_components: { label: 'Official parent; AI components', color: 'success' },
-  partially_source_backed: { label: 'Partially source-backed estimate', color: 'warning' },
-};
+import { NutritionCards } from '../nutrition/NutritionCards';
+import MacroCalorieBar from '../nutrition/MacroCalorieBar';
+import MacroLegend from '../nutrition/MacroLegend';
+import { draftFoodSource } from '../nutrition/nutritionPresentation';
+import {
+  draftItemContributions,
+  MACRO_CALORIE_FIELDS,
+  percentageOf,
+  servingsValue,
+} from '../../domain/nutrition';
+import { formatNutritionAmount, formatNutritionShare } from '../../utils/nutritionFormatting';
 
 const researchLabels = {
   no_source_found: 'No matching nutrition source found',
@@ -45,34 +50,43 @@ const researchLabels = {
   not_recorded: 'Legacy evidence coverage was not recorded',
 };
 
-const sourceLabels = {
-  official_verified: { label: 'Official / Verified', color: 'success' },
-  catalog_estimate: { label: 'Catalog Estimate', color: 'info' },
-  community_estimate: { label: 'Community Estimate', color: 'info' },
-  ai_estimate: { label: 'AI Estimate', color: 'warning' },
-  user_modified_estimate: { label: 'AI Estimate — Adjusted by You', color: 'warning' },
-  user_entered: { label: 'User Entered', color: 'default' },
-};
+export default function MealItemEditorList({
+  items,
+  mealTotals,
+  parentServings = 1,
+  nested = false,
+  ...actions
+}) {
+  return draftItemContributions(items, mealTotals.calories, parentServings).map((food) => (
+    <MealItemEditorRow
+      key={food.item.key}
+      food={food}
+      mealTotals={mealTotals}
+      parentServings={parentServings}
+      nested={nested}
+      {...actions}
+    />
+  ));
+}
 
-export default function MealItemEditorRow({
-  item,
-  depth = 0,
+function MealItemEditorRow({
+  food,
+  mealTotals,
+  parentServings,
+  nested,
   onServings,
   onPortionChange,
   onNutrientChange,
   onRemove,
 }) {
+  const { item, portionValues } = food;
+  const breakdownId = useId();
+  const [foodOpen, setFoodOpen] = useState(false);
   const [componentsOpen, setComponentsOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [nutritionEditing, setNutritionEditing] = useState(false);
   const [actionsAnchorEl, setActionsAnchorEl] = useState(null);
-  const source =
-    item.evidence?.status === 'legacy_unverified' && item.source_kind === 'official_verified'
-      ? { label: 'Legacy official; evidence unrecorded', color: 'warning' }
-      : evidenceLabels[item.evidence?.status] ||
-        sourceLabels[item.source_kind] ||
-        sourceLabels.ai_estimate;
-  const isComponent = depth > 0;
+  const source = draftFoodSource(item);
   const options = displayedPortionOptions(item);
   const activePortion = selectedPortion(item);
   const hasDetails =
@@ -90,25 +104,35 @@ export default function MealItemEditorRow({
   return (
     <Paper
       elevation={0}
+      className="meal-item-entry"
       sx={{
         minWidth: 0,
         bgcolor: 'transparent',
         borderRadius: 0,
         borderBottom: '1px solid var(--atlas-border)',
         py: 0.75,
-        ...(isComponent && { borderLeft: '2px solid var(--atlas-border)', pl: 1 }),
+        ...(nested && { borderLeft: '2px solid var(--atlas-border)', pl: 1 }),
       }}
     >
       <Box>
         <Box className="meal-item-row">
           <Box className="meal-item-description" sx={{ minWidth: 0 }}>
-            <Typography
-              variant="body2"
+            <ButtonBase
               className="meal-item-name"
-              sx={{ fontWeight: 750, lineHeight: 1.35, overflowWrap: 'anywhere' }}
+              aria-label={`${foodOpen ? 'Hide' : 'Show'} macro breakdown for ${item.name}`}
+              aria-expanded={foodOpen}
+              aria-controls={breakdownId}
+              onClick={() => setFoodOpen((open) => !open)}
             >
-              {item.name}
-            </Typography>
+              <ChevronRightIcon fontSize="inherit" />
+              <Typography
+                component="span"
+                variant="body2"
+                sx={{ fontWeight: 750, lineHeight: 1.35, overflowWrap: 'anywhere' }}
+              >
+                {item.name}
+              </Typography>
+            </ButtonBase>
             <Stack
               direction="row"
               className="meal-item-serving"
@@ -157,8 +181,18 @@ export default function MealItemEditorRow({
                 className="numeric-data"
                 aria-label={`${item.name} calories`}
               >
-                <span>{formatNutritionAmount(itemNutrientTotal(item, 'calories'))}</span> kcal
+                <span>{formatNutritionAmount(portionValues.calories)}</span> kcal
               </Typography>
+              {food.percentage != null && (
+                <Typography
+                  component="span"
+                  variant="caption"
+                  className="numeric-data meal-item-share"
+                  aria-label={`${formatNutritionShare(food.percentage)} of meal calories`}
+                >
+                  {formatNutritionShare(food.percentage)}
+                </Typography>
+              )}
             </Stack>
           </Box>
           <Box role="group" aria-label={`Portion of ${item.name}`} className="meal-quantity">
@@ -239,10 +273,39 @@ export default function MealItemEditorRow({
             </Menu>
           </Stack>
         </Box>
+        <MacroCalorieBar
+          name={item.name}
+          values={food}
+          widthPercentage={food.relativeBarWidth}
+          height={5}
+        />
+        <div id={breakdownId}>
+          <Collapse in={foodOpen} unmountOnExit>
+            <div
+              className="meal-item-macros"
+              role="group"
+              aria-label={`${item.name} share of meal macros`}
+            >
+              <MacroLegend
+                values={food}
+                percentages={Object.fromEntries(
+                  MACRO_CALORIE_FIELDS.map(({ key }) => [
+                    key,
+                    percentageOf(food[key], mealTotals[key]),
+                  ]),
+                )}
+                showBars
+              />
+            </div>
+          </Collapse>
+        </div>
         {nutritionEditing && (
           <Box sx={{ py: 1 }}>
-            <ItemNutritionCards
-              item={item}
+            <NutritionCards
+              values={portionValues}
+              ariaLabel={`${item.name} macro values`}
+              itemName={item.name}
+              editableNutrientKeys={item.components?.length ? ['calories'] : undefined}
               compact
               onNutrientChange={(key, value) => onNutrientChange(item.key, key, value)}
             />
@@ -336,17 +399,16 @@ export default function MealItemEditorRow({
               <Typography variant="caption" sx={{ color: 'var(--muted-text)' }}>
                 Ingredients shown per full portion; totals above reflect the amount eaten.
               </Typography>
-              {item.components.map((component) => (
-                <MealItemEditorRow
-                  key={component.key}
-                  item={component}
-                  depth={depth + 1}
-                  onServings={onServings}
-                  onPortionChange={onPortionChange}
-                  onNutrientChange={onNutrientChange}
-                  onRemove={onRemove}
-                />
-              ))}
+              <MealItemEditorList
+                items={item.components}
+                mealTotals={mealTotals}
+                parentServings={parentServings * servingsValue(item)}
+                nested
+                onServings={onServings}
+                onPortionChange={onPortionChange}
+                onNutrientChange={onNutrientChange}
+                onRemove={onRemove}
+              />
             </Stack>
           </Collapse>
         )}

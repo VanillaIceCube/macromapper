@@ -488,9 +488,9 @@ describe('DiaryPage', () => {
     const macroSplit = await screen.findByRole('figure', { name: 'Macro Balance' });
     expect(within(macroSplit).getByText('95')).toBeInTheDocument();
     for (const [label, grams, share] of [
-      ['Protein', '1 g', '17%'],
-      ['Carbs', '2 g', '52%'],
-      ['Fat', '0 g', '31%'],
+      ['Protein', '0.5 g', '17%'],
+      ['Carbs', '1.5 g', '52%'],
+      ['Fat', '0.4 g', '31%'],
     ]) {
       const row = within(within(macroSplit).getByText(label).parentElement);
       expect(row.getByText(grams)).toBeVisible();
@@ -1162,7 +1162,7 @@ describe('DiaryPage', () => {
       'Add a carne asada taco',
     );
     await user.click(within(dialog).getByRole('button', { name: 'Date & notes' }));
-    const entryDate = within(dialog).getByLabelText(/^Date/i).value;
+    const entryDate = within(dialog).getByLabelText(/^Date/i, { selector: 'input' }).value;
     await user.click(within(dialog).getByRole('button', { name: 'Apply adjustment' }));
 
     await waitFor(() =>
@@ -1208,9 +1208,9 @@ describe('DiaryPage', () => {
     const sections = [
       'Food catalog',
       'Your meal',
-      'Meal Items',
       'Meal macro breakdown',
-      'AI Adjustments',
+      'Meal Items',
+      'Date, notes and AI adjustments',
     ].map((name) => mealEditor.getByRole('region', { name }));
 
     expect(

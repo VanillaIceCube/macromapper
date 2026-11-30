@@ -26,10 +26,9 @@ import {
 } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { deleteMeal, fetchDailyDiary } from '../../services/meals/mealApiClient';
-import { savedNutrientAmount } from '../../domain/nutrition';
+import { nutrientArrayToValues, savedMealNutrientValues } from '../../domain/nutrition';
 import CalorieContributionChart from '../../components/nutrition/CalorieContributionChart';
-import MacroCalorieSplit from '../../components/nutrition/MacroCalorieSplit';
-import { NUTRIENT_FIELDS as launchNutrients } from '../../components/nutrition/nutritionPresentation';
+import MacroBalance from '../../components/nutrition/MacroBalance';
 import DiaryMealCard from '../../components/diary/DiaryMealCard';
 import NutrientFooter from '../../components/nutrition/NutrientFooter';
 import MealEditorDialog from '../../components/meal-editor/MealEditorDialog';
@@ -59,17 +58,6 @@ const compactDiaryDate = (date) =>
     month: 'short',
     day: 'numeric',
   });
-
-const mealNutrientAmount = (meal, nutrientKey) => {
-  let found = false;
-  const total = meal.items.reduce((sum, item) => {
-    const amount = savedNutrientAmount(item.nutrients, nutrientKey);
-    if (amount == null) return sum;
-    found = true;
-    return sum + amount;
-  }, 0);
-  return found ? total : null;
-};
 
 export default function DiaryPage({ showSnackbar = () => {} }) {
   const isPhone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
@@ -109,24 +97,13 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
     };
   }, [loadDiary]);
 
-  const totalsByKey = useMemo(
-    () => Object.fromEntries(data.totals.map((item) => [item.key, item])),
-    [data.totals],
-  );
-
-  const dailyNutrientValues = useMemo(
-    () =>
-      Object.fromEntries(launchNutrients.map(({ key }) => [key, totalsByKey[key]?.amount ?? null])),
-    [totalsByKey],
-  );
+  const dailyNutrientValues = useMemo(() => nutrientArrayToValues(data.totals), [data.totals]);
 
   const mealsWithNutrition = useMemo(
     () =>
       data.meals.map((meal) => ({
         meal,
-        nutrients: Object.fromEntries(
-          launchNutrients.map(({ key }) => [key, mealNutrientAmount(meal, key)]),
-        ),
+        nutrients: savedMealNutrientValues(meal.items),
       })),
     [data.meals],
   );
@@ -293,18 +270,27 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
                   gap: { xs: 1, sm: 2, md: 2.75 },
                 }}
               >
-                <MacroCalorieSplit
-                  values={dailyNutrientValues}
-                  loading={loading}
-                  variant={isPhone ? 'dashboard' : 'comparison'}
-                />
+                <Box
+                  sx={{
+                    minWidth: 0,
+                    p: { xs: 1.25, sm: 0 },
+                    pr: { md: 2.5 },
+                    pb: { sm: 1.5, md: 0 },
+                    border: { xs: '1px solid var(--atlas-border)', sm: 0 },
+                    borderRadius: { xs: 'var(--atlas-radius-surface)', sm: 0 },
+                    borderRight: { md: '1px solid var(--atlas-border)' },
+                    borderBottom: { sm: '1px solid var(--atlas-border)', md: 0 },
+                  }}
+                >
+                  <MacroBalance values={dailyNutrientValues} loading={loading} />
+                </Box>
                 <CalorieContributionChart
                   contributions={mealCalorieContributions}
                   title="Calories by meal"
                   chartAriaLabel="Meal calorie chart"
                   emptyText="Add a meal to see its calorie contribution."
                   loading={loading}
-                  variant={isPhone ? 'slim' : 'dashboard'}
+                  slim={isPhone}
                   otherKey="other-meals"
                   otherLabel={(count) => `Other meals (${count})`}
                 />
@@ -448,7 +434,7 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
                     meal={meal}
                     mealNumber={index + 1}
                     nutrients={nutrients}
-                    dailyCalories={Number(totalsByKey.calories?.amount)}
+                    dailyCalories={Number(dailyNutrientValues.calories)}
                     compact={isPhone}
                     onEdit={(selectedMeal) =>
                       setMealEditor({ open: true, meal: selectedMeal, launchMode: 'edit' })

@@ -16,14 +16,16 @@ import { useState } from 'react';
 import { selectedPortion, servingAmountValue } from '../../domain/meal-item';
 import {
   nutrientArrayToValues as nutrientValues,
-  savedNutrientAmount,
+  percentageOf,
+  scaleCalorieContributions,
 } from '../../domain/nutrition';
 import {
   formatNutritionAmount as formatAmount,
+  formatNutritionShare,
   formatWholeNutritionAmount as formatWholeAmount,
 } from '../../utils/nutritionFormatting';
 import MacroCalorieBar from '../nutrition/MacroCalorieBar';
-import MacroCalorieSplit from '../nutrition/MacroCalorieSplit';
+import MacroBalance from '../nutrition/MacroBalance';
 import { foodEvidenceLabel } from '../nutrition/nutritionPresentation';
 import NutrientFooter from '../nutrition/NutrientFooter';
 
@@ -47,18 +49,11 @@ export default function DiaryMealCard({
     nutrients.calories == null
       ? 'Calories unavailable'
       : `${formatWholeAmount(nutrients.calories)} kcal`;
-  const dailyShare =
-    nutrients.calories != null && Number.isFinite(dailyCalories) && dailyCalories > 0
-      ? Math.round((nutrients.calories / dailyCalories) * 100)
-      : null;
+  const dailyShare = percentageOf(nutrients.calories, dailyCalories);
   const mealConfidence = Number(meal.confidence_score);
   const hasMealConfidence = meal.confidence_score !== null && Number.isFinite(mealConfidence);
   const macroBalance = (
-    <MacroCalorieSplit
-      values={nutrients}
-      variant={compact ? 'mini' : 'meal-card'}
-      chartAriaLabel={`${meal.name} Macro Balance`}
-    />
+    <MacroBalance values={nutrients} hideTitle={compact} label={`${meal.name} Macro Balance`} />
   );
   const nutrientFooter = (
     <NutrientFooter values={nutrients} label={`Additional nutrients for ${meal.name}`} />
@@ -200,7 +195,7 @@ export default function DiaryMealCard({
                   {dailyShare !== null && (
                     <Chip
                       size="small"
-                      label={`${dailyShare}% of daily ${compact ? 'kcal' : 'calories'}`}
+                      label={`${formatNutritionShare(dailyShare)} of daily ${compact ? 'kcal' : 'calories'}`}
                       sx={{
                         bgcolor: 'var(--atlas-persimmon-soft)',
                         color: 'var(--atlas-persimmon-dark)',
@@ -270,8 +265,8 @@ export default function DiaryMealCard({
 }
 
 function MealNutritionBreakdown({ meal, compact, children }) {
-  const highestFoodCalories = Math.max(
-    ...meal.items.map((item) => savedNutrientAmount(item.nutrients, 'calories') ?? 0),
+  const foods = scaleCalorieContributions(
+    meal.items.map((item) => ({ item, ...nutrientValues(item.nutrients) })),
   );
   return (
     <Box
@@ -326,8 +321,8 @@ function MealNutritionBreakdown({ meal, compact, children }) {
                 </Typography>
               ))}
             </Box>
-            {meal.items.map((item, itemIndex) => {
-              const itemCalories = savedNutrientAmount(item.nutrients, 'calories');
+            {foods.map((food, itemIndex) => {
+              const { item } = food;
               const confidence = Number(item.confidence_score);
               const hasConfidence = item.confidence_score !== null && Number.isFinite(confidence);
               const missingConfidence = compact ? 'No confidence score' : 'Not scored';
@@ -388,17 +383,13 @@ function MealNutritionBreakdown({ meal, compact, children }) {
                       className="numeric-data"
                       sx={{ fontWeight: 800, color: 'var(--calorie-color)' }}
                     >
-                      {formatWholeAmount(itemCalories)} kcal
+                      {formatWholeAmount(food.calories)} kcal
                     </Typography>
                     <Box sx={{ mt: 0.35 }}>
                       <MacroCalorieBar
                         name={item.food_name}
-                        values={nutrientValues(item.nutrients)}
-                        widthPercentage={
-                          itemCalories !== null && highestFoodCalories > 0
-                            ? (itemCalories / highestFoodCalories) * 100
-                            : 0
-                        }
+                        values={food}
+                        widthPercentage={food.relativeBarWidth}
                         height={4}
                         wholeNumbers
                       />

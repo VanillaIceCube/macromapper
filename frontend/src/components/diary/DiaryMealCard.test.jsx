@@ -101,9 +101,9 @@ test('opens just the selected meal on a phone and keeps its details reachable by
   const panel = document.getElementById(toggle.getAttribute('aria-controls'));
   const split = 'protein 20 percent, carbs 44 percent, fat 36 percent';
   const mini = within(breakfast.getByRole('figure', { name: 'Morning oats Macro Balance' }));
-  const ring = mini.getByRole('img', { name: `Morning oats Macro Balance: ${split}` });
-  expect(ring).toHaveAccessibleDescription('200 kcal');
-  expect(within(ring).getByText('200')).toBeVisible();
+  const arc = mini.getByRole('img', { name: `Morning oats Macro Balance: ${split}` });
+  expect(arc).toHaveAccessibleDescription('200 kcal');
+  expect(within(arc).getByText('200')).toBeVisible();
   for (const [label, grams, share] of [
     ['Protein', '10 g', '20%'],
     ['Carbs', '22 g', '44%'],
@@ -130,7 +130,7 @@ test('opens just the selected meal on a phone and keeps its details reachable by
   expect(breakfast.getAllByRole('figure', { name: 'Morning oats Macro Balance' })).toHaveLength(1);
   expect(panel).toBeVisible();
   expect(panel).not.toHaveAttribute('inert');
-  expect(ring).toBeVisible();
+  expect(arc).toBeVisible();
   expect(footer).toBeVisible();
   expect(breakfast.getByRole('table', { name: 'Morning oats food breakdown' })).toBeVisible();
   expect(breakfast.getByText('breakfast at home')).toBeVisible();

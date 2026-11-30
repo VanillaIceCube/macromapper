@@ -1,10 +1,9 @@
 import {
-  decorateCalorieContributions,
+  draftFoodSource,
+  foodEvidenceLabel,
   macroCalorieSegments,
-  macroDonutBackground,
   NUTRIENT_FIELDS,
 } from './nutritionPresentation';
-import { summarizeCalorieContributions } from '../../domain/nutrition';
 
 describe('nutrition presentation', () => {
   test('retains nutrient labels and semantic colors on calculated macro segments', () => {
@@ -25,57 +24,31 @@ describe('nutrition presentation', () => {
       grams: 20,
       calories: 80,
     });
-    expect(macroDonutBackground(segments)).toContain('var(--carbohydrate-color)');
-    expect(macroDonutBackground([])).toBe('var(--atlas-border)');
   });
-  test('groups overflow contribution rows and decorates them for a shared chart', () => {
-    const contributions = [10, 60, 20, 50, 30, 40].map((calories, index) => ({
-      key: `item-${index}`,
-      name: `Item ${index}`,
-      calories,
-      protein: calories / 4,
-      carbohydrates: null,
-      fat: index === 0 ? '0' : null,
-    }));
+});
 
-    const summarized = summarizeCalorieContributions(contributions, {
-      otherKey: 'other-foods',
-      otherLabel: (count) => `Other foods (${count})`,
-    });
-    const rows = decorateCalorieContributions(summarized);
+test.each([
+  ['source_backed_ai_components', 'Official parent; AI components'],
+  ['partially_source_backed', 'Partially source-backed estimate'],
+  ['legacy_unverified', 'Legacy official; evidence unrecorded'],
+])(
+  'uses the same evidence wording for catalog, saved and draft foods with %s evidence',
+  (status, label) => {
+    expect(foodEvidenceLabel({ evidence: { status }, provenance: 'official' })).toBe(label);
+    expect(draftFoodSource({ evidence: { status }, source_kind: 'official_verified' }).label).toBe(
+      label,
+    );
+  },
+);
 
-    expect(summarized).toHaveLength(5);
-    expect(summarized.at(-1)).toMatchObject({
-      key: 'other-foods',
-      name: 'Other foods (2)',
-      calories: 30,
-      protein: 7.5,
-      carbohydrates: null,
-      fat: 0,
-    });
-    expect(rows[0]).toMatchObject({ name: 'Item 1', relativeBarWidth: 100 });
-    expect(rows.reduce((total, row) => total + row.percentage, 0)).toBeCloseTo(100);
-  });
-
-  test('safely summarizes and decorates contributions with non-finite or missing calories', () => {
-    const contributions = [
-      { name: 'Item B', calories: '100' },
-      { name: 'Item A', calories: '100' },
-      { name: 'Broken', calories: 'NaN' },
-      { name: 'Zero', calories: 0 },
-      null,
-    ];
-
-    const summarized = summarizeCalorieContributions(contributions, { maxItems: 10 });
-    expect(summarized).toHaveLength(4);
-    expect(summarized[0].name).toBe('Item A');
-    expect(summarized[1].name).toBe('Item B');
-
-    const decorated = decorateCalorieContributions(summarized);
-    expect(decorated[0].percentage).toBe(50);
-    expect(decorated[0].relativeBarWidth).toBe(100);
-
-    const emptyDecorated = decorateCalorieContributions([null, { calories: 0 }]);
-    expect(emptyDecorated[0]).toMatchObject({ percentage: 0, relativeBarWidth: 0 });
-  });
+test('preserves the draft edit context on a user-adjusted estimate', () => {
+  expect(draftFoodSource({ source_kind: 'user_modified_estimate' }).label).toBe(
+    'AI Estimate — Adjusted by You',
+  );
+  expect(
+    foodEvidenceLabel({
+      evidence: { status: 'user_modified_estimate' },
+      provenance: 'ai_estimate',
+    }),
+  ).toBe('User Adjusted');
 });

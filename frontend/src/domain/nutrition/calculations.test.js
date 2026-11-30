@@ -1,5 +1,9 @@
 import {
-  itemCalorieContributions,
+  draftItemContributions,
+  percentageOf,
+  scaleCalorieContributions,
+  savedMealNutrientValues,
+  summarizeCalorieContributions,
   itemNutrientTotal,
   mealNutrientTotal,
   macroCalorieSegments,
@@ -66,7 +70,7 @@ describe('nutrition calculations', () => {
     expect(segments.reduce((total, segment) => total + segment.percentage, 0)).toBeCloseTo(100);
   });
 
-  test('uses a composite food components as calorie contribution rows', () => {
+  test('scales recipe ingredients to the amount eaten while preserving the full recipe for editing', () => {
     const composite = {
       key: 'plate',
       name: 'Plate',
@@ -78,10 +82,21 @@ describe('nutrition calculations', () => {
       ],
     };
 
-    expect(itemCalorieContributions([composite])).toEqual([
-      expect.objectContaining({ key: 'protein', calories: 300, protein: 40 }),
-      expect.objectContaining({ key: 'side', calories: 200, carbohydrates: 40 }),
-    ]);
+    const [protein, side] = draftItemContributions(composite.components, 600, 2);
+    expect(protein).toMatchObject({
+      calories: 300,
+      protein: 40,
+      percentage: 50,
+      relativeBarWidth: 100,
+      portionValues: { calories: 150 },
+    });
+    expect(side).toMatchObject({
+      calories: 200,
+      carbohydrates: 40,
+      portionValues: { calories: 100 },
+    });
+    expect(side.percentage).toBeCloseTo(100 / 3);
+    expect(side.relativeBarWidth).toBeCloseTo(200 / 3);
   });
 
   test('safely handles non-finite, null, or malformed inputs in calculations', () => {
@@ -98,29 +113,84 @@ describe('nutrition calculations', () => {
     ).toBe(95);
   });
 
-  test('handles fallback key/name resolution and filters invalid calorie rows in itemCalorieContributions', () => {
-    const items = [
-      {
-        food_item_id: 42,
-        food_name: 'Fallback Item',
-        servings: '1',
-        nutrients: { calories: '150', protein: '10' },
-      },
-      { key: 'no-cals', name: 'Water', servings: '1', nutrients: { calories: null } },
-      { key: 'invalid-cals', name: 'Broken', servings: '1', nutrients: { calories: 'NaN' } },
-      null,
+  test('keeps foods editable when recorded energy is missing and preserves measured zero', () => {
+    const foods = [
+      leaf('apple', { calories: '95' }),
+      leaf('water', { calories: 0 }),
+      leaf('unknown', { calories: 'NaN', protein: 10 }),
     ];
-
-    expect(itemCalorieContributions(items)).toEqual([
+    expect(draftItemContributions(foods, 95)).toMatchObject([
+      { item: { key: 'apple' }, percentage: 100, relativeBarWidth: 100 },
+      { item: { key: 'water' }, percentage: 0, relativeBarWidth: 0 },
       {
-        key: '42',
-        name: 'Fallback Item',
-        calories: 150,
+        item: { key: 'unknown' },
+        calories: null,
         protein: 10,
-        carbohydrates: null,
-        fat: null,
+        percentage: null,
+        relativeBarWidth: 0,
       },
     ]);
-    expect(itemCalorieContributions(null)).toEqual([]);
+    expect(percentageOf(null, 50)).toBeNull();
+    expect(percentageOf(2, 0)).toBeNull();
+    expect(percentageOf(2, Infinity)).toBeNull();
+    expect(macroCalorieSegments({ protein: '', fat: 1 }).map((row) => row.key)).toEqual(['fat']);
+  });
+
+  test('scales displayed meals after grouping overflow, preserving unknown grouped nutrients', () => {
+    const entries = [10, 60, 20, 50, 30, 40].map((calories, i) => ({
+      name: `Meal ${i}`,
+      calories,
+      protein: calories / 4,
+      fat: i === 0 ? '0' : null,
+    }));
+    const rows = scaleCalorieContributions(summarizeCalorieContributions(entries));
+    expect(rows).toHaveLength(5);
+    expect(rows[0]).toMatchObject({ name: 'Meal 1', relativeBarWidth: 100 });
+    expect(rows.at(-1)).toMatchObject({
+      calories: 30,
+      protein: 7.5,
+      carbohydrates: null,
+      fat: 0,
+      relativeBarWidth: 50,
+    });
+    expect(rows.reduce((total, row) => total + row.percentage, 0)).toBeCloseTo(100);
+  });
+
+  test('orders tied meals by name and excludes invalid calories from the scale', () => {
+    const rows = scaleCalorieContributions(
+      summarizeCalorieContributions([
+        { name: 'B', calories: '100' },
+        { name: 'A', calories: '100' },
+        null,
+        { name: 'Broken', calories: Infinity },
+        { name: 'Zero', calories: 0 },
+      ]),
+    );
+    expect(rows.map(({ name }) => name)).toEqual(['A', 'B', 'Broken', 'Zero']);
+    expect(rows[0]).toMatchObject({ percentage: 50, relativeBarWidth: 100 });
+    expect(rows[2]).toMatchObject({ percentage: null, relativeBarWidth: 0 });
+    expect(scaleCalorieContributions([null, { calories: 0 }])).toMatchObject([
+      { percentage: 0, relativeBarWidth: 0 },
+    ]);
+  });
+
+  test('sums historical snapshot amounts exactly once regardless of the recorded portion', () => {
+    const meals = [
+      {
+        servings: '2',
+        nutrients: [
+          { key: 'calories', amount: '200' },
+          { key: 'fat', amount: '0' },
+        ],
+      },
+      {
+        servings: '0.5',
+        nutrients: [
+          { key: 'calories', amount: '25' },
+          { key: 'protein', amount: '' },
+        ],
+      },
+    ];
+    expect(savedMealNutrientValues(meals)).toMatchObject({ calories: 225, fat: 0, protein: null });
   });
 });

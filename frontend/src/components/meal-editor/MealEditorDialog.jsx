@@ -3,7 +3,6 @@ import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import CalendarTodayOutlinedIcon from '@mui/icons-material/CalendarTodayOutlined';
 import CheckIcon from '@mui/icons-material/Check';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import RestaurantMenuOutlinedIcon from '@mui/icons-material/RestaurantMenuOutlined';
 import SendIcon from '@mui/icons-material/Send';
 import {
@@ -46,8 +45,9 @@ import {
   savedMealItemToEditableMealItem,
 } from '../../domain/meal-item';
 import { randomMealEstimateExample } from '../../mealEstimateExamples';
-import MealItemEditorRow from './MealItemEditorRow';
-import MealNutritionSummary from '../nutrition/MealNutritionSummary';
+import MealItemEditorList from './MealItemEditorList';
+import MacroBalance from '../nutrition/MacroBalance';
+import NutrientFooter from '../nutrition/NutrientFooter';
 import FoodCatalogPicker from './FoodCatalogPicker';
 import { mealNutrientValues, NUTRIENT_FIELDS } from '../../domain/nutrition';
 import { formatWholeNutritionAmount } from '../../utils/nutritionFormatting';
@@ -334,15 +334,6 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
           <Typography id="map-your-meal-header-title" component="h2" variant="h4">
             {headerTitle}
           </Typography>
-          {entryDate && (
-            <time className="meal-editor-date" dateTime={entryDate}>
-              <CalendarTodayOutlinedIcon fontSize="inherit" />
-              {new Date(`${entryDate}T12:00:00`).toLocaleDateString(undefined, {
-                month: 'short',
-                day: 'numeric',
-              })}
-            </time>
-          )}
         </header>
         {narrow && !isEstimateStep && (
           <Tabs
@@ -456,18 +447,60 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
                     placeholder={meal || proposalId ? undefined : 'Optional · named automatically'}
                     slotProps={{ inputLabel: { shrink: true } }}
                   />
-                  <Button
-                    size="small"
-                    className="meal-editor-disclosure"
-                    aria-expanded={dateNotesOpen}
-                    aria-controls="meal-date-notes"
-                    startIcon={
-                      <ExpandMoreIcon className={dateNotesOpen ? 'disclosure-open' : ''} />
-                    }
-                    onClick={() => setDateNotesOpen((value) => !value)}
-                  >
-                    Date &amp; notes
-                  </Button>
+                </section>
+                <section aria-label="Meal macro breakdown" className="meal-editor-nutrition">
+                  <MacroBalance values={nutrition} />
+                  <NutrientFooter values={nutrition} label="Additional meal nutrients" />
+                </section>
+                <section aria-label="Meal Items" className="meal-editor-items">
+                  <Typography component="h4" variant="subtitle2" sx={{ fontWeight: 800 }}>
+                    Meal items
+                  </Typography>
+                  {items.length ? (
+                    <MealItemEditorList
+                      items={items}
+                      mealTotals={nutrition}
+                      onServings={changeServings}
+                      onPortionChange={changePortion}
+                      onNutrientChange={changeNutrient}
+                      onRemove={removeItem}
+                    />
+                  ) : (
+                    <Typography variant="body2" color="text.secondary" sx={{ py: 1 }}>
+                      No meal items yet
+                    </Typography>
+                  )}
+                </section>
+                <section aria-label="Date, notes and AI adjustments" className="meal-editor-tools">
+                  <div className="meal-editor-tool-actions">
+                    <Button
+                      className="meal-editor-disclosure"
+                      aria-label="Date & notes"
+                      aria-expanded={dateNotesOpen}
+                      aria-controls="meal-date-notes"
+                      startIcon={<CalendarTodayOutlinedIcon />}
+                      onClick={() => setDateNotesOpen((open) => !open)}
+                    >
+                      Date &amp; notes
+                      {entryDate && (
+                        <time dateTime={entryDate} className="meal-editor-tool-date">
+                          {new Date(`${entryDate}T12:00:00`).toLocaleDateString(undefined, {
+                            month: 'short',
+                            day: 'numeric',
+                          })}
+                        </time>
+                      )}
+                    </Button>
+                    <Button
+                      className="meal-editor-disclosure"
+                      startIcon={<AutoAwesomeIcon />}
+                      aria-expanded={aiOpen}
+                      aria-controls="meal-ai-adjustment"
+                      onClick={() => setAiOpen((value) => !value)}
+                    >
+                      Adjust with AI
+                    </Button>
+                  </div>
                   <div id="meal-date-notes">
                     <Collapse in={dateNotesOpen} unmountOnExit>
                       <Stack spacing={1.5} sx={{ pt: 0.75, pb: 1.5 }}>
@@ -491,36 +524,6 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
                       </Stack>
                     </Collapse>
                   </div>
-                </section>
-                <section aria-label="Meal Items" className="meal-editor-items">
-                  {items.length ? (
-                    items.map((item) => (
-                      <MealItemEditorRow
-                        key={item.key}
-                        item={item}
-                        onServings={changeServings}
-                        onPortionChange={changePortion}
-                        onNutrientChange={changeNutrient}
-                        onRemove={removeItem}
-                      />
-                    ))
-                  ) : (
-                    <Typography variant="body2" color="text.secondary" sx={{ py: 1 }}>
-                      No meal items yet
-                    </Typography>
-                  )}
-                </section>
-                <MealNutritionSummary items={items} values={nutrition} />
-                <section aria-label="AI Adjustments">
-                  <Button
-                    className="meal-editor-disclosure"
-                    startIcon={<AutoAwesomeIcon />}
-                    aria-expanded={aiOpen}
-                    aria-controls="meal-ai-adjustment"
-                    onClick={() => setAiOpen((value) => !value)}
-                  >
-                    Adjust with AI
-                  </Button>
                   <div id="meal-ai-adjustment">
                     <Collapse in={aiOpen} unmountOnExit>
                       <Stack spacing={1} sx={{ py: 1 }}>

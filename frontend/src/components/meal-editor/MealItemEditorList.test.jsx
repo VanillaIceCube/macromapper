@@ -7,7 +7,8 @@ import {
   changeMealItemPortion,
   changeMealItemServings,
 } from '../../domain/meal-item';
-import MealItemEditorRow from './MealItemEditorRow';
+import MealItemEditorList from './MealItemEditorList';
+import { mealNutrientValues } from '../../domain/nutrition';
 
 const apple = {
   key: 'apple',
@@ -24,11 +25,12 @@ const apple = {
   components: [],
 };
 
-function EditableRow({ initialItem }) {
-  const [items, setItems] = useState([initialItem]);
+function EditableRow({ initialItem, others = [] }) {
+  const [items, setItems] = useState([initialItem, ...others]);
   return (
-    <MealItemEditorRow
-      item={items[0]}
+    <MealItemEditorList
+      items={items}
+      mealTotals={mealNutrientValues(items)}
       onServings={(key, amount, item) =>
         setItems((current) => changeMealItemServings(current, key, amount, item))
       }
@@ -198,3 +200,75 @@ test('clears prior model and combined confidence after editing nutrition', async
   expect(screen.queryByText(/Combined confidence: 50%/)).not.toBeInTheDocument();
   expect(screen.queryByText('98% Confidence')).not.toBeInTheDocument();
 });
+
+test('updates the food bars, calorie shares and expanded macro quantities from the same portions', async () => {
+  const user = userEvent.setup();
+  const oats = row({
+    key: 'oats',
+    name: 'Oats',
+    nutrients: { calories: 200, protein: 10, carbohydrates: 40, fat: 0 },
+  });
+  const yogurt = row({
+    key: 'yogurt',
+    name: 'Yogurt',
+    nutrients: { calories: 100, protein: 10, carbohydrates: 10 },
+  });
+  renderWithProviders(<EditableRow initialItem={oats} others={[yogurt]} />);
+  const bar = (name) =>
+    screen.getByRole('img', { name: new RegExp(`^${name} macro calorie stack`) }).firstElementChild;
+  expect(bar('Oats')).toHaveStyle({ width: '100%' });
+  expect(bar('Yogurt')).toHaveStyle({ width: '50%' });
+  expect(screen.getByLabelText('33% of meal calories')).toBeVisible();
+  const toggle = screen.getByRole('button', { name: 'Show macro breakdown for Yogurt' });
+  toggle.focus();
+  await user.keyboard('{Enter}');
+  const details = within(screen.getByRole('group', { name: 'Yogurt share of meal macros' }));
+  expect(details.getByText('50%')).toBeVisible();
+  expect(details.getByText('20%')).toBeVisible();
+  const count = within(screen.getByRole('group', { name: 'Portion of Yogurt' })).getByRole(
+    'spinbutton',
+  );
+  fireEvent.change(count, { target: { value: '4' } });
+  expect(bar('Yogurt')).toHaveStyle({ width: '100%' });
+  expect(bar('Oats')).toHaveStyle({ width: '50%' });
+  expect(details.getByText('80%')).toBeVisible();
+  expect(details.getByText('50%')).toBeVisible();
+  expect(details.getAllByText('40 g')).toHaveLength(2);
+  expect(toggle).toHaveAttribute('aria-expanded', 'true');
+});
+
+test.each([
+  ['Snack', { nutrients: { calories: '50', protein: '3', carbohydrates: '4', fat: '1' } }, 100, 4],
+  [
+    'Recipe',
+    {
+      components: [
+        row({ nutrients: { calories: '100', protein: '3', carbohydrates: '4', fat: '1' } }),
+      ],
+    },
+    200,
+    1,
+  ],
+])(
+  'edits the consumed quantities for %s and preserves composite nutrient ownership',
+  async (name, food, calories, count) => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <EditableRow initialItem={row({ key: 'food', name, servings: '2', ...food })} />,
+    );
+    await user.click(screen.getByRole('button', { name: `More actions for ${name}` }));
+    await user.click(screen.getByRole('menuitem', { name: `Edit nutrition for ${name}` }));
+    const cards = within(screen.getByLabelText(`${name} macro values`));
+    expect(cards.getAllByRole('spinbutton')).toHaveLength(count);
+    expect(cards.getByRole('spinbutton', { name: `Calories for ${name}` })).toHaveValue(calories);
+    if (count === 4) {
+      expect(cards.getByRole('spinbutton', { name: `Protein for ${name}` })).toHaveValue(6);
+      expect(cards.getByRole('spinbutton', { name: `Carbs for ${name}` })).toHaveValue(8);
+      expect(cards.getByRole('spinbutton', { name: `Fat for ${name}` })).toHaveValue(2);
+    } else {
+      expect(cards.getByText('6')).toBeVisible();
+      expect(cards.getByText('8')).toBeVisible();
+      expect(cards.getByText('2')).toBeVisible();
+    }
+  },
+);

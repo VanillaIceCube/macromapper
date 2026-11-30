@@ -1,17 +1,15 @@
 import { Box, Paper, Skeleton, Stack, Tooltip, Typography } from '@mui/material';
-import { decorateCalorieContributions } from './nutritionPresentation';
-import { formatNutritionAmount, formatWholeNutritionAmount } from '../../utils/nutritionFormatting';
-import { summarizeCalorieContributions } from '../../domain/nutrition';
+import { formatNutritionShare, formatWholeNutritionAmount } from '../../utils/nutritionFormatting';
+import { scaleCalorieContributions, summarizeCalorieContributions } from '../../domain/nutrition';
 import MacroCalorieBar from './MacroCalorieBar';
 
-function OtherTooltipContent({ items, format }) {
+function OtherTooltipContent({ items }) {
   if (!items || !items.length) return null;
-  const sorted = [...items].sort((a, b) => (b.calories || 0) - (a.calories || 0));
 
   return (
     <Box sx={{ p: 0.5, maxWidth: 280, minWidth: 160 }}>
       <Stack spacing={0.5}>
-        {sorted.map((groupedItem, index) => (
+        {items.map((groupedItem, index) => (
           <Stack
             key={groupedItem.key || index}
             direction="row"
@@ -35,7 +33,7 @@ function OtherTooltipContent({ items, format }) {
                 variant="caption"
                 sx={{ whiteSpace: 'nowrap', flex: '0 0 auto', opacity: 0.9 }}
               >
-                {format(groupedItem.calories)} kcal
+                {formatWholeNutritionAmount(groupedItem.calories)} kcal
               </Typography>
             )}
           </Stack>
@@ -45,34 +43,24 @@ function OtherTooltipContent({ items, format }) {
   );
 }
 
-function ContributionName({ item, otherKey, compact = false }) {
+function ContributionName({ item, otherKey }) {
   const groupedItems = item.groupedItems ?? item.componentNames?.map((name) => ({ name }));
   const grouped = (item.isOther || item.key === otherKey) && groupedItems?.length > 0;
   const label = (
     <Typography
       component="span"
       variant="inherit"
-      noWrap={compact}
       title={grouped ? undefined : item.name}
       tabIndex={grouped ? 0 : undefined}
       aria-label={grouped ? item.name : undefined}
-      sx={{ display: compact ? 'block' : 'inline', cursor: grouped ? 'help' : undefined }}
+      sx={{ cursor: grouped ? 'help' : undefined }}
     >
       {item.name}
     </Typography>
   );
 
   return grouped ? (
-    <Tooltip
-      title={
-        <OtherTooltipContent
-          items={groupedItems}
-          format={compact ? formatNutritionAmount : formatWholeNutritionAmount}
-        />
-      }
-      arrow
-      placement="top"
-    >
+    <Tooltip title={<OtherTooltipContent items={groupedItems} />} arrow placement="top">
       {label}
     </Tooltip>
   ) : (
@@ -82,8 +70,6 @@ function ContributionName({ item, otherKey, compact = false }) {
 
 function MealComparisonRow({ item, slim, otherKey }) {
   const calories = formatWholeNutritionAmount(item.calories);
-  const roundedShare = Math.round(item.percentage);
-  const share = item.percentage > 0 && roundedShare === 0 ? '<1%' : `${roundedShare}%`;
   const cell = slim ? 'span' : 'td';
   return (
     <Box
@@ -123,7 +109,6 @@ function MealComparisonRow({ item, slim, otherKey }) {
           name={item.name}
           values={item}
           widthPercentage={item.relativeBarWidth}
-          minWidthPercentage={0}
           height={slim ? 5 : 8}
           wholeNumbers={!slim}
         />
@@ -141,7 +126,7 @@ function MealComparisonRow({ item, slim, otherKey }) {
           color: 'var(--muted-text)',
         }}
       >
-        {share}
+        {formatNutritionShare(item.percentage)}
       </Typography>
       <Typography
         component={cell}
@@ -221,13 +206,11 @@ export default function CalorieContributionChart({
   chartAriaLabel,
   emptyText,
   loading = false,
-  variant = 'compact',
+  slim = false,
   otherKey,
   otherLabel,
 }) {
-  const slim = variant === 'slim';
-  const dashboard = slim || variant === 'dashboard';
-  const rows = decorateCalorieContributions(
+  const rows = scaleCalorieContributions(
     summarizeCalorieContributions(contributions, { otherKey, otherLabel }),
   );
 
@@ -235,93 +218,39 @@ export default function CalorieContributionChart({
     <Paper
       component="figure"
       aria-label={title}
-      aria-description={
-        dashboard
-          ? 'Bars are scaled to the largest meal. Percentages show each meal’s share of daily calories.'
-          : undefined
-      }
+      aria-description="Bars are scaled to the largest meal. Percentages show each meal’s share of daily calories."
       elevation={0}
       sx={{
         m: 0,
         minWidth: 0,
-        p: slim ? 1.25 : dashboard ? 0 : 1,
-        border: variant === 'dashboard' ? 0 : '1px solid var(--atlas-border)',
-        borderRadius: variant === 'dashboard' ? 0 : 'var(--atlas-radius-surface)',
+        p: slim ? 1.25 : 0,
+        border: slim ? '1px solid var(--atlas-border)' : 0,
+        borderRadius: slim ? 'var(--atlas-radius-surface)' : 0,
         bgcolor: 'var(--surface-background)',
       }}
     >
       <Typography
         component="figcaption"
         variant="subtitle2"
-        sx={{ fontWeight: 800, mb: slim ? 0.375 : dashboard ? 1.5 : 0.75 }}
+        sx={{ fontWeight: 800, mb: slim ? 0.375 : 1.5 }}
       >
         {title}
       </Typography>
       {loading ? (
         <Stack spacing={0.75}>
           {[0, 1, 2].map((row) => (
-            <Skeleton key={row} variant="rounded" height={dashboard ? 20 : 14} />
+            <Skeleton key={row} variant="rounded" height={20} />
           ))}
         </Stack>
-      ) : rows.length && dashboard ? (
+      ) : rows.length ? (
         <MealComparison
           rows={rows}
           slim={slim}
           chartAriaLabel={chartAriaLabel}
           otherKey={otherKey}
         />
-      ) : rows.length ? (
-        <Stack spacing={0.6} aria-label={chartAriaLabel}>
-          {rows.map((item) => {
-            const calorieSummary = `${formatNutritionAmount(item.calories)} kcal (${Math.round(item.percentage)}%)`;
-            return (
-              <Box key={item.key} aria-label={`${item.name} ${calorieSummary}`} tabIndex={0}>
-                <Stack
-                  direction="row"
-                  spacing={0.75}
-                  useFlexGap
-                  sx={{
-                    alignItems: 'center',
-                    minWidth: 0,
-                  }}
-                >
-                  <Typography
-                    component="div"
-                    variant="caption"
-                    sx={{ width: 112, minWidth: 0, flex: '0 0 auto' }}
-                  >
-                    <ContributionName item={item} otherKey={otherKey} compact />
-                  </Typography>
-                  <Box
-                    sx={{
-                      minWidth: 0,
-                      flex: 1,
-                    }}
-                  >
-                    <MacroCalorieBar
-                      name={item.name}
-                      values={item}
-                      widthPercentage={item.relativeBarWidth}
-                    />
-                  </Box>
-                  <Typography
-                    variant="caption"
-                    sx={{
-                      width: 92,
-                      flex: '0 0 auto',
-                      textAlign: 'right',
-                      whiteSpace: 'nowrap',
-                    }}
-                  >
-                    {calorieSummary}
-                  </Typography>
-                </Stack>
-              </Box>
-            );
-          })}
-        </Stack>
       ) : emptyText ? (
-        <Typography variant={dashboard ? 'body2' : 'caption'} sx={{ color: 'var(--muted-text)' }}>
+        <Typography variant="body2" sx={{ color: 'var(--muted-text)' }}>
           {emptyText}
         </Typography>
       ) : null}

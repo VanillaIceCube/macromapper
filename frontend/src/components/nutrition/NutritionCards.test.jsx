@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { fireEvent, screen, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { ItemNutritionCards, NutritionCards } from './NutritionCards';
+import { NutritionCards } from './NutritionCards';
 import { renderWithProviders } from '../../test-helpers/utils';
 
 describe('NutritionCards', () => {
@@ -64,57 +64,5 @@ describe('NutritionCards', () => {
     expect(screen.queryAllByRole('spinbutton')).toHaveLength(expectedCount);
     expect(screen.queryByRole('spinbutton', { name: 'Protein for Snack' })).not.toBeInTheDocument();
     expect(screen.getByText('4')).toBeVisible();
-  });
-});
-
-describe('ItemNutritionCards', () => {
-  test('shows consumed totals and allows every primary nutrient to be edited for a leaf', () => {
-    renderWithProviders(
-      <ItemNutritionCards
-        item={{
-          name: 'Snack',
-          servings: '2',
-          nutrients: { calories: '50', protein: '3', carbohydrates: '4', fat: '1' },
-          components: [],
-        }}
-        onNutrientChange={vi.fn()}
-      />,
-    );
-
-    const cards = within(screen.getByLabelText('Snack macro values'));
-    expect(cards.getByRole('spinbutton', { name: 'Calories for Snack' })).toHaveValue(100);
-    expect(cards.getByRole('spinbutton', { name: 'Protein for Snack' })).toHaveValue(6);
-    expect(cards.getByRole('spinbutton', { name: 'Carbs for Snack' })).toHaveValue(8);
-    expect(cards.getByRole('spinbutton', { name: 'Fat for Snack' })).toHaveValue(2);
-  });
-
-  test('derives composite totals and routes only calorie edits to its callback', () => {
-    const onNutrientChange = vi.fn();
-    renderWithProviders(
-      <ItemNutritionCards
-        item={{
-          name: 'Recipe',
-          servings: '2',
-          components: [
-            {
-              name: 'Ingredient',
-              servings: '1',
-              nutrients: { calories: '100', protein: '3', carbohydrates: '4', fat: '1' },
-            },
-          ],
-        }}
-        onNutrientChange={onNutrientChange}
-      />,
-    );
-
-    const cards = within(screen.getByLabelText('Recipe macro values'));
-    const calories = cards.getByRole('spinbutton', { name: 'Calories for Recipe' });
-    expect(calories).toHaveValue(200);
-    expect(cards.getAllByRole('spinbutton')).toHaveLength(1);
-    expect(cards.getByText('6')).toBeVisible();
-    expect(cards.getByText('8')).toBeVisible();
-    expect(cards.getByText('2')).toBeVisible();
-    fireEvent.change(calories, { target: { value: '250' } });
-    expect(onNutrientChange).toHaveBeenCalledExactlyOnceWith('calories', '250');
   });
 });
