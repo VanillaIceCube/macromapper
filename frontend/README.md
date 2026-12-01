@@ -86,8 +86,11 @@ the displayed amount while preserving the consumed weight. Foods without natural
 size definitions keep their declared serving and available weight/volume options.
 Selected portions survive proposal review and saved-meal editing alongside the
 historical nutrition snapshot.
-Select the ingredient count beside a recipe’s portion to see its immediate ingredients.
-Open Details on the recipe row for its combined nutrition and sources. The
+In the editor, the line beneath each food contains its quantity, available serving
+units, and calories. Choose a unit from the dropdown to apply its conversion.
+Select the ingredient count next to a recipe to see its immediate ingredients.
+Open Details for nutrition, estimate evidence, sources, and the remove action.
+Select the protein, carbs, or fat value to edit an ingredient’s grams for the amount eaten. The
 breadcrumb starts at **Meal items**. Select that heading to return to the meal
 or choose an earlier recipe in the path. Narrow panels and deeper paths show
 earlier recipes in the ellipsis menu.

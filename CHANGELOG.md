@@ -8,8 +8,13 @@ All notable changes to this project are documented in this file.
 
 - Select the ingredient count beside a recipe’s portion in Meal Log or Map Your Meal to see its immediate ingredients. Select Details on the recipe row for its combined nutrition and sources. Use the breadcrumbs to return to the meal or an earlier recipe. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 
+### Fixed
+
+- The ellipsis in a recipe breadcrumb opens a menu styled to match MacroMapper on desktop and mobile. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+
 ### Changed
 
+- In Edit meal and Map Your Meal, change the quantity, choose a serving unit, and edit calories on one line beneath each food. Open Details to edit an ingredient’s macro grams directly and see its nutrition sources and estimate evidence. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 - On desktop, select a food in Meal Log or Map Your Meal to expand its nutrition and sources. Portions, calories and macro bars stay visible when details are collapsed. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 - In Meal Log and Edit meal, opening a recipe shows its calories beside the breadcrumb. Choose an earlier recipe to see its calories or select “Meal items” to restore the meal total. Each food has its own macro bar, and Macro Balance shows the meal’s overall split. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 

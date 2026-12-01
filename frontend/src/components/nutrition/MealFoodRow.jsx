@@ -15,6 +15,7 @@ export default function MealFoodRow({
   mealTotals,
   portion,
   controls,
+  renderGrams,
   recipe = false,
   ingredientLink,
   children,
@@ -23,63 +24,87 @@ export default function MealFoodRow({
   const [open, setOpen] = useState(false);
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const share = formatNutritionShare(food.percentage);
+  const calories = formatNutritionAmount(foodPortionCalories(food));
+  const detailsLabel = (
+    <span className="meal-food-detail-action" aria-hidden="true">
+      Details <ChevronRightIcon className="meal-food-chevron" />
+    </span>
+  );
   return (
     <>
       <div className={`meal-food-summary ${controls ? 'meal-food-editable' : 'meal-food-saved'}`}>
         <div className="meal-item-row">
-          <ButtonBase
-            className="meal-item-name"
-            aria-label={`${open ? 'Hide' : 'Show'} ${recipe ? 'details' : 'macro breakdown'} for ${name}`}
-            aria-controls={id}
-            aria-expanded={open}
-            aria-describedby={controls ? `${id}-calories` : `${id}-serving ${id}-calories`}
-            onClick={() => setOpen((wasOpen) => !wasOpen)}
-          >
-            <Typography
-              component="span"
-              variant="body2"
-              sx={{ fontWeight: 750, lineHeight: 1.35, overflowWrap: 'anywhere' }}
+          <div className="meal-food-heading">
+            <ButtonBase
+              className="meal-item-name"
+              aria-label={`${open ? 'Hide' : 'Show'} ${recipe ? 'details' : 'macro breakdown'} for ${name}`}
+              aria-controls={id}
+              aria-expanded={open}
+              aria-description={controls ? `${calories} kcal` : undefined}
+              aria-describedby={controls ? undefined : `${id}-serving ${id}-calories`}
+              onClick={() => setOpen((wasOpen) => !wasOpen)}
             >
-              {name}
-            </Typography>
-          </ButtonBase>
-          <Stack
-            id={`${id}-serving`}
-            direction="row"
-            spacing={0.6}
-            useFlexGap
-            className="meal-item-serving"
-          >
-            <Box sx={{ typography: 'caption', minWidth: 0, overflowWrap: 'anywhere' }}>
-              {portion}
-            </Box>
-            {ingredientLink}
-            {!controls && !recipe && food.percentage != null && (
               <Typography
                 component="span"
-                variant="caption"
-                className="numeric-data meal-item-share"
-                aria-label={`${share} of meal calories`}
+                variant="body2"
+                sx={{ fontWeight: 750, lineHeight: 1.35, overflowWrap: 'anywhere' }}
               >
-                {share}
+                {name}
               </Typography>
-            )}
-          </Stack>
-          {controls}
-          <span className="meal-item-readout" aria-label={`${name} calories`}>
-            <Typography
-              id={`${id}-calories`}
-              component="span"
-              variant="body2"
-              className="numeric-data"
-              sx={{ fontWeight: 700 }}
-            >
-              <span>{formatNutritionAmount(foodPortionCalories(food))}</span> kcal
-            </Typography>
-            <span className="meal-food-detail-action" aria-hidden="true">
-              Details <ChevronRightIcon className="meal-food-chevron" />
-            </span>
-          </span>
+            </ButtonBase>
+            {controls && ingredientLink}
+          </div>
+          {controls ? (
+            <>
+              <ButtonBase
+                className="meal-edit-details"
+                aria-label={`Details for ${name}`}
+                aria-expanded={open}
+                aria-controls={id}
+                onClick={() => setOpen(!open)}
+              >
+                {detailsLabel}
+              </ButtonBase>
+              {controls}
+            </>
+          ) : (
+            <>
+              <Stack
+                id={`${id}-serving`}
+                direction="row"
+                spacing={0.6}
+                useFlexGap
+                className="meal-item-serving"
+              >
+                <Box sx={{ typography: 'caption', minWidth: 0, overflowWrap: 'anywhere' }}>
+                  {portion}
+                </Box>
+                {ingredientLink}
+                {!recipe && food.percentage != null && (
+                  <Typography
+                    component="span"
+                    variant="caption"
+                    className="numeric-data meal-item-share"
+                    aria-label={`${share} of meal calories`}
+                  >
+                    {share}
+                  </Typography>
+                )}
+              </Stack>
+              <span className="meal-item-readout" aria-label={`${name} calories`}>
+                <Typography
+                  id={`${id}-calories`}
+                  component="span"
+                  variant="body2"
+                  className="numeric-data"
+                  sx={{ fontWeight: 700 }}
+                >
+                  <span>{calories}</span> kcal
+                </Typography>
+                {detailsLabel}
+              </span>
+            </>
+          )}
         </div>
         <MacroCalorieBar
           name={name}
@@ -108,10 +133,11 @@ export default function MealFoodRow({
                       )
                 }
                 showBars={!recipe}
+                renderGrams={renderGrams}
               />
             </div>
             <NutrientFooter
-              variant={recipe ? 'recipe' : 'food'}
+              variant={recipe || controls ? 'recipe' : 'food'}
               values={food}
               label={`Additional food nutrients for ${name}`}
             />

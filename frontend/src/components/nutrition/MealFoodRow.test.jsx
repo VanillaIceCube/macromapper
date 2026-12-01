@@ -69,7 +69,11 @@ test('expands and collapses saved and editable food details independently on des
   expect(saved).toHaveAttribute('aria-expanded', 'false');
   expect(editor).toHaveAttribute('aria-expanded', 'false');
   expect(screen.queryByText('Apple orchard')).not.toBeInTheDocument();
-  expect(screen.getAllByLabelText('Apple calories')).toHaveLength(2);
+  expect(screen.getByLabelText('Apple calories')).toBeVisible();
+  expect(screen.getByRole('button', { name: 'Details for Apple' })).toHaveAttribute(
+    'aria-controls',
+    editor.getAttribute('aria-controls'),
+  );
 
   saved.focus();
   await user.keyboard('{Enter}');

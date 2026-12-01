@@ -1,10 +1,104 @@
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
-import { Box, ButtonBase, Divider, Paper, Stack, Typography, useMediaQuery } from '@mui/material';
-import { useLayoutEffect, useRef, useState } from 'react';
+import {
+  Box,
+  ButtonBase,
+  Divider,
+  Menu,
+  MenuItem,
+  Paper,
+  Stack,
+  Typography,
+  useMediaQuery,
+} from '@mui/material';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { draftItemContributions, servingsValue } from '../../domain/nutrition';
 import { formatNutritionAmount } from '../../utils/nutritionFormatting';
 import { foodPortionCalories } from './nutritionPresentation';
+
+function RecipeHistoryMenu({ ancestors, onJump }) {
+  const [anchor, setAnchor] = useState(null);
+  const selectedDepthRef = useRef(null);
+  const menuId = useId();
+  return (
+    <>
+      <ButtonBase
+        className="meal-recipe-history"
+        aria-label="Earlier recipes"
+        aria-haspopup="menu"
+        aria-expanded={Boolean(anchor)}
+        aria-controls={anchor ? menuId : undefined}
+        onClick={(event) => setAnchor(event.currentTarget.parentElement)}
+        sx={{
+          display: ancestors.length === 1 ? 'none' : 'inline-flex',
+          flexShrink: 0,
+          width: { xs: 44, sm: 32 },
+          color: 'var(--atlas-forest-dark)',
+          '@container meal-items (max-width: 360px)': {
+            display: 'inline-flex',
+            width: 18,
+            position: 'static',
+            // The ellipsis and current recipe share one touch target in narrow panels.
+            '&::after': { content: '""', position: 'absolute', inset: 0 },
+          },
+        }}
+      >
+        <MoreHorizIcon sx={{ fontSize: 18 }} />
+      </ButtonBase>
+      <Menu
+        anchorEl={anchor}
+        open={Boolean(anchor)}
+        onClose={() => setAnchor(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'left' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'left' }}
+        slotProps={{
+          transition: {
+            onExited: () => {
+              // The menu restores focus first, then the selected recipe receives it.
+              const depth = selectedDepthRef.current;
+              selectedDepthRef.current = null;
+              if (depth !== null) onJump(depth);
+            },
+          },
+          list: { id: menuId, 'aria-label': 'Earlier recipes', dense: true, sx: { p: 0.5 } },
+          paper: {
+            elevation: 3,
+            sx: {
+              minWidth: 168,
+              maxWidth: 'min(20rem, calc(100vw - 32px))',
+              border: '1px solid',
+              borderColor: 'divider',
+              borderRadius: 'var(--atlas-radius-surface)',
+            },
+          },
+        }}
+      >
+        {ancestors.map(({ item }, index) => (
+          <MenuItem
+            key={index}
+            onClick={() => {
+              selectedDepthRef.current = index + 1;
+              setAnchor(null);
+            }}
+            sx={{
+              minHeight: 44,
+              typography: 'body2',
+              whiteSpace: 'normal',
+              overflowWrap: 'anywhere',
+              borderRadius: 'var(--atlas-radius-compact)',
+              '&:hover, &.Mui-focusVisible': {
+                bgcolor: 'var(--atlas-forest-soft)',
+                color: 'var(--atlas-forest-dark)',
+              },
+            }}
+          >
+            {item.name}
+          </MenuItem>
+        ))}
+      </Menu>
+    </>
+  );
+}
 
 function MealItemsHeader({ trail, onJump, currentRef, hasFoods, calories }) {
   const current = trail.at(-1)?.item;
@@ -76,8 +170,8 @@ function MealItemsHeader({ trail, onJump, currentRef, hasFoods, calories }) {
               position: 'relative',
               '@container meal-items (max-width: 360px)': {
                 flexGrow: 1,
-                '&:has(select) > svg': { display: 'none' },
-                '&:has(select:focus-visible)': {
+                '&:has(.meal-recipe-history) > svg': { display: 'none' },
+                '&:has(.meal-recipe-history:focus-visible)': {
                   outline: '2px solid var(--atlas-forest)',
                   borderRadius: 0.5,
                 },
@@ -103,53 +197,7 @@ function MealItemsHeader({ trail, onJump, currentRef, hasFoods, calories }) {
                     </Typography>
                   </ButtonBase>
                 )}
-                <Box
-                  sx={{
-                    display: ancestors.length === 1 ? 'none' : 'grid',
-                    '@container meal-items (max-width: 360px)': {
-                      display: 'grid',
-                      width: 18,
-                      position: 'static',
-                      '&:focus-within': { outline: 'none' },
-                    },
-                    position: 'relative',
-                    placeItems: 'center',
-                    flexShrink: 0,
-                    width: { xs: 44, sm: 32 },
-                    height: { xs: 44, sm: 28 },
-                    borderRadius: 0.5,
-                    color: 'var(--atlas-forest-dark)',
-                    '&:focus-within': {
-                      outline: '2px solid var(--atlas-forest)',
-                      outlineOffset: -2,
-                    },
-                    '& select': {
-                      position: 'absolute',
-                      inset: 0,
-                      width: '100%',
-                      height: '100%',
-                      opacity: 0,
-                      cursor: 'pointer',
-                    },
-                  }}
-                >
-                  <MoreHorizIcon sx={{ fontSize: 18 }} />
-                  <select
-                    aria-label="Earlier recipes"
-                    title="Earlier recipes"
-                    value=""
-                    onChange={(event) => onJump(Number(event.target.value))}
-                  >
-                    <option value="" disabled>
-                      Earlier recipes
-                    </option>
-                    {ancestors.map(({ item }, index) => (
-                      <option key={index} value={index + 1}>
-                        {item.name}
-                      </option>
-                    ))}
-                  </select>
-                </Box>
+                <RecipeHistoryMenu ancestors={ancestors} onJump={onJump} />
                 <ChevronRightIcon />
               </>
             )}

@@ -113,8 +113,20 @@ test('grows the recipe path from the same Meal items heading through all five fo
   expect(screen.getByRole('list', { name: 'Ingredients in Salsa' })).toHaveTextContent('Tomato');
   expect(screen.queryByText('Recipe total')).not.toBeInTheDocument();
   expect(screen.queryByText('1 ingredient')).not.toBeInTheDocument();
-  await user.selectOptions(path.getByRole('combobox', { name: 'Earlier recipes' }), '2');
-  expect(screen.getByLabelText('Total calories for Wrap')).toHaveTextContent('100 kcal');
+  const history = path.getByRole('button', { name: 'Earlier recipes' });
+  await user.click(history);
+  const menu = screen.getByRole('menu', { name: 'Earlier recipes' });
+  expect(history).toHaveAttribute('aria-controls', menu.id);
+  expect(
+    within(menu)
+      .getAllByRole('menuitem')
+      .map((element) => element.textContent),
+  ).toEqual(['Bento', 'Wrap', 'Filling']);
+  await user.keyboard('{Escape}');
+  expect(history).toHaveFocus();
+  await user.keyboard('{Enter}{ArrowDown}{Enter}');
+  expect(await screen.findByLabelText('Total calories for Wrap')).toHaveTextContent('100 kcal');
+  expect(path.getByRole('heading', { name: 'Wrap' })).toHaveFocus();
   expect(screen.getByRole('list', { name: 'Ingredients in Wrap' })).toHaveTextContent('Filling');
   expect(screen.queryByText('Tomato')).not.toBeInTheDocument();
   await user.click(path.getByRole('button', { name: 'Meal items' }));

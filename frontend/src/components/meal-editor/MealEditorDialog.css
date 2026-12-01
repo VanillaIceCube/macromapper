@@ -185,42 +185,138 @@
   display: none;
 }
 
-.meal-quantity {
-  display: inline-flex;
+.meal-portion-line {
+  grid-area: fields;
+  display: grid;
+  grid-template-columns: minmax(44px, 5ch) minmax(0, 1fr) minmax(70px, 9ch);
   align-items: center;
-  background: var(--surface-background);
+  gap: 6px;
+  padding: 0 6px 0 2px;
+  background: var(--page-background);
   border: 1px solid var(--atlas-border);
-  border-radius: 9px;
+  border-radius: var(--atlas-radius-compact);
 }
-
-.meal-quantity:focus-within {
+.meal-portion-line:focus-within {
+  border-color: var(--atlas-forest);
+}
+.meal-portion-line input:focus-visible,
+.meal-macro-input:focus-within,
+.meal-portion-unit .MuiSelect-select:focus-visible {
   outline: 2px solid var(--atlas-forest);
-  outline-offset: 1px;
+  outline-offset: -2px;
+  border-radius: 4px;
 }
-
-.meal-editor .meal-quantity .MuiIconButton-root {
-  width: 34px;
-  height: 42px;
+.meal-portion-line .MuiInputBase-root {
+  min-width: 0;
   color: var(--atlas-forest-dark);
-  border-radius: inherit;
-}
-
-.meal-quantity .MuiInputBase-root {
-  width: 4ch;
   font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
 }
-
-.meal-quantity input {
-  padding: 0;
-  text-align: center;
+.meal-portion-line .MuiInputBase-root input {
+  box-sizing: border-box;
+  padding: 4px 3px;
+  min-height: 32px;
+  min-width: 0;
+}
+.meal-portion-line .meal-portion-count {
+  border-inline-end: 1px solid var(--atlas-border);
+}
+.meal-portion-count input,
+.meal-portion-calories input,
+.meal-macro-input input {
+  font-variant-numeric: tabular-nums;
   appearance: textfield;
 }
-
-.meal-quantity input::-webkit-inner-spin-button,
-.meal-quantity input::-webkit-outer-spin-button {
+.meal-portion-count input {
+  text-align: center;
+}
+.meal-portion-line .meal-portion-unit .MuiSelect-select {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  min-height: 32px;
+  padding-block: 0;
+  padding-inline-start: 3px;
+}
+.meal-portion-unit .MuiSelect-select > span {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+.meal-portion-unit .MuiSelect-icon {
+  color: var(--atlas-forest-dark);
+}
+@container meal-items (max-width: 300px) {
+  .meal-portion-line {
+    grid-template-columns: 44px minmax(0, 1fr) 73px;
+    gap: 3px;
+  }
+  .meal-editor .meal-portion-line .meal-portion-unit .MuiSelect-select {
+    padding-right: 18px;
+  }
+  .meal-portion-unit .MuiSelect-icon {
+    width: 18px;
+    right: 0;
+  }
+}
+.meal-portion-line .meal-portion-calories {
+  color: var(--surface-text);
+  font-weight: 700;
+}
+.meal-portion-calories input {
+  text-align: end;
+}
+.meal-editor .meal-macro-input {
+  align-items: baseline;
+  width: 100%;
+  max-width: 8ch;
+  min-width: 0;
+  gap: 2px;
+  padding-inline: 3px;
+  border-bottom: 1px solid var(--atlas-border-strong);
+  color: var(--surface-text);
+  font: inherit;
+}
+.meal-macro-input .MuiInputBase-input {
+  min-width: 0;
+  max-width: calc(100% - 1em);
+  padding: 2px 0;
+}
+.meal-macro-input .MuiTypography-root {
+  color: var(--muted-text);
+  pointer-events: none;
+}
+@container (max-width: 330px) {
+  .macro-legend-bars:has(.meal-macro-input) > div {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .macro-legend-bars:has(.meal-macro-input) .macro-share {
+    text-align: start;
+  }
+}
+.meal-macro-input input::-webkit-inner-spin-button,
+.meal-macro-input input::-webkit-outer-spin-button,
+.meal-portion-line input::-webkit-inner-spin-button,
+.meal-portion-line input::-webkit-outer-spin-button {
   margin: 0;
   appearance: none;
+}
+@media (pointer: coarse), (max-width: 599.95px) {
+  .meal-portion-line .MuiInputBase-root input,
+  .meal-macro-input .MuiInputBase-input,
+  .meal-portion-line .meal-portion-unit .MuiSelect-select {
+    min-height: 44px;
+    font-size: 1rem;
+    box-sizing: border-box;
+  }
+}
+@media (max-width: 599.95px) {
+  .meal-portion-line .meal-portion-calories {
+    align-items: baseline;
+  }
 }
 
 @media (max-width: 899.95px) {
@@ -253,8 +349,5 @@
   }
   .meal-editor-estimate-prompt {
     padding: 18px 16px;
-  }
-  .meal-editor .meal-quantity .MuiIconButton-root {
-    width: 42px;
   }
 }

@@ -36,9 +36,8 @@ import {
 } from '../../services/meals/mealApiClient';
 import {
   catalogFoodToMealItem,
-  changeMealItemNutrient,
   changeMealItemPortion,
-  changeMealItemServings,
+  changeMealPortionValue,
   mealItemToProposalItem,
   proposalItemToMealItem,
   removeMealItemFromTree,
@@ -77,7 +76,14 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
   const [name, setName] = useState('');
   const [notes, setNotes] = useState('');
   const [entryDate, setEntryDate] = useState(date);
-  const [items, setItems] = useState([]);
+  const [draftItems, setDraftItems] = useState([]);
+  const [portionPreview, setPortionPreview] = useState(null);
+  // Compute every keystroke from the committed recipe. A transient zero must
+  // not erase ingredient nutrition while the user is replacing its calories.
+  const items = useMemo(
+    () => (portionPreview ? changeMealPortionValue(draftItems, portionPreview) : draftItems),
+    [draftItems, portionPreview],
+  );
   const nutrition = useMemo(() => mealNutrientValues(items, NUTRIENT_FIELDS), [items]);
   const [proposalId, setProposalId] = useState(null);
   const [proposalContext, setProposalContext] = useState(null);
@@ -103,7 +109,8 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
     setName(initialName);
     setNotes(initialNotes);
     setEntryDate(initialDate);
-    setItems(initialItems);
+    setDraftItems(initialItems);
+    setPortionPreview(null);
     setProposalId(null);
     setProposalContext(null);
     setAdjustment('');
@@ -143,7 +150,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
       setName(proposalName);
       setNotes(proposalNotes);
       setEntryDate(proposalDate);
-      setItems(proposalItems);
+      setDraftItems(proposalItems);
       setPane('draft');
       setProposalId(proposal.id);
       setProposalContext({
@@ -167,26 +174,23 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
   };
 
   const addFood = (food) => {
-    setItems((current) => {
+    setDraftItems((current) => {
       if (current.some((item) => String(item.food_item_id) === String(food.id))) return current;
       return [...current, catalogFoodToMealItem(food)];
     });
   };
 
-  const changeServings = (key, amount, item) => {
-    setItems((current) => changeMealItemServings(current, key, amount, item));
+  const editPortion = (edit, commit = false) => {
+    if (commit && edit) setDraftItems((current) => changeMealPortionValue(current, edit));
+    setPortionPreview(commit ? null : edit);
   };
 
   const changePortion = (key, selectedPortionKey) => {
-    setItems((current) => changeMealItemPortion(current, key, selectedPortionKey));
-  };
-
-  const changeNutrient = (key, nutrient, totalValue) => {
-    setItems((current) => changeMealItemNutrient(current, key, nutrient, totalValue));
+    setDraftItems((current) => changeMealItemPortion(current, key, selectedPortionKey));
   };
 
   const removeItem = (key) => {
-    setItems((current) => removeMealItemFromTree(current, key));
+    setDraftItems((current) => removeMealItemFromTree(current, key));
   };
 
   const applyAdjustment = async () => {
@@ -226,7 +230,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
         setName(updatedProposal.name);
         if (updatedProposal.notes !== undefined) setNotes(updatedProposal.notes || '');
         if (updatedProposal.entry_date) setEntryDate(updatedProposal.entry_date);
-        setItems(updatedProposal.items.map(proposalItemToMealItem));
+        setDraftItems(updatedProposal.items.map(proposalItemToMealItem));
         setProposalContext({
           provider_name: updatedProposal.provider_name,
           generator: updatedProposal.generator,
@@ -444,9 +448,8 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
                 <MealItemEditorList
                   items={items}
                   mealTotals={nutrition}
-                  onServings={changeServings}
+                  onEditPortion={editPortion}
                   onPortionChange={changePortion}
-                  onNutrientChange={changeNutrient}
                   onRemove={removeItem}
                 />
                 <section aria-label="Date, notes and AI adjustments" className="meal-editor-tools">

@@ -45,7 +45,7 @@ test('keeps a manual draft after a failed save and reports success when retried'
 
   expect(await dialog.findByText('Could not save right now.')).toBeVisible();
   expect(mealName).toHaveValue('Afternoon snack');
-  expect(dialog.getByLabelText('Apple calories')).toBeVisible();
+  expect(dialog.getByLabelText('Calories for Apple')).toBeVisible();
   expect(onSaved).not.toHaveBeenCalled();
 
   await user.click(saveMeal);
@@ -85,7 +85,7 @@ test('preserves the open meal draft when the access token rotates', async () => 
   });
 
   expect(mealName).toHaveValue('Afternoon snack');
-  expect(dialog.getByLabelText('Apple calories')).toBeVisible();
+  expect(dialog.getByLabelText('Calories for Apple')).toBeVisible();
 });
 
 test('reviews the same draft across phone tabs and saves the adjusted portion', async () => {
@@ -130,8 +130,10 @@ test('reviews the same draft across phone tabs and saves the adjusted portion', 
   const draftTab = dialog.getByRole('tab', { name: 'Your meal (1)' });
   expect(draftTab).toHaveAttribute('aria-selected', 'true');
   await waitFor(() => expect(draftTab).toHaveFocus());
-  await user.click(dialog.getByRole('button', { name: 'Increase servings of Apple' }));
-  expect(dialog.getByLabelText('Apple calories')).toHaveTextContent('150 kcal');
+  const quantity = dialog.getByRole('spinbutton', { name: 'Quantity for Apple' });
+  await user.clear(quantity);
+  await user.type(quantity, '1.5{Enter}');
+  expect(dialog.getByRole('spinbutton', { name: 'Calories for Apple' })).toHaveValue(150);
   const balance = within(dialog.getByRole('figure', { name: 'Macro Balance' }));
   expect(balance.getByRole('img')).toHaveAccessibleDescription('150 kcal');
   expect(balance.getByText('37.5 g')).toBeVisible();

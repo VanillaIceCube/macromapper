@@ -2,7 +2,7 @@ import { formatNutritionAmount, formatNutritionShare } from '../../utils/nutriti
 import { MACRO_CALORIE_FIELDS } from './nutritionPresentation';
 import './MacroLegend.css';
 
-export default function MacroLegend({ values, percentages, showBars = false }) {
+export default function MacroLegend({ values, percentages, showBars = false, renderGrams }) {
   return (
     <dl
       className={`macro-legend${showBars ? ' macro-legend-bars' : ''}${percentages ? '' : ' macro-legend-amounts'}`}
@@ -19,7 +19,9 @@ export default function MacroLegend({ values, percentages, showBars = false }) {
             }}
           >
             <dt>{displayLabel}</dt>
-            <dd className="macro-grams numeric-data">{grams === '—' ? grams : `${grams} g`}</dd>
+            <dd className="macro-grams numeric-data">
+              {renderGrams ? renderGrams(key, displayLabel) : grams === '—' ? grams : `${grams} g`}
+            </dd>
             {percentages && (
               <dd className="macro-share numeric-data">{formatNutritionShare(percentage)}</dd>
             )}

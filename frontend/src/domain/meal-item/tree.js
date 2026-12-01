@@ -156,3 +156,8 @@ export const changeMealItemNutrient = (items, key, nutrient, totalValue) =>
       nutrients: { ...item.nutrients, [nutrient]: perServingValue },
     });
   });
+
+export function changeMealPortionValue(items, { item, field, value }) {
+  if (field === 'servings') return changeMealItemServings(items, item.key, value, item);
+  return changeMealItemNutrient(items, item.key, field, value);
+}
