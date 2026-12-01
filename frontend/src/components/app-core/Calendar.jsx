@@ -28,20 +28,54 @@ function CalendarPopperRoot({ ownerState, ...props }) {
   );
 }
 
-function CalendarHeader({ currentMonth, onMonthChange, labelId }) {
-  const year = currentMonth.getFullYear();
-  const [menu, setMenu] = useState(null);
-  const [yearPage, setYearPage] = useState(0);
-  const firstYear = Math.min(
-    yearPage * yearsPerPage + 1,
-    lastDate.getFullYear() - yearsPerPage + 1,
+function YearMenu({ currentMonth, onChange }) {
+  const [page, setPage] = useState(() =>
+    Math.floor((currentMonth.getFullYear() - 1) / yearsPerPage),
   );
+  const firstYear = Math.min(page * yearsPerPage + 1, lastDate.getFullYear() - yearsPerPage + 1);
+  const lastYear = firstYear + yearsPerPage - 1;
+
+  return (
+    <>
+      <div className={styles.yearRange}>
+        <IconButton
+          aria-label="Previous 12 years"
+          disabled={page === 0}
+          onClick={() => setPage(page - 1)}
+        >
+          <ChevronLeftRounded />
+        </IconButton>
+        <span aria-live="polite">
+          {firstYear}–{lastYear}
+        </span>
+        <IconButton
+          aria-label="Next 12 years"
+          disabled={page === lastYearPage}
+          onClick={() => setPage(page + 1)}
+        >
+          <ChevronRightRounded />
+        </IconButton>
+      </div>
+      <YearCalendar
+        aria-label="Calendar year"
+        value={currentMonth}
+        minDate={setYear(firstDate, firstYear)}
+        maxDate={setYear(lastDate, lastYear)}
+        yearsPerRow={4}
+        autoFocus
+        onChange={onChange}
+      />
+    </>
+  );
+}
+
+function CalendarHeader({ currentMonth, onMonthChange, labelId }) {
+  const [menu, setMenu] = useState(null);
   const menuId = useId();
   const triggerRef = useRef(null);
 
   function toggleMenu(event, next) {
     triggerRef.current = event.currentTarget;
-    if (next === 'year') setYearPage(Math.floor((year - 1) / yearsPerPage));
     setMenu(menu === next ? null : next);
   }
 
@@ -53,6 +87,11 @@ function CalendarHeader({ currentMonth, onMonthChange, labelId }) {
   function choose(date) {
     onMonthChange(date);
     closeMenu();
+  }
+
+  function stepMonth(amount) {
+    setMenu(null);
+    onMonthChange(addMonths(currentMonth, amount));
   }
 
   return (
@@ -95,20 +134,14 @@ function CalendarHeader({ currentMonth, onMonthChange, labelId }) {
           <IconButton
             aria-label="Previous month"
             disabled={isSameMonth(currentMonth, firstDate)}
-            onClick={() => {
-              setMenu(null);
-              onMonthChange(addMonths(currentMonth, -1));
-            }}
+            onClick={() => stepMonth(-1)}
           >
             <ChevronLeftRounded />
           </IconButton>
           <IconButton
             aria-label="Next month"
             disabled={isSameMonth(currentMonth, lastDate)}
-            onClick={() => {
-              setMenu(null);
-              onMonthChange(addMonths(currentMonth, 1));
-            }}
+            onClick={() => stepMonth(1)}
           >
             <ChevronRightRounded />
           </IconButton>
@@ -126,36 +159,7 @@ function CalendarHeader({ currentMonth, onMonthChange, labelId }) {
                 onChange={choose}
               />
             ) : (
-              <>
-                <div className={styles.yearRange}>
-                  <IconButton
-                    aria-label="Previous 12 years"
-                    disabled={yearPage === 0}
-                    onClick={() => setYearPage(yearPage - 1)}
-                  >
-                    <ChevronLeftRounded />
-                  </IconButton>
-                  <span aria-live="polite">
-                    {firstYear}–{firstYear + yearsPerPage - 1}
-                  </span>
-                  <IconButton
-                    aria-label="Next 12 years"
-                    disabled={yearPage === lastYearPage}
-                    onClick={() => setYearPage(yearPage + 1)}
-                  >
-                    <ChevronRightRounded />
-                  </IconButton>
-                </div>
-                <YearCalendar
-                  aria-label="Calendar year"
-                  value={currentMonth}
-                  minDate={setYear(firstDate, firstYear)}
-                  maxDate={setYear(lastDate, firstYear + yearsPerPage - 1)}
-                  yearsPerRow={4}
-                  autoFocus
-                  onChange={choose}
-                />
-              </>
+              <YearMenu currentMonth={currentMonth} onChange={choose} />
             )}
           </div>
         )}

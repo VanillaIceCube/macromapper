@@ -1082,7 +1082,10 @@ describe('DiaryPage', () => {
     ]);
   });
 
-  test('uses AI Adjustments to build and save a meal from no foods', async () => {
+  test('uses AI Adjustments to build and save a meal from no foods', async ({ onTestFinished }) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 7, 16, 12));
+    onTestFinished(() => vi.useRealTimers());
     const user = userEvent.setup();
     fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
     createDraftAdjustment.mockResolvedValue({
@@ -1101,11 +1104,8 @@ describe('DiaryPage', () => {
       within(dialog).getByRole('textbox', { name: 'Describe an AI adjustment' }),
       'Add a carne asada taco',
     );
-    const diaryDate = fetchDailyDiary.mock.calls[0][0];
-    const day = diaryDate.endsWith('-15') ? '16' : '15';
-    const entryDate = diaryDate.slice(0, 8) + day;
     await user.click(within(dialog).getByRole('button', { name: 'Open date calendar' }));
-    await user.click(within(screen.getByRole('grid')).getByText(day));
+    await user.click(screen.getByRole('gridcell', { name: 'Monday, August 17, 2026' }));
     await user.click(within(dialog).getByRole('button', { name: 'Apply adjustment' }));
 
     await waitFor(() =>
@@ -1117,7 +1117,7 @@ describe('DiaryPage', () => {
     expect(createDraftAdjustment).toHaveBeenCalledWith(
       expect.objectContaining({
         adjustment: 'Add a carne asada taco',
-        entry_date: entryDate,
+        entry_date: '2026-08-17',
         name: '',
         notes: '',
         items: [],

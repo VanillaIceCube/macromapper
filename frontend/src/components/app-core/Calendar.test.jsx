@@ -63,8 +63,13 @@ test('browses month and year menus without saving until a day is chosen', async 
   await user.keyboard('{ArrowRight}{Enter}');
   expect(screen.getByRole('button', { name: 'Choose month, March' })).toHaveFocus();
 
-  await user.click(screen.getByRole('button', { name: 'Choose year, 2028' }));
+  const year = screen.getByRole('button', { name: 'Choose year, 2028' });
+  await user.click(year);
   expect(screen.getAllByRole('radio')).toHaveLength(12);
+  await user.click(screen.getByRole('button', { name: 'Next 12 years' }));
+  await user.keyboard('{Escape}');
+  await user.click(year);
+  expect(screen.getByRole('radio', { name: '2028', checked: true })).toHaveFocus();
   await user.click(screen.getByRole('button', { name: 'Next 12 years' }));
   await user.click(screen.getByRole('radio', { name: '2032' }));
   expect(onChange).not.toHaveBeenCalled();
