@@ -1,0 +1,24 @@
+.link {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--atlas-forest-dark);
+  cursor: pointer;
+  font: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: var(--atlas-link-underline);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+}
+
+.link:hover {
+  color: var(--atlas-persimmon-dark);
+}
+
+.link:focus-visible {
+  border-radius: var(--atlas-radius-compact);
+  outline: 3px solid var(--atlas-link-focus);
+  outline-offset: 3px;
+}

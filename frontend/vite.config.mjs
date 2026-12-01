@@ -15,6 +15,7 @@ export default defineConfig({
     include: ['src/**/*.test.{js,jsx}'],
     clearMocks: true,
     environment: 'jsdom',
+    css: { include: [/\.module\.css$/] },
     globals: true,
     setupFiles: '@testing-library/jest-dom/vitest',
     testTimeout: 15_000,

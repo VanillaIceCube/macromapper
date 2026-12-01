@@ -114,6 +114,46 @@ const appTheme = createTheme({
           backgroundColor: themeTokens.pageBackground,
           color: themeTokens.surfaceText,
         },
+        '*, *::before, *::after': { boxSizing: 'border-box' },
+        'img, svg': { display: 'block', maxWidth: '100%' },
+        code: { fontFamily: 'source-code-pro, Menlo, Monaco, Consolas, monospace' },
+        '#root': { minHeight: '100vh' },
+        '.numeric-data': { fontVariantNumeric: 'tabular-nums lining-nums' },
+        '.atlas-contours': {
+          position: 'relative',
+          isolation: 'isolate',
+          '&::before': {
+            content: '""',
+            position: 'absolute',
+            zIndex: -1,
+            inset: 0,
+            pointerEvents: 'none',
+            background: `radial-gradient(
+                ellipse at 12% 18%,
+                transparent 0 46px,
+                var(--atlas-contour-ink) 47px 48px,
+                transparent 49px 68px,
+                var(--atlas-contour-ink-soft) 69px 70px,
+                transparent 71px
+              ),
+              radial-gradient(
+                ellipse at 86% 78%,
+                transparent 0 72px,
+                var(--atlas-contour-forest) 73px 74px,
+                transparent 75px 98px,
+                var(--atlas-contour-forest-soft) 99px 100px,
+                transparent 101px
+              )`,
+          },
+        },
+        '@media (prefers-reduced-motion: reduce)': {
+          '*, *::before, *::after': {
+            scrollBehavior: 'auto !important',
+            transitionDuration: '0.01ms !important',
+            animationDuration: '0.01ms !important',
+            animationIterationCount: '1 !important',
+          },
+        },
         '::selection': {
           backgroundColor: themeTokens.mineral,
           color: themeTokens.surfaceText,

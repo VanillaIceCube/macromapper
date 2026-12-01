@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Frontend component styles use colocated CSS modules that Vitest loads in jsdom. The theme owns document-wide styles, and application suites cover shared test helpers.
 - Settings uses the shared responsive dialog with MacroMapper’s theme. Account preferences load when the dialog opens.
 
 ## 2026-11-30

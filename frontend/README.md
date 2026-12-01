@@ -129,6 +129,8 @@ The client requires a JSON object before following a consent callback or confirm
 
 ## 🎨 Style guide
 
+Put shared styling and document defaults in the Material UI theme and `MuiCssBaseline`. For component-specific CSS, import a sibling `Name.module.css` with the component’s basename. Use Material UI props for small spacing adjustments. [Notification menu styles](src/components/app-core/NotificationsMenu.module.css)
+
 Use `--page-background` and `--page-text` for the document, and
 `--surface-background` and `--surface-text` for panels and controls. The app theme
 defines these colors. Keep sibling JSX sections in the order they appear on
@@ -140,13 +142,12 @@ screen so keyboard navigation follows the layout.
   layout primitives.
 - Use the centralized Material UI theme in `src/theme.js`. Its `MuiCssBaseline`
   overrides publish the existing CSS custom properties, including derived border,
-  contour and link-focus colors; do not duplicate palette values in `src/index.css`.
+  contour and link-focus colors used by component stylesheets.
   `App` and the shared test renderer install the app theme and `CssBaseline`.
 - Keep common MUI typography, input/focus behavior and app-bar chrome in the theme.
   Keep responsive geometry, contextual surfaces and menu frames in their owning
   components; diary and ingredient menus intentionally differ from header overlays.
-  The global stylesheet retains the explicit border-box reset, numeric formatting,
-  contour layout, native authentication-link behavior and reduced-motion rules.
+  `CssBaseline` provides the border-box reset, numeric formatting, contours, and reduced-motion rules. Authentication link styles live beside `AuthForm`.
 - Follow the Field Atlas direction: warm paper surfaces, ink structure, restrained
   cartographic details, and factual rather than clinical language.
 - Use Bone `#F6F1E7` for the canvas, Midnight ink `#17324D` for text and
@@ -255,8 +256,8 @@ The Meal Diary date button and the meal editor use the [shared date picker](src/
 The scoped `minimatch` override applies to the lint toolchain. Inspect `npm ls minimatch glob --all` after a clean install and run lint, tests and the production build when changing it. [Shared override rationale](https://github.com/VanillaIceCube/fullstack-template/blob/main/frontend/README.md#minimatch-override)
 
 Keep Material UI and icons on compatible versions and regenerate the lockfile
-together. Prefer `sx` and `slotProps`; preserve accessible control labels. For
-jsdom CSS assertions, check computed transition/animation longhands; inspect
+together. Preserve accessible control labels. Vitest loads `.module.css` in jsdom.
+Check computed styles there and inspect
 responsive geometry in a browser. Follow the Node range in `package.json`,
 and verify clean installs, strict lint, formatting, tests and production builds.
 See [Docker dependency maintenance](../deploy/README.md#development-dependency-reproducibility).
