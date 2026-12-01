@@ -314,7 +314,7 @@
   font: inherit;
 }
 .meal-editor[data-editing] .meal-item-macros {
-  border-inline: 2px solid var(--atlas-border-strong);
+  border-inline-end: 2px solid var(--atlas-border-strong);
 }
 .meal-macro-input .MuiInputBase-input {
   min-width: 0;

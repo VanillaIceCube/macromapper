@@ -156,13 +156,13 @@
   container-type: inline-size;
   margin-block: 8px 2px;
   padding: 8px 12px;
-  background: var(--page-background);
-  border-inline-start: 2px solid var(--atlas-border-strong);
+  background-color: var(--page-background);
+  background-clip: padding-box;
+  border-inline-start: 3px solid var(--atlas-border-strong);
   border-radius: var(--atlas-radius-compact);
 }
 .meal-recipe-facts {
-  background: var(--atlas-forest-soft);
-  border-inline-start: 0;
+  background-color: var(--atlas-forest-soft);
 }
 
 .meal-food-summary .meal-item-name::after {

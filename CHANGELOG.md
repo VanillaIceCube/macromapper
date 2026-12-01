@@ -7,7 +7,7 @@ All notable changes to this project are documented in this file.
 ### Changed
 
 - Meal Log gives saved meal titles the full card width. Open the ellipsis menu to edit or delete a meal. The adjacent chevron opens the food list on phones and toggles all visible food details on desktop. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
-- In Edit Meal, tap the food header to expand its details. Foods and recipes share the same edge highlight. On phones, the ingredient shortcut sits immediately left of the chevron and opens the recipe.
+- Expanded foods and recipes share a left-edge highlight in the Meal Log and meal editor. In Edit Meal, tap the food header to expand its details. On phones, the ingredient shortcut sits immediately left of the chevron and opens the recipe.
 
 ## 2026-11-30
 
