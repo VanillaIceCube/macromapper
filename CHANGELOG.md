@@ -6,7 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
-- Select the ingredient count beside a recipe’s portion in Meal Log or Map Your Meal to see its immediate ingredients. Select Details on the recipe row for its combined nutrition and sources. Use the breadcrumbs to return to the meal or an earlier recipe. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+- Open a recipe’s ingredients from the count beside its name in the editor or beside its portion in Meal Log. The editor keeps the details chevron at the right edge and shows Remove beside the calories when expanded. Undo restores the last removed food or ingredient. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 
 ### Fixed
 

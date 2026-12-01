@@ -1,4 +1,5 @@
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
 import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 import {
   Box,
@@ -253,6 +254,7 @@ export default function MealItemsSection({
   mealCalories,
   getFoods = draftItemContributions,
   renderFood,
+  ingredientShortcut = false,
   label = 'Meal Items',
   listLabel = 'Foods in this meal',
   children,
@@ -339,9 +341,10 @@ export default function MealItemsSection({
             {rows.map((food) => {
               const { item } = food;
               const count = item.components?.length ?? 0;
-              const ingredientLabel = `${count} ${count === 1 ? 'ingredient' : 'ingredients'}`;
+              const noun = count === 1 ? 'ingredient' : 'ingredients';
+              const ingredientLabel = `${count} ${noun}`;
               return (
-                <li key={item.key}>
+                <li key={item.key} data-meal-item-key={item.key}>
                   {renderFood(food, {
                     recipe: Boolean(current || count),
                     parentServings,
@@ -351,9 +354,21 @@ export default function MealItemsSection({
                         aria-label={`${ingredientLabel} in ${item.name}`}
                         onClick={() => navigate([...path, item.key])}
                       >
-                        <span aria-hidden="true">·</span>
-                        {ingredientLabel}
-                        <ChevronRightIcon className="meal-food-chevron" />
+                        {ingredientShortcut ? (
+                          <span className="meal-ingredient-badge" aria-hidden="true">
+                            <LayersOutlinedIcon />
+                            <span>
+                              {count}
+                              <span className="meal-ingredient-word"> {noun}</span>
+                            </span>
+                          </span>
+                        ) : (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            {ingredientLabel}
+                            <ChevronRightIcon className="meal-food-chevron" />
+                          </>
+                        )}
                       </ButtonBase>
                     ),
                   })}

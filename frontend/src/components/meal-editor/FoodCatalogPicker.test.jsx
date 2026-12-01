@@ -37,7 +37,7 @@ test('shows selected foods and toggles draft membership in place', async () => {
   const selected = catalog.getByRole('button', { name: 'Remove Apple from meal' });
   expect(selected).toHaveAttribute('aria-pressed', 'true');
   await user.click(selected);
-  expect(onRemoveFood).toHaveBeenCalledExactlyOnceWith('apple');
+  expect(onRemoveFood).toHaveBeenCalledExactlyOnceWith({ food_item_id: '7', key: 'apple' });
 
   await user.click(catalog.getByRole('button', { name: 'Add Pear to meal' }));
 

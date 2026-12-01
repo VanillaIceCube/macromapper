@@ -41,7 +41,7 @@ function EditableRow({ initialItem, others = [] }) {
       onPortionChange={(key, portion) =>
         setDraft((current) => changeMealItemPortion(current, key, portion))
       }
-      onRemove={(key) => setDraft((current) => removeMealItemFromTree(current, key))}
+      onRemove={({ key }) => setDraft((current) => removeMealItemFromTree(current, key))}
     />
   );
 }

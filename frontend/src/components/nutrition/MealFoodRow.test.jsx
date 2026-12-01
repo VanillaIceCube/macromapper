@@ -22,7 +22,10 @@ test('gives repeated foods independent disclosures and keeps portion controls in
   const changePortion = vi.fn();
   renderWithProviders(
     <>
-      <MealFoodRow {...props} controls={<button onClick={changePortion}>Change portion</button>} />
+      <MealFoodRow
+        {...props}
+        renderControls={() => <button onClick={changePortion}>Change portion</button>}
+      />
       <MealFoodRow {...props} />
     </>,
   );
@@ -56,7 +59,7 @@ test('expands and collapses saved and editable food details independently on des
       <MealFoodRow
         {...props}
         recipe
-        controls={<button onClick={changePortion}>Change portion</button>}
+        renderControls={() => <button onClick={changePortion}>Change portion</button>}
       />
       <MealFoodRow {...props}>
         <span>Apple orchard</span>

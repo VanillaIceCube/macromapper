@@ -42,6 +42,7 @@ import {
   proposalItemToMealItem,
   removeMealItemFromTree,
   savedMealItemToEditableMealItem,
+  undoMealItemRemoval,
 } from '../../domain/meal-item';
 import { randomMealEstimateExample } from '../../mealEstimateExamples';
 import MealItemEditorList from './MealItemEditorList';
@@ -68,6 +69,8 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
   const [dateNotesOpen, setDateNotesOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const draftTabRef = useRef(null);
+  const draftPaneRef = useRef(null);
+  const undoButtonRef = useRef(null);
   const { version: sessionVersion } = useSession();
   const isCurrentSession = useSessionGuard();
   const [estimateDescription, setEstimateDescription] = useState('');
@@ -77,6 +80,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
   const [notes, setNotes] = useState('');
   const [entryDate, setEntryDate] = useState(date);
   const [draftItems, setDraftItems] = useState([]);
+  const [lastRemoval, setLastRemoval] = useState(null);
   const [portionPreview, setPortionPreview] = useState(null);
   // Compute every keystroke from the committed recipe. A transient zero must
   // not erase ingredient nutrition while the user is replacing its calories.
@@ -110,6 +114,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
     setNotes(initialNotes);
     setEntryDate(initialDate);
     setDraftItems(initialItems);
+    setLastRemoval(null);
     setPortionPreview(null);
     setProposalId(null);
     setProposalContext(null);
@@ -131,6 +136,12 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
     }
   }, [date, launchMode, meal, open, sessionVersion]);
 
+  useEffect(() => {
+    if (lastRemoval && !lastRemoval.trigger?.isConnected) {
+      undoButtonRef.current?.focus({ preventScroll: true });
+    }
+  }, [lastRemoval]);
+
   const createEstimate = async () => {
     if (!isCurrentSession()) return;
     const request = estimateDescription.trim();
@@ -151,6 +162,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
       setNotes(proposalNotes);
       setEntryDate(proposalDate);
       setDraftItems(proposalItems);
+      setLastRemoval(null);
       setPane('draft');
       setProposalId(proposal.id);
       setProposalContext({
@@ -174,6 +186,9 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
   };
 
   const addFood = (food) => {
+    if (lastRemoval?.catalogId != null && String(lastRemoval.catalogId) === String(food.id)) {
+      setLastRemoval(null);
+    }
     setDraftItems((current) => {
       if (current.some((item) => String(item.food_item_id) === String(food.id))) return current;
       return [...current, catalogFoodToMealItem(food)];
@@ -189,8 +204,39 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
     setDraftItems((current) => changeMealItemPortion(current, key, selectedPortionKey));
   };
 
-  const removeItem = (key) => {
-    setDraftItems((current) => removeMealItemFromTree(current, key));
+  const removeItem = (item) => {
+    const after = removeMealItemFromTree(draftItems, item.key);
+    const catalogId = draftItems.find((root) => root.key === item.key)?.food_item_id;
+    const trigger = document.activeElement?.closest('button');
+    setLastRemoval({ item, catalogId, before: draftItems, after, trigger });
+    setDraftItems(after);
+  };
+
+  const undoRemoval = () => {
+    const { item, before, after, trigger } = lastRemoval;
+    setDraftItems((current) => undoMealItemRemoval(current, before, after));
+    setLastRemoval(null);
+    requestAnimationFrame(() => {
+      const pane = draftPaneRef.current;
+      if (!pane) return;
+      if (trigger?.isConnected && !trigger.closest('[hidden]')) {
+        trigger.focus({ preventScroll: true });
+        return;
+      }
+      if (pane.hidden) {
+        pane
+          .closest('[role="dialog"]')
+          ?.querySelector('[role="tab"][aria-selected="true"]')
+          ?.focus({ preventScroll: true });
+        return;
+      }
+      const row = Array.from(pane.querySelectorAll('[data-meal-item-key]')).find(
+        (node) => node.dataset.mealItemKey === String(item.key),
+      );
+      const target =
+        row?.querySelector('.meal-edit-details') ?? pane.querySelector('[aria-current="page"]');
+      target?.focus({ preventScroll: true });
+    });
   };
 
   const applyAdjustment = async () => {
@@ -231,6 +277,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
         if (updatedProposal.notes !== undefined) setNotes(updatedProposal.notes || '');
         if (updatedProposal.entry_date) setEntryDate(updatedProposal.entry_date);
         setDraftItems(updatedProposal.items.map(proposalItemToMealItem));
+        setLastRemoval(null);
         setProposalContext({
           provider_name: updatedProposal.provider_name,
           generator: updatedProposal.generator,
@@ -408,6 +455,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
               </div>
               <div
                 id="meal-draft-pane"
+                ref={draftPaneRef}
                 className="meal-editor-pane meal-editor-draft"
                 role={narrow ? 'tabpanel' : undefined}
                 aria-labelledby={narrow ? 'meal-draft-tab' : undefined}
@@ -559,6 +607,16 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
             </div>
           )}
         </DialogContent>
+        {lastRemoval && (
+          <div className="meal-removal-notice">
+            <Typography component="span" variant="body2" role="status">
+              {lastRemoval.item.name} removed
+            </Typography>
+            <Button ref={undoButtonRef} size="small" onClick={undoRemoval} disabled={busy}>
+              Undo
+            </Button>
+          </div>
+        )}
         {error && (
           <Alert severity="error" sx={{ mx: 2, my: 0.5 }}>
             {error}

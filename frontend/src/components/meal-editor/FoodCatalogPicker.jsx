@@ -219,11 +219,13 @@ export default function FoodCatalogPicker({
 
   const toggleFood = (food) => {
     const selected = selectedFoods.get(String(food.id));
-    if (selected) onRemoveFood(selected.key);
-    else onAddFood(food);
-    setCatalogFeedback(
-      selected ? `${food.name} removed from Meal Items.` : `${food.name} added to Meal Items.`,
-    );
+    if (selected) {
+      onRemoveFood(selected);
+      setCatalogFeedback('');
+    } else {
+      onAddFood(food);
+      setCatalogFeedback(`${food.name} added to Meal Items.`);
+    }
   };
   const toggleCatalogDetails = (foodId) => {
     setCatalogDetailFoodIds((current) => {

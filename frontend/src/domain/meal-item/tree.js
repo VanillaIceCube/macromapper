@@ -49,6 +49,38 @@ export function removeMealItemFromTree(items, key) {
     });
 }
 
+// Removal changes only one branch. Restore the original evidence on untouched
+// nodes, and keep any portion or nutrition edits made since the removal.
+export function undoMealItemRemoval(items, before, after) {
+  if (items === after) return before;
+  const index = before.findIndex((item, i) => item !== after[i]);
+  if (index === -1) return items;
+  const original = before[index];
+  if (before.length !== after.length) {
+    if (items.some((item) => item.key === original.key)) return items;
+    return [...items.slice(0, index), original, ...items.slice(index)];
+  }
+  return items.map((item) => {
+    if (item.key !== original.key) return item;
+    if (item === after[index]) return original;
+    const removalEvidenceUnchanged = item.evidence === after[index].evidence;
+    return {
+      ...item,
+      ...(removalEvidenceUnchanged && {
+        provenance: original.provenance,
+        source_kind: original.source_kind,
+        confidence_score: original.confidence_score,
+        evidence: original.evidence,
+      }),
+      components: undoMealItemRemoval(
+        item.components,
+        original.components,
+        after[index].components,
+      ),
+    };
+  });
+}
+
 export function changeMealItemServings(items, key, amount, item) {
   const activePortion = selectedPortion(item);
   const multiplier = Number(activePortion?.serving_multiplier);

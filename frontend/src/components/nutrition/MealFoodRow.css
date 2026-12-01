@@ -24,17 +24,19 @@
 .meal-food-editable .meal-food-heading {
   grid-area: name;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 0 8px;
+  gap: 4px;
   min-width: 0;
 }
 .meal-food-editable .meal-edit-details {
   grid-area: details;
   justify-self: end;
   align-self: start;
+  justify-content: flex-end;
+  width: 32px;
   min-height: 32px;
   border-radius: 4px;
+  color: var(--atlas-forest-dark);
 }
 .meal-food-editable .meal-edit-details[aria-expanded='true'] .meal-food-chevron {
   transform: rotate(90deg);
@@ -70,7 +72,7 @@
   font-weight: 650;
   white-space: nowrap;
 }
-.meal-ingredient-link > span[aria-hidden] {
+.meal-food-saved .meal-ingredient-link > span[aria-hidden] {
   margin-inline-end: 3px;
   color: var(--muted-text);
 }
@@ -107,19 +109,46 @@
   font-size: 1rem;
   flex: none;
 }
-.meal-item-readout .meal-food-chevron {
+.meal-item-readout .meal-food-chevron,
+.meal-edit-details .meal-food-chevron {
   transition: transform 200ms ease;
 }
 .meal-food-saved:has(.meal-item-name[aria-expanded='true']) .meal-item-readout .meal-food-chevron {
   transform: rotate(90deg);
 }
-.meal-food-editable .meal-ingredient-link > span[aria-hidden] {
-  display: none;
+.meal-ingredient-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  border-radius: var(--atlas-radius-compact);
+  background: var(--atlas-forest-soft);
+  font-variant-numeric: tabular-nums;
+}
+.meal-ingredient-badge .MuiSvgIcon-root {
+  width: 15px;
+  height: 15px;
+}
+@container meal-items (max-width: 335px) {
+  .meal-ingredient-word {
+    display: none;
+  }
 }
 @media (pointer: coarse), (max-width: 599.95px) {
   .meal-food-summary .meal-ingredient-link,
   .meal-food-editable :is(.meal-item-name, .meal-edit-details) {
     min-height: 44px;
+  }
+  .meal-food-editable :is(.meal-edit-details, .meal-ingredient-link) {
+    min-width: 44px;
+  }
+}
+@media (max-width: 599.95px) {
+  .meal-food-editable .meal-item-row {
+    column-gap: 2px;
+  }
+  .meal-ingredient-word {
+    display: none;
   }
 }
 .meal-item-share {
@@ -162,7 +191,8 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .meal-item-readout .meal-food-chevron {
+  .meal-item-readout .meal-food-chevron,
+  .meal-edit-details .meal-food-chevron {
     transition: none;
   }
 }

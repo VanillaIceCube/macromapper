@@ -148,6 +148,18 @@ test('reviews the same draft across phone tabs and saves the adjusted portion', 
     'true',
   );
   await user.click(draftTab);
+  const portion = within(dialog.getByRole('group', { name: 'Portion of Apple' }));
+  expect(portion.queryByRole('button', { name: 'Remove Apple' })).not.toBeInTheDocument();
+  await user.click(dialog.getByRole('button', { name: 'Details for Apple' }));
+  await user.click(portion.getByRole('button', { name: 'Remove Apple' }));
+  expect(dialog.queryByLabelText('Calories for Apple')).not.toBeInTheDocument();
+  const undo = dialog.getByRole('button', { name: 'Undo' });
+  expect(undo).toHaveFocus();
+  await user.keyboard('{Enter}');
+  expect(dialog.getByLabelText('Calories for Apple')).toHaveValue(150);
+  await waitFor(() =>
+    expect(dialog.getByRole('button', { name: 'Details for Apple' })).toHaveFocus(),
+  );
   await user.click(dialog.getByRole('button', { name: 'Save meal' }));
   expect(createMealFromDraft).toHaveBeenCalledWith(
     expect.objectContaining({

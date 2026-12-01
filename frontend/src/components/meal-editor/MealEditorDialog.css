@@ -118,6 +118,24 @@
   border-radius: var(--atlas-radius-surface);
   background: var(--surface-background);
 }
+.meal-removal-notice {
+  display: flex;
+  flex: none;
+  align-self: flex-end;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100% - 24px);
+  margin: 4px 12px;
+  padding-inline: 12px 4px;
+  border-radius: var(--atlas-radius-compact);
+  background: var(--atlas-forest-soft);
+  overflow-wrap: anywhere;
+}
+.meal-removal-notice .MuiButton-root {
+  flex: none;
+  min-height: 44px;
+  color: var(--atlas-forest-dark);
+}
 .meal-editor .meal-editor-nutrition > dl {
   margin-top: 10px;
   padding-top: 10px;
@@ -189,6 +207,8 @@
   grid-area: fields;
   display: grid;
   grid-template-columns: minmax(44px, 5ch) minmax(0, 1fr) minmax(70px, 9ch);
+  grid-auto-flow: column;
+  grid-auto-columns: max-content;
   align-items: center;
   gap: 6px;
   padding: 0 6px 0 2px;
@@ -198,6 +218,24 @@
 }
 .meal-portion-line:focus-within {
   border-color: var(--atlas-forest);
+}
+.meal-portion-line:has(.meal-portion-remove) {
+  padding-inline-end: 0;
+}
+.meal-portion-line .meal-portion-remove {
+  align-self: stretch;
+  border-inline-start: 1px solid var(--atlas-border);
+  border-radius: 0 var(--atlas-radius-compact) var(--atlas-radius-compact) 0;
+  color: var(--muted-text);
+}
+.meal-portion-line .meal-portion-remove:is(:hover, .Mui-focusVisible) {
+  color: var(--atlas-persimmon-dark);
+}
+@media (min-width: 600px) and (pointer: fine) {
+  .meal-portion-line .meal-portion-remove {
+    min-width: 34px;
+    min-height: 32px;
+  }
 }
 .meal-portion-line input:focus-visible,
 .meal-macro-input:focus-within,
@@ -316,6 +354,11 @@
 @media (max-width: 599.95px) {
   .meal-portion-line .meal-portion-calories {
     align-items: baseline;
+  }
+}
+@media (max-width: 359.95px) {
+  .meal-editor-draft .meal-items-section {
+    padding-inline: 8px;
   }
 }
 

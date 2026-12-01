@@ -1,5 +1,5 @@
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
-import { Button, InputBase, MenuItem, Select, Stack, Typography } from '@mui/material';
+import { IconButton, InputBase, MenuItem, Select, Stack, Typography } from '@mui/material';
 import { useRef, useState } from 'react';
 import {
   displayedPortionOptions,
@@ -27,6 +27,7 @@ export default function MealItemEditorList({ items, mealTotals, ...actions }) {
     <MealItemsSection
       items={items}
       mealCalories={mealTotals.calories}
+      ingredientShortcut
       renderFood={(food, view) => (
         <MealItemEditorRow food={food} mealTotals={mealTotals} {...view} {...actions} />
       )}
@@ -131,7 +132,7 @@ function PortionNumber({
   );
 }
 
-function MealPortionFields({ food, onEditPortion, onPortionChange }) {
+function MealPortionFields({ food, onEditPortion, onPortionChange, onRemove, detailsOpen }) {
   const { item, portionValues } = food;
   const amount = servingAmountValue(item);
   const options = displayedPortionOptions(item);
@@ -198,6 +199,17 @@ function MealPortionFields({ food, onEditPortion, onPortionChange }) {
         readOnly={cannotScale}
         onEditPortion={onEditPortion}
       />
+      {detailsOpen && (
+        <IconButton
+          className="meal-portion-remove"
+          size="small"
+          aria-label={'Remove ' + item.name}
+          title={'Remove ' + item.name}
+          onClick={() => onRemove(item)}
+        >
+          <DeleteOutlineIcon fontSize="small" />
+        </IconButton>
+      )}
     </div>
   );
 }
@@ -208,7 +220,6 @@ function MealItemEditorRow({
   recipe,
   ingredientLink,
   parentServings,
-  onRemove,
   ...actions
 }) {
   const { item } = food;
@@ -221,7 +232,7 @@ function MealItemEditorRow({
       mealTotals={mealTotals}
       recipe={recipe}
       ingredientLink={ingredientLink}
-      controls={<MealPortionFields food={food} {...actions} />}
+      renderControls={(open) => <MealPortionFields food={food} detailsOpen={open} {...actions} />}
       renderGrams={
         editableGrams
           ? (key, label) => (
@@ -291,20 +302,6 @@ function MealItemEditorRow({
               : 'Estimated; not source verified'}
           </Typography>
         ))}
-      </Stack>
-      <Stack
-        direction="row"
-        sx={{ justifyContent: 'flex-end', gap: 1, mt: 0.75, flexWrap: 'wrap' }}
-      >
-        <Button
-          size="small"
-          color="error"
-          startIcon={<DeleteOutlineIcon />}
-          aria-label={'Remove ' + item.name}
-          onClick={() => onRemove(item.key)}
-        >
-          Remove
-        </Button>
       </Stack>
     </MealFoodRow>
   );
