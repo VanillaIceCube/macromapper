@@ -39,6 +39,7 @@ import {
   savedMealItemToEditableMealItem,
 } from '../../domain/meal-item';
 import { randomMealEstimateExample } from '../../mealEstimateExamples';
+import AppDatePicker from '../app-core/AppDatePicker';
 import MealItemEditorRow from './MealItemEditorRow';
 import MealNutritionSummary from '../nutrition/MealNutritionSummary';
 import FoodCatalogPicker from './FoodCatalogPicker';
@@ -477,14 +478,12 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
                       required={Boolean(meal || proposalId)}
                       fullWidth
                     />
-                    <TextField
+                    <AppDatePicker
                       label="Date"
-                      type="date"
                       value={entryDate}
-                      onChange={(event) => setEntryDate(event.target.value)}
-                      slotProps={{ inputLabel: { shrink: true } }}
+                      onChange={setEntryDate}
                       required
-                      sx={{ minWidth: { sm: 180 } }}
+                      textFieldProps={{ fullWidth: false, sx: { minWidth: { sm: 180 } } }}
                     />
                   </Stack>
                   <TextField

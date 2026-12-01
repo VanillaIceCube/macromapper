@@ -239,7 +239,7 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
                     controlRef={dateControlRef}
                     date={date}
                     label={isToday ? 'Today' : compactDiaryDate(date)}
-                    onSelect={(day) => setDate(localDate(day))}
+                    onSelect={setDate}
                   />
                   <IconButton
                     aria-label="next day"

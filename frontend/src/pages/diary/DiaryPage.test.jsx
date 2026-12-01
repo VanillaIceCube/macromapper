@@ -355,14 +355,16 @@ describe('DiaryPage', () => {
       await user.click(screen.getByRole('button', { name: 'next day' }));
       await user.click(trigger);
       const may = screen.getByRole('grid', { name: 'May 2026' });
-      expect(within(may).getByRole('button', { name: /May 1st, 2026, selected/ })).toBeVisible();
+      expect(
+        within(may).getByRole('gridcell', { name: 'Friday, May 1, 2026', selected: true }),
+      ).toBeVisible();
       await user.keyboard('{Escape}');
 
       await user.click(screen.getByRole('button', { name: 'return to today' }));
       await user.click(trigger);
       const april = screen.getByRole('grid', { name: 'April 2026' });
       expect(
-        within(april).getByRole('button', { name: /April 30th, 2026, selected/ }),
+        within(april).getByRole('gridcell', { name: 'Thursday, April 30, 2026', selected: true }),
       ).toBeVisible();
     } finally {
       vi.useRealTimers();
@@ -1099,7 +1101,11 @@ describe('DiaryPage', () => {
       within(dialog).getByRole('textbox', { name: 'Describe an AI adjustment' }),
       'Add a carne asada taco',
     );
-    const entryDate = within(dialog).getByLabelText(/Date/i).value;
+    const diaryDate = fetchDailyDiary.mock.calls[0][0];
+    const day = diaryDate.endsWith('-15') ? '16' : '15';
+    const entryDate = diaryDate.slice(0, 8) + day;
+    await user.click(within(dialog).getByRole('button', { name: 'Open date calendar' }));
+    await user.click(within(screen.getByRole('grid')).getByText(day));
     await user.click(within(dialog).getByRole('button', { name: 'Apply adjustment' }));
 
     await waitFor(() =>
