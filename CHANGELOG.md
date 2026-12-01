@@ -10,7 +10,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
-- The Meal Diary and meal editor use the same calendar with MacroMapper’s mineral and cream colors. The month and year menus support keyboard navigation on desktop and a compact layout on phones.
+- The Meal Diary and meal editor use the shared `Calendar` component with MacroMapper’s mineral and cream colors. The month and year menus support keyboard navigation on desktop and a compact layout on phones.
 
 ## 2026-11-29
 

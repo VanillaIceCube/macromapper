@@ -3,7 +3,7 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { format } from 'date-fns';
 import { renderWithProviders } from '../../test-helpers/utils';
-import AppDatePicker from './AppDatePicker';
+import Calendar from './Calendar';
 
 test('an outside click dismisses the calendar before the surrounding dialog', async () => {
   const user = userEvent.setup();
@@ -12,7 +12,7 @@ test('an outside click dismisses the calendar before the surrounding dialog', as
   renderWithProviders(
     <Dialog open onClose={onClose} slotProps={{ container: { 'data-testid': 'editor-backdrop' } }}>
       <DialogTitle>Edit task</DialogTitle>
-      <AppDatePicker value="2028-02-29" onChange={onChange} />
+      <Calendar value="2028-02-29" onChange={onChange} />
     </Dialog>,
   );
   await user.click(screen.getByRole('button', { name: 'Open date calendar' }));
@@ -30,7 +30,7 @@ test('an outside click dismisses the calendar before the surrounding dialog', as
 test('browses months without saving and selects a calendar day with the keyboard', async () => {
   const user = userEvent.setup();
   const onChange = vi.fn();
-  renderWithProviders(<AppDatePicker value="2028-02-29" onChange={onChange} />);
+  renderWithProviders(<Calendar value="2028-02-29" onChange={onChange} />);
   const open = screen.getByRole('button', { name: 'Open date calendar' });
   await user.click(open);
   expect(
@@ -51,7 +51,7 @@ test('browses months without saving and selects a calendar day with the keyboard
 test('browses month and year menus without saving until a day is chosen', async () => {
   const user = userEvent.setup();
   const onChange = vi.fn();
-  renderWithProviders(<AppDatePicker value="2028-02-29" onChange={onChange} />);
+  renderWithProviders(<Calendar value="2028-02-29" onChange={onChange} />);
   await user.click(screen.getByRole('button', { name: 'Open date calendar' }));
   const month = screen.getByRole('button', { name: 'Choose month, February' });
   await user.click(month);
@@ -75,7 +75,7 @@ test('browses month and year menus without saving until a day is chosen', async 
 test('Today uses the local calendar date and Clear date removes it', async () => {
   const user = userEvent.setup();
   const onChange = vi.fn();
-  renderWithProviders(<AppDatePicker value="2001-01-10" onChange={onChange} />);
+  renderWithProviders(<Calendar value="2001-01-10" onChange={onChange} />);
   const open = screen.getByRole('button', { name: 'Open date calendar' });
   await user.click(open);
   await user.click(screen.getByRole('button', { name: 'Today' }));
@@ -88,7 +88,7 @@ test('Today uses the local calendar date and Clear date removes it', async () =>
 test('opens a saved four-digit year with leading zeroes in its original century', async () => {
   const user = userEvent.setup();
   const onChange = vi.fn();
-  renderWithProviders(<AppDatePicker value="0099-12-30" onChange={onChange} />);
+  renderWithProviders(<Calendar value="0099-12-30" onChange={onChange} />);
   await user.click(screen.getByRole('button', { name: 'Open date calendar' }));
   const december = screen.getByRole('grid', { name: 'December 0099' });
   expect(december).toBeVisible();
@@ -102,7 +102,7 @@ test.each([
 ])('shows a full page of valid years at the %s boundary', async (year, edge) => {
   const user = userEvent.setup();
   renderWithProviders(
-    <AppDatePicker label="Meal date" value={year + '-01-01'} required onChange={vi.fn()} />,
+    <Calendar label="Meal date" value={year + '-01-01'} required onChange={vi.fn()} />,
   );
   await user.click(screen.getByRole('button', { name: 'Open meal date calendar' }));
   expect(screen.queryByRole('button', { name: 'Clear date' })).not.toBeInTheDocument();

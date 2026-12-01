@@ -1,7 +1,7 @@
 import CalendarMonthOutlinedIcon from '@mui/icons-material/CalendarMonthOutlined';
 import { Button } from '@mui/material';
 import { usePickerContext } from '@mui/x-date-pickers/hooks';
-import AppDatePicker from '../app-core/AppDatePicker';
+import Calendar from '../app-core/Calendar';
 
 function DiaryDateButton({ date, caption }) {
   const { open, setOpen, triggerRef } = usePickerContext();
@@ -29,7 +29,7 @@ function DiaryDateButton({ date, caption }) {
 
 export default function DiaryDatePicker({ controlRef, date, label, onSelect }) {
   return (
-    <AppDatePicker
+    <Calendar
       label="Choose diary date"
       value={date}
       onChange={onSelect}

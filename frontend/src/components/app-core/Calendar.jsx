@@ -10,7 +10,7 @@ import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { MonthCalendar } from '@mui/x-date-pickers/MonthCalendar';
 import { YearCalendar } from '@mui/x-date-pickers/YearCalendar';
 import { addMonths, format, isSameMonth, parseISO, setYear } from 'date-fns';
-import styles from './AppDatePicker.module.css';
+import styles from './Calendar.module.css';
 
 const firstDate = parseISO('0001-01-01');
 const lastDate = parseISO('9999-12-31');
@@ -164,7 +164,7 @@ function CalendarHeader({ currentMonth, onMonthChange, labelId }) {
   );
 }
 
-export default function AppDatePicker({
+export default function Calendar({
   label = 'Date',
   value,
   onChange,

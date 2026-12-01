@@ -39,7 +39,7 @@ import {
   savedMealItemToEditableMealItem,
 } from '../../domain/meal-item';
 import { randomMealEstimateExample } from '../../mealEstimateExamples';
-import AppDatePicker from '../app-core/AppDatePicker';
+import Calendar from '../app-core/Calendar';
 import MealItemEditorRow from './MealItemEditorRow';
 import MealNutritionSummary from '../nutrition/MealNutritionSummary';
 import FoodCatalogPicker from './FoodCatalogPicker';
@@ -478,7 +478,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
                       required={Boolean(meal || proposalId)}
                       fullWidth
                     />
-                    <AppDatePicker
+                    <Calendar
                       label="Date"
                       value={entryDate}
                       onChange={setEntryDate}
