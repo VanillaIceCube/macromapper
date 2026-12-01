@@ -14,7 +14,7 @@ export default function MealFoodRow({
   food,
   mealTotals,
   portion,
-  renderControls,
+  controls,
   renderGrams,
   recipe = false,
   ingredientLink,
@@ -32,9 +32,7 @@ export default function MealFoodRow({
   );
   return (
     <>
-      <div
-        className={`meal-food-summary ${renderControls ? 'meal-food-editable' : 'meal-food-saved'}`}
-      >
+      <div className={`meal-food-summary ${controls ? 'meal-food-editable' : 'meal-food-saved'}`}>
         <div className="meal-item-row">
           <div className="meal-food-heading">
             <ButtonBase
@@ -42,8 +40,8 @@ export default function MealFoodRow({
               aria-label={`${open ? 'Hide' : 'Show'} ${recipe ? 'details' : 'macro breakdown'} for ${name}`}
               aria-controls={id}
               aria-expanded={open}
-              aria-description={renderControls ? `${calories} kcal` : undefined}
-              aria-describedby={renderControls ? undefined : `${id}-serving ${id}-calories`}
+              aria-description={controls ? `${calories} kcal` : undefined}
+              aria-describedby={controls ? undefined : `${id}-serving ${id}-calories`}
               onClick={() => setOpen((wasOpen) => !wasOpen)}
             >
               <Typography
@@ -54,9 +52,9 @@ export default function MealFoodRow({
                 {name}
               </Typography>
             </ButtonBase>
-            {renderControls && ingredientLink}
+            {controls && ingredientLink}
           </div>
-          {renderControls ? (
+          {controls ? (
             <>
               <ButtonBase
                 className="meal-edit-details"
@@ -67,7 +65,7 @@ export default function MealFoodRow({
               >
                 <ChevronRightIcon className="meal-food-chevron" />
               </ButtonBase>
-              {renderControls(open)}
+              {controls}
             </>
           ) : (
             <>
@@ -139,7 +137,7 @@ export default function MealFoodRow({
               />
             </div>
             <NutrientFooter
-              variant={recipe || renderControls ? 'recipe' : 'food'}
+              variant={recipe || controls ? 'recipe' : 'food'}
               values={food}
               label={`Additional food nutrients for ${name}`}
             />

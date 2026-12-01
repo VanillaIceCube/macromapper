@@ -550,9 +550,7 @@ describe('DiaryPage', () => {
     expect(within(addDialog).getByRole('region', { name: 'Meal macro breakdown' })).toBeVisible();
     expect(within(addDialog).getByLabelText('Calories for Apple')).toBeVisible();
     expect(within(addDialog).getByRole('button', { name: 'Remove Apple from meal' })).toBeVisible();
-    expect(
-      within(addDialog).queryByRole('button', { name: 'Remove Apple' }),
-    ).not.toBeInTheDocument();
+    expect(within(addDialog).getByRole('button', { name: 'Remove Apple' })).toBeVisible();
     await user.click(within(addDialog).getByRole('button', { name: 'Details for Apple' }));
     expect(within(addDialog).getByRole('spinbutton', { name: 'Protein for Apple' })).toBeVisible();
     expect(within(addDialog).getByRole('region', { name: 'Apple estimate details' })).toBeVisible();
@@ -1616,9 +1614,7 @@ describe('DiaryPage', () => {
     expect(
       within(dialog).getByRole('button', { name: 'Remove Carne Asada Taco from meal' }),
     ).toBeVisible();
-    expect(
-      within(dialog).queryByRole('button', { name: 'Remove Carne Asada Taco' }),
-    ).not.toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Remove Carne Asada Taco' })).toBeVisible();
     expect(within(dialog).queryByText('Corn tortilla')).not.toBeInTheDocument();
     await user.click(
       within(dialog).getByRole('button', {

@@ -177,7 +177,10 @@ describe('meal item food and portion presentation', () => {
     expect(screen.getByRole('spinbutton', { name: 'Calories for Wrap' })).toHaveValue(55);
     await user.click(screen.getByRole('button', { name: '2 ingredients in Wrap' }));
     await user.click(screen.getByRole('button', { name: '1 ingredient in Salsa' }));
-    await user.click(screen.getByRole('button', { name: 'Details for Tomato' }));
+    expect(screen.getByRole('button', { name: 'Details for Tomato' })).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
     await user.click(screen.getByRole('button', { name: 'Remove Tomato' }));
     expect(screen.getByRole('heading', { name: 'Wrap' })).toBeVisible();
     expect(screen.getByLabelText('Total calories for Wrap')).toHaveTextContent('40 kcal');

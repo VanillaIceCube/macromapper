@@ -89,8 +89,8 @@ historical nutrition snapshot.
 In the editor, the line beneath each food contains its quantity, available serving
 units, and calories. Choose a unit from the dropdown to apply its conversion.
 Select the ingredient count beside a recipe name to open its ingredients.
-The chevron at the right opens nutrition and estimate details and reveals a
-remove button beside the calories. Undo restores the last removed item to its place.
+The chevron at the right opens nutrition and estimate details. The trash button
+beside the calories removes the item. Undo restores it to its place.
 Select the protein, carbs, or fat value to edit an ingredient’s grams for the amount eaten. The
 breadcrumb starts at **Meal items**. Select that heading to return to the meal
 or choose an earlier recipe in the path. Narrow panels and deeper paths show

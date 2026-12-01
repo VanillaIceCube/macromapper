@@ -206,21 +206,16 @@
 .meal-portion-line {
   grid-area: fields;
   display: grid;
-  grid-template-columns: minmax(44px, 5ch) minmax(0, 1fr) minmax(70px, 9ch);
-  grid-auto-flow: column;
-  grid-auto-columns: max-content;
+  grid-template-columns: minmax(44px, 5ch) minmax(0, 1fr) minmax(70px, 9ch) max-content;
   align-items: center;
   gap: 6px;
-  padding: 0 6px 0 2px;
+  padding-inline-start: 2px;
   background: var(--page-background);
   border: 1px solid var(--atlas-border);
   border-radius: var(--atlas-radius-compact);
 }
 .meal-portion-line:focus-within {
   border-color: var(--atlas-forest);
-}
-.meal-portion-line:has(.meal-portion-remove) {
-  padding-inline-end: 0;
 }
 .meal-portion-line .meal-portion-remove {
   align-self: stretch;
@@ -289,7 +284,7 @@
 }
 @container meal-items (max-width: 300px) {
   .meal-portion-line {
-    grid-template-columns: 44px minmax(0, 1fr) 73px;
+    grid-template-columns: 44px minmax(0, 1fr) 73px max-content;
     gap: 3px;
   }
   .meal-editor .meal-portion-line .meal-portion-unit .MuiSelect-select {

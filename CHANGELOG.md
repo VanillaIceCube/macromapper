@@ -6,7 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
-- Open a recipe’s ingredients from the count beside its name in the editor or beside its portion in Meal Log. The editor keeps the details chevron at the right edge and shows Remove beside the calories when expanded. Undo restores the last removed food or ingredient. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+- Open a recipe’s ingredients from the count beside its name in the editor or beside its portion in Meal Log. The editor keeps the details chevron at the right edge and the trash button beside the calories on every food and ingredient row. Undo restores the last removed item. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 
 ### Fixed
 

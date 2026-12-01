@@ -132,7 +132,7 @@ function PortionNumber({
   );
 }
 
-function MealPortionFields({ food, onEditPortion, onPortionChange, onRemove, detailsOpen }) {
+function MealPortionFields({ food, onEditPortion, onPortionChange, onRemove }) {
   const { item, portionValues } = food;
   const amount = servingAmountValue(item);
   const options = displayedPortionOptions(item);
@@ -199,17 +199,15 @@ function MealPortionFields({ food, onEditPortion, onPortionChange, onRemove, det
         readOnly={cannotScale}
         onEditPortion={onEditPortion}
       />
-      {detailsOpen && (
-        <IconButton
-          className="meal-portion-remove"
-          size="small"
-          aria-label={'Remove ' + item.name}
-          title={'Remove ' + item.name}
-          onClick={() => onRemove(item)}
-        >
-          <DeleteOutlineIcon fontSize="small" />
-        </IconButton>
-      )}
+      <IconButton
+        className="meal-portion-remove"
+        size="small"
+        aria-label={'Remove ' + item.name}
+        title={'Remove ' + item.name}
+        onClick={() => onRemove(item)}
+      >
+        <DeleteOutlineIcon fontSize="small" />
+      </IconButton>
     </div>
   );
 }
@@ -232,7 +230,7 @@ function MealItemEditorRow({
       mealTotals={mealTotals}
       recipe={recipe}
       ingredientLink={ingredientLink}
-      renderControls={(open) => <MealPortionFields food={food} detailsOpen={open} {...actions} />}
+      controls={<MealPortionFields food={food} {...actions} />}
       renderGrams={
         editableGrams
           ? (key, label) => (
