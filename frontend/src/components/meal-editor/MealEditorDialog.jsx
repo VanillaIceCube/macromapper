@@ -47,7 +47,6 @@ import {
 import { randomMealEstimateExample } from '../../mealEstimateExamples';
 import MealItemEditorList from './MealItemEditorList';
 import MacroBalance from '../nutrition/MacroBalance';
-import MealItemsSection from '../nutrition/MealItemsSection';
 import NutrientFooter from '../nutrition/NutrientFooter';
 import NutritionSourceDetails from '../nutrition/NutritionSourceDetails';
 import { mealProvenanceLabel } from '../nutrition/nutritionPresentation';
@@ -442,22 +441,14 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
                   <MacroBalance values={nutrition} />
                   <NutrientFooter values={nutrition} label="Additional meal nutrients" />
                 </section>
-                <MealItemsSection>
-                  {items.length ? (
-                    <MealItemEditorList
-                      items={items}
-                      mealTotals={nutrition}
-                      onServings={changeServings}
-                      onPortionChange={changePortion}
-                      onNutrientChange={changeNutrient}
-                      onRemove={removeItem}
-                    />
-                  ) : (
-                    <Typography variant="body2" color="text.secondary" sx={{ py: 1 }}>
-                      No meal items yet
-                    </Typography>
-                  )}
-                </MealItemsSection>
+                <MealItemEditorList
+                  items={items}
+                  mealTotals={nutrition}
+                  onServings={changeServings}
+                  onPortionChange={changePortion}
+                  onNutrientChange={changeNutrient}
+                  onRemove={removeItem}
+                />
                 <section aria-label="Date, notes and AI adjustments" className="meal-editor-tools">
                   <div className="meal-editor-tool-actions">
                     <Button

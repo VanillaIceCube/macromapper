@@ -27,6 +27,8 @@ test('gives repeated foods independent disclosures and keeps portion controls in
     </>,
   );
   const [editor, saved] = screen.getAllByRole('button', { name: 'Show macro breakdown for Apple' });
+  expect(editor).toHaveAccessibleDescription('60 kcal');
+  expect(saved).toHaveAccessibleDescription(/one apple.*60 kcal/);
   expect(editor.getAttribute('aria-controls')).not.toBe(saved.getAttribute('aria-controls'));
   await user.click(screen.getByRole('button', { name: 'Change portion' }));
   expect(changePortion).toHaveBeenCalledOnce();
@@ -43,7 +45,7 @@ test('gives repeated foods independent disclosures and keeps portion controls in
   expect(fat.getAllByText('—')).toHaveLength(2);
 });
 
-test('keeps saved and editable food details visible on desktop', async () => {
+test('expands and collapses saved and editable food details independently on desktop', async () => {
   vi.stubGlobal('matchMedia', (query) =>
     Object.assign(new EventTarget(), { media: query, matches: query.includes('min-width:900px') }),
   );
@@ -51,23 +53,37 @@ test('keeps saved and editable food details visible on desktop', async () => {
   const changePortion = vi.fn();
   renderWithProviders(
     <>
-      <MealFoodRow {...props} controls={<button onClick={changePortion}>Change portion</button>} />
+      <MealFoodRow
+        {...props}
+        recipe
+        controls={<button onClick={changePortion}>Change portion</button>}
+      />
       <MealFoodRow {...props}>
         <span>Apple orchard</span>
       </MealFoodRow>
     </>,
   );
 
-  expect(screen.getAllByRole('button')).toEqual([
-    screen.getByRole('button', { name: 'Change portion' }),
-  ]);
-  for (const group of screen.getAllByRole('group', { name: 'Apple share of meal macros' })) {
-    expect(group).toBeVisible();
-  }
-  expect(screen.getAllByLabelText('Additional food nutrients for Apple')).toHaveLength(2);
+  const saved = screen.getByRole('button', { name: 'Show macro breakdown for Apple' });
+  const editor = screen.getByRole('button', { name: 'Show details for Apple' });
+  expect(saved).toHaveAttribute('aria-expanded', 'false');
+  expect(editor).toHaveAttribute('aria-expanded', 'false');
+  expect(screen.queryByText('Apple orchard')).not.toBeInTheDocument();
+  expect(screen.getAllByLabelText('Apple calories')).toHaveLength(2);
+
+  saved.focus();
+  await user.keyboard('{Enter}');
   expect(screen.getByText('Apple orchard')).toBeVisible();
+  expect(editor).toHaveAttribute('aria-expanded', 'false');
+  await user.keyboard(' ');
+  expect(saved).toHaveAttribute('aria-expanded', 'false');
+  expect(document.getElementById(saved.getAttribute('aria-controls'))).toHaveAttribute('inert');
+
+  await user.click(editor);
+  expect(screen.getByRole('group', { name: 'Apple macro quantities' })).toBeVisible();
   await user.click(screen.getByRole('button', { name: 'Change portion' }));
   expect(changePortion).toHaveBeenCalledOnce();
-  await user.click(screen.getAllByText('Apple')[0]);
-  for (const amount of screen.getAllByText('2 g')) expect(amount).toBeVisible();
+  expect(editor).toHaveAttribute('aria-expanded', 'true');
+  await user.click(editor);
+  expect(editor).toHaveAttribute('aria-expanded', 'false');
 });

@@ -155,3 +155,30 @@ export function draftItemContributions(items, totalCalories, parentServings = 1)
   });
   return scaleCalorieContributions(rows, totalCalories);
 }
+
+export function savedItemContributions(items, totalCalories, parentServings) {
+  const rows = items.map((snapshot, index) => {
+    // Meal items store the amount eaten. Each ingredient snapshot is per base serving.
+    const servings =
+      parentServings === undefined ? snapshot.servings : parentServings * servingsValue(snapshot);
+    const scale = parentServings === undefined ? 1 : servings;
+    const amounts = nutrientArrayToValues(snapshot.nutrients);
+    const values = Object.fromEntries(
+      Object.entries(amounts).map(([key, amount]) => {
+        const value = finiteAmount(amount);
+        return [key, value === null ? null : value * scale];
+      }),
+    );
+    return {
+      item: {
+        ...snapshot,
+        key: snapshot.id ?? snapshot.food_version_id ?? snapshot.food_item_id ?? index,
+        name: snapshot.food_name,
+        components: snapshot.component_snapshot ?? snapshot.components ?? [],
+      },
+      consumedServings: servings,
+      ...values,
+    };
+  });
+  return scaleCalorieContributions(rows, totalCalories);
+}

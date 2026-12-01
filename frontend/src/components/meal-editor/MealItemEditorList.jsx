@@ -2,13 +2,10 @@ import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
-import ExpandLessIcon from '@mui/icons-material/ExpandLess';
-import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import InfoOutlinedIcon from '@mui/icons-material/InfoOutlined';
 import MoreVertIcon from '@mui/icons-material/MoreVert';
 import {
   Box,
-  Button,
   Collapse,
   IconButton,
   InputBase,
@@ -29,9 +26,9 @@ import {
 } from '../../domain/meal-item';
 import { NutritionCards } from '../nutrition/NutritionCards';
 import MealFoodRow from '../nutrition/MealFoodRow';
+import MealItemsSection from '../nutrition/MealItemsSection';
 import NutritionSourceDetails from '../nutrition/NutritionSourceDetails';
 import { draftFoodSourceLabel } from '../nutrition/nutritionPresentation';
-import { draftItemContributions, servingsValue } from '../../domain/nutrition';
 
 const researchLabels = {
   no_source_found: 'No matching nutrition source found',
@@ -40,37 +37,34 @@ const researchLabels = {
   not_recorded: 'Legacy evidence coverage was not recorded',
 };
 
-export default function MealItemEditorList({
-  items,
-  mealTotals,
-  parentServings = 1,
-  nested = false,
-  ...actions
-}) {
-  return draftItemContributions(items, mealTotals.calories, parentServings).map((food) => (
-    <MealItemEditorRow
-      key={food.item.key}
-      food={food}
-      mealTotals={mealTotals}
-      parentServings={parentServings}
-      nested={nested}
-      {...actions}
-    />
-  ));
+export default function MealItemEditorList({ items, mealTotals, ...actions }) {
+  return (
+    <MealItemsSection
+      items={items}
+      mealCalories={mealTotals.calories}
+      renderFood={(food, view) => (
+        <MealItemEditorRow food={food} mealTotals={mealTotals} {...view} {...actions} />
+      )}
+    >
+      <Typography variant="body2" color="text.secondary" sx={{ py: 1 }}>
+        No meal items yet
+      </Typography>
+    </MealItemsSection>
+  );
 }
 
 function MealItemEditorRow({
   food,
   mealTotals,
+  recipe,
+  ingredientLink,
   parentServings,
-  nested,
   onServings,
   onPortionChange,
   onNutrientChange,
   onRemove,
 }) {
   const { item, portionValues } = food;
-  const [componentsOpen, setComponentsOpen] = useState(false);
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [nutritionEditing, setNutritionEditing] = useState(false);
   const [actionsAnchorEl, setActionsAnchorEl] = useState(null);
@@ -98,222 +92,183 @@ function MealItemEditorRow({
   };
 
   return (
-    <Paper
-      elevation={0}
-      className="meal-item-entry"
-      sx={{
-        minWidth: 0,
-        bgcolor: 'transparent',
-        borderRadius: 0,
-        borderBottom: '1px solid var(--atlas-border)',
-        py: 0.75,
-        ...(nested && { borderLeft: '2px solid var(--atlas-border)', pl: 1 }),
-      }}
-    >
-      <Box>
-        <MealFoodRow
-          name={item.name}
-          food={food}
-          mealTotals={mealTotals}
-          calories={portionValues.calories}
-          portion={
-            options.length > 1 ? (
-              <Select
-                size="small"
-                variant="standard"
-                disableUnderline
-                value={activePortion.key}
-                inputProps={{ 'aria-label': 'Unit' }}
-                onChange={(event) => onPortionChange(item.key, event.target.value)}
-                sx={{
-                  minWidth: 0,
-                  maxWidth: '100%',
-                  fontSize: '.8125rem',
-                  color: 'inherit',
-                  '& .MuiSelect-select': {
-                    minHeight: 44,
-                    display: 'flex',
-                    alignItems: 'center',
-                    py: 0,
-                  },
-                }}
-              >
-                {options.map((option) => (
-                  <MenuItem key={option.key || option.label} value={option.key || 'base'}>
-                    {portionOptionLabel(option)}
-                  </MenuItem>
-                ))}
-              </Select>
-            ) : (
-              portionOptionLabel(activePortion)
-            )
-          }
-          controls={
-            <>
-              <Box role="group" aria-label={`Portion of ${item.name}`} className="meal-quantity">
-                <IconButton
-                  size="small"
-                  aria-label={`Decrease servings of ${item.name}`}
-                  onClick={() => stepQuantity(-0.5)}
-                  disabled={!(Number(amount) > 0)}
-                >
-                  <RemoveIcon fontSize="inherit" />
-                </IconButton>
-                <InputBase
-                  type="number"
-                  value={amount}
-                  onChange={(event) => onServings(item.key, event.target.value, item)}
-                  slotProps={{
-                    input: { min: 0, step: 'any', 'aria-label': 'Count', inputMode: 'decimal' },
-                  }}
-                />
-                <IconButton
-                  size="small"
-                  aria-label={`Increase servings of ${item.name}`}
-                  onClick={() => stepQuantity(0.5)}
-                >
-                  <AddIcon fontSize="inherit" />
-                </IconButton>
-              </Box>
-              <Stack direction="row" className="meal-item-actions">
-                <IconButton
-                  size="small"
-                  aria-label={`More actions for ${item.name}`}
-                  aria-haspopup="menu"
-                  aria-expanded={Boolean(actionsAnchorEl)}
-                  onClick={(event) => setActionsAnchorEl(event.currentTarget)}
-                >
-                  <MoreVertIcon fontSize="small" />
-                </IconButton>
-                <Menu
-                  anchorEl={actionsAnchorEl}
-                  open={Boolean(actionsAnchorEl)}
-                  onClose={() => setActionsAnchorEl(null)}
-                  slotProps={{ list: { 'aria-label': `Actions for ${item.name}` } }}
-                >
-                  {hasDetails && (
-                    <MenuItem
-                      aria-label={`${detailsOpen ? 'Hide' : 'Show'} estimate details for ${item.name}`}
-                      onClick={() => {
-                        setDetailsOpen((current) => !current);
-                        setActionsAnchorEl(null);
-                      }}
-                    >
-                      <InfoOutlinedIcon fontSize="small" sx={{ mr: 1.25 }} />
-                      {detailsOpen ? 'Hide details' : 'Estimate details'}
-                    </MenuItem>
-                  )}
-                  <MenuItem
-                    aria-label={`${nutritionEditing ? 'Finish editing' : 'Edit'} nutrition for ${item.name}`}
-                    selected={nutritionEditing}
-                    onClick={() => {
-                      setNutritionEditing((current) => !current);
-                      setActionsAnchorEl(null);
-                    }}
-                  >
-                    <EditOutlinedIcon fontSize="small" sx={{ mr: 1.25 }} />
-                    {nutritionEditing ? 'Finish editing' : 'Edit nutrition'}
-                  </MenuItem>
-                  <MenuItem
-                    aria-label={`remove ${item.name}`}
-                    onClick={() => {
-                      setActionsAnchorEl(null);
-                      onRemove(item.key);
-                    }}
-                    sx={{ color: 'error.main' }}
-                  >
-                    <DeleteOutlineIcon fontSize="small" sx={{ mr: 1.25 }} />
-                    Remove
-                  </MenuItem>
-                </Menu>
-              </Stack>
-            </>
-          }
-        >
-          {!detailsOpen && sourceDetails}
-        </MealFoodRow>
-        {nutritionEditing && (
-          <Box sx={{ py: 1 }}>
-            <NutritionCards
-              values={portionValues}
-              ariaLabel={`${item.name} macro values`}
-              itemName={item.name}
-              editableNutrientKeys={item.components?.length ? ['calories'] : undefined}
-              compact
-              onNutrientChange={(key, value) => onNutrientChange(item.key, key, value)}
-            />
-          </Box>
-        )}
-        {!!item.components?.length && (
-          <Button
-            size="small"
-            color="inherit"
-            aria-label={`${componentsOpen ? 'Collapse' : 'Expand'} components for ${item.name}`}
-            aria-expanded={componentsOpen}
-            endIcon={componentsOpen ? <ExpandLessIcon /> : <ExpandMoreIcon />}
-            onClick={() => setComponentsOpen((current) => !current)}
-            sx={{ px: 0.5, color: 'text.secondary' }}
-          >
-            {item.components.length} {item.components.length === 1 ? 'ingredient' : 'ingredients'}
-          </Button>
-        )}
-        {hasDetails && (
-          <Collapse in={detailsOpen} unmountOnExit>
-            <Paper
-              role="region"
-              aria-label={`${item.name} estimate details`}
-              elevation={0}
-              sx={{ mt: 0.5, p: 0.75, border: '1px solid var(--atlas-border)' }}
+    <Box className="meal-item-entry">
+      <MealFoodRow
+        name={item.name}
+        food={food}
+        mealTotals={mealTotals}
+        recipe={recipe}
+        ingredientLink={ingredientLink}
+        portion={
+          options.length > 1 ? (
+            <Select
+              size="small"
+              variant="standard"
+              disableUnderline
+              value={activePortion.key}
+              inputProps={{ 'aria-label': 'Unit' }}
+              onChange={(event) => onPortionChange(item.key, event.target.value)}
+              sx={{
+                minWidth: 0,
+                maxWidth: '100%',
+                fontSize: '.8125rem',
+                color: 'inherit',
+                '& .MuiSelect-select': {
+                  minHeight: 44,
+                  display: 'flex',
+                  alignItems: 'center',
+                  py: 0,
+                },
+              }}
             >
-              {detailsOpen && sourceDetails}
-              {item.evidence?.status === 'source_backed_ai_components' && (
-                <Typography variant="caption">
-                  Official source for parent; components estimated by AI.
-                </Typography>
-              )}
-              {researchLabels[item.evidence?.research_status] && (
-                <Typography variant="caption" role="status">
-                  {researchLabels[item.evidence.research_status]}
-                </Typography>
-              )}
-              {item.evidence?.confidence && (
-                <Typography variant="caption">
-                  Model confidence describes estimation, not source verification.
-                  {item.evidence.confidence.combined != null &&
-                    ` Combined confidence: ${Math.round(item.evidence.confidence.combined * 100)}% (weakest dependency).`}
-                </Typography>
-              )}
-              {Object.entries(item.evidence?.nutrients || {}).map(([nutrient, coverage]) => (
-                <Typography variant="caption" key={nutrient}>
-                  {nutrient}:{' '}
-                  {coverage.status === 'official_verified'
-                    ? 'Official source verified'
-                    : 'Estimated; not source verified'}
-                </Typography>
+              {options.map((option) => (
+                <MenuItem key={option.key || option.label} value={option.key || 'base'}>
+                  {portionOptionLabel(option)}
+                </MenuItem>
               ))}
-            </Paper>
-          </Collapse>
-        )}
-        {!!item.components?.length && (
-          <Collapse in={componentsOpen} unmountOnExit>
-            <Stack spacing={0.75} sx={{ mt: 0.85 }}>
-              <Typography variant="caption" sx={{ color: 'var(--muted-text)' }}>
-                Ingredients shown per full portion; totals above reflect the amount eaten.
-              </Typography>
-              <MealItemEditorList
-                items={item.components}
-                mealTotals={mealTotals}
-                parentServings={parentServings * servingsValue(item)}
-                nested
-                onServings={onServings}
-                onPortionChange={onPortionChange}
-                onNutrientChange={onNutrientChange}
-                onRemove={onRemove}
+            </Select>
+          ) : (
+            portionOptionLabel(activePortion)
+          )
+        }
+        controls={
+          <>
+            <Box role="group" aria-label={`Portion of ${item.name}`} className="meal-quantity">
+              <IconButton
+                size="small"
+                aria-label={`Decrease servings of ${item.name}`}
+                onClick={() => stepQuantity(-0.5)}
+                disabled={!(Number(amount) > 0)}
+              >
+                <RemoveIcon fontSize="inherit" />
+              </IconButton>
+              <InputBase
+                type="number"
+                value={amount}
+                onChange={(event) => onServings(item.key, event.target.value, item)}
+                slotProps={{
+                  input: { min: 0, step: 'any', 'aria-label': 'Count', inputMode: 'decimal' },
+                }}
               />
+              <IconButton
+                size="small"
+                aria-label={`Increase servings of ${item.name}`}
+                onClick={() => stepQuantity(0.5)}
+              >
+                <AddIcon fontSize="inherit" />
+              </IconButton>
+            </Box>
+            <Stack direction="row" className="meal-item-actions">
+              <IconButton
+                size="small"
+                aria-label={`More actions for ${item.name}`}
+                aria-haspopup="menu"
+                aria-expanded={Boolean(actionsAnchorEl)}
+                onClick={(event) => setActionsAnchorEl(event.currentTarget)}
+              >
+                <MoreVertIcon fontSize="small" />
+              </IconButton>
+              <Menu
+                anchorEl={actionsAnchorEl}
+                open={Boolean(actionsAnchorEl)}
+                onClose={() => setActionsAnchorEl(null)}
+                slotProps={{ list: { 'aria-label': `Actions for ${item.name}` } }}
+              >
+                {hasDetails && (
+                  <MenuItem
+                    aria-label={`${detailsOpen ? 'Hide' : 'Show'} estimate details for ${item.name}`}
+                    onClick={() => {
+                      setDetailsOpen((current) => !current);
+                      setActionsAnchorEl(null);
+                    }}
+                  >
+                    <InfoOutlinedIcon fontSize="small" sx={{ mr: 1.25 }} />
+                    {detailsOpen ? 'Hide details' : 'Estimate details'}
+                  </MenuItem>
+                )}
+                <MenuItem
+                  aria-label={`${nutritionEditing ? 'Finish editing' : 'Edit'} nutrition for ${item.name}`}
+                  selected={nutritionEditing}
+                  onClick={() => {
+                    setNutritionEditing((current) => !current);
+                    setActionsAnchorEl(null);
+                  }}
+                >
+                  <EditOutlinedIcon fontSize="small" sx={{ mr: 1.25 }} />
+                  {nutritionEditing ? 'Finish editing' : 'Edit nutrition'}
+                </MenuItem>
+                <MenuItem
+                  aria-label={`remove ${item.name}`}
+                  onClick={() => {
+                    setActionsAnchorEl(null);
+                    onRemove(item.key);
+                  }}
+                  sx={{ color: 'error.main' }}
+                >
+                  <DeleteOutlineIcon fontSize="small" sx={{ mr: 1.25 }} />
+                  Remove
+                </MenuItem>
+              </Menu>
             </Stack>
-          </Collapse>
+          </>
+        }
+      >
+        {parentServings !== 1 && (
+          <Typography variant="caption" color="text.secondary">
+            Ingredient portions are for one full recipe. Nutrition details reflect the amount eaten.
+          </Typography>
         )}
-      </Box>
-    </Paper>
+        {!detailsOpen && sourceDetails}
+      </MealFoodRow>
+      {nutritionEditing && (
+        <Box sx={{ py: 1 }}>
+          <NutritionCards
+            values={portionValues}
+            ariaLabel={`${item.name} macro values`}
+            itemName={item.name}
+            editableNutrientKeys={item.components?.length ? ['calories'] : undefined}
+            compact
+            onNutrientChange={(key, value) => onNutrientChange(item.key, key, value)}
+          />
+        </Box>
+      )}
+      {hasDetails && (
+        <Collapse in={detailsOpen} unmountOnExit>
+          <Paper
+            role="region"
+            aria-label={`${item.name} estimate details`}
+            elevation={0}
+            sx={{ mt: 0.5, p: 0.75, border: '1px solid var(--atlas-border)' }}
+          >
+            {detailsOpen && sourceDetails}
+            {item.evidence?.status === 'source_backed_ai_components' && (
+              <Typography variant="caption">
+                Official source for parent; components estimated by AI.
+              </Typography>
+            )}
+            {researchLabels[item.evidence?.research_status] && (
+              <Typography variant="caption" role="status">
+                {researchLabels[item.evidence.research_status]}
+              </Typography>
+            )}
+            {item.evidence?.confidence && (
+              <Typography variant="caption">
+                Model confidence describes estimation, not source verification.
+                {item.evidence.confidence.combined != null &&
+                  ` Combined confidence: ${Math.round(item.evidence.confidence.combined * 100)}% (weakest dependency).`}
+              </Typography>
+            )}
+            {Object.entries(item.evidence?.nutrients || {}).map(([nutrient, coverage]) => (
+              <Typography variant="caption" key={nutrient}>
+                {nutrient}:{' '}
+                {coverage.status === 'official_verified'
+                  ? 'Official source verified'
+                  : 'Estimated; not source verified'}
+              </Typography>
+            ))}
+          </Paper>
+        </Collapse>
+      )}
+    </Box>
   );
 }

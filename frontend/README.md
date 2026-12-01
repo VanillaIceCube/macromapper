@@ -86,7 +86,13 @@ the displayed amount while preserving the consumed weight. Foods without natural
 size definitions keep their declared serving and available weight/volume options.
 Selected portions survive proposal review and saved-meal editing alongside the
 historical nutrition snapshot.
-Composite ingredient rows show the amounts for one full portion. The parent
+Select the ingredient count beside a recipe’s portion to see its immediate ingredients.
+Open Details on the recipe row for its combined nutrition and sources. The
+breadcrumb starts at **Meal items**. Select that heading to return to the meal
+or choose an earlier recipe in the path. Narrow panels and deeper paths show
+earlier recipes in the ellipsis menu.
+Meal Log shows the portion eaten from the saved snapshot. In the editor,
+ingredient portion controls show the amounts for one full recipe. The parent
 count records the fraction eaten, and scales the composite total once; it does
 not rewrite recipe ingredients or separately added foods. AI hierarchy corrections
 replace the displayed tree with the validated response, keeping ingredient
@@ -231,6 +237,7 @@ or medical interpretation.
   estimates.
 - Call saved records “meal items” in the interface. Reserve component language
   for the optional ingredient breakdown within a composite food.
+- Show the meal total beside the Meal items heading. Opening a recipe shows the calories from its food row in the same spot. Returning to an earlier breadcrumb restores that level’s calories. Show the meal’s overall split in Macro Balance and the individual macro bars beneath each food. Align food calories and Details on the right. Animate changes in ingredient list height, respecting reduced motion.
 
 Diary reads ignore obsolete responses after the date changes or the page unmounts.
 Network failures release loading, save and estimation controls, retain draft input,

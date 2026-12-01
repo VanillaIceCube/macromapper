@@ -5,38 +5,120 @@
 .meal-item-row {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
+  grid-template-areas: 'name energy energy' 'serving serving details';
+  align-content: center;
   align-items: center;
-  gap: 2px;
+  column-gap: 4px;
+  min-height: 44px;
   margin-bottom: 6px;
 }
-.meal-item-description {
-  min-width: 0;
+.meal-food-editable {
+  container-type: inline-size;
+}
+.meal-food-editable .meal-item-row {
+  grid-template-columns: minmax(0, 1fr) auto auto auto;
+  grid-template-areas: 'name quantity actions readout' 'serving quantity actions readout';
+  column-gap: 8px;
 }
 .meal-food-summary .meal-item-name {
   position: static;
-  display: inline-flex;
-  gap: 3px;
-  justify-content: start;
+  grid-area: name;
+  justify-self: start;
   min-width: 0;
-  min-height: 44px;
   text-align: start;
   border-radius: 4px;
 }
-.meal-item-name .MuiSvgIcon-root {
-  flex: none;
-  color: var(--muted-text);
-  transition: transform 200ms ease;
-}
-.meal-item-name[aria-expanded='true'] .MuiSvgIcon-root {
-  transform: rotate(90deg);
-}
 .meal-food-summary .meal-item-serving {
+  grid-area: serving;
+  min-width: 0;
   align-items: center;
   flex-wrap: wrap;
   color: var(--muted-text);
 }
-.meal-item-name + .meal-item-serving {
-  padding-inline-start: 18px;
+.meal-item-row .meal-item-serving:has(.meal-ingredient-link) {
+  flex-wrap: nowrap;
+}
+.meal-item-serving .meal-ingredient-link {
+  position: relative;
+  z-index: 2;
+  flex: none;
+  gap: 2px;
+  min-height: 28px;
+  border-radius: 4px;
+  color: var(--atlas-forest-dark);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.meal-ingredient-link > span[aria-hidden] {
+  margin-inline-end: 3px;
+  color: var(--muted-text);
+}
+.meal-ingredient-link.Mui-focusVisible {
+  outline: 2px solid var(--atlas-forest);
+  outline-offset: 2px;
+}
+.meal-item-readout {
+  grid-area: readout;
+  display: grid;
+  justify-items: end;
+  white-space: nowrap;
+}
+.meal-food-detail-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--atlas-forest-dark);
+  font-size: 0.75rem;
+}
+.meal-food-saved .meal-item-readout {
+  display: contents;
+}
+.meal-food-saved .meal-item-readout .numeric-data {
+  grid-area: energy;
+  justify-self: end;
+}
+.meal-food-saved .meal-food-detail-action {
+  grid-area: details;
+  justify-self: end;
+}
+.meal-items-section .meal-food-chevron,
+.meal-food-detail-action .meal-food-chevron {
+  font-size: 1rem;
+  flex: none;
+}
+.meal-item-readout .meal-food-chevron {
+  transition: transform 200ms ease;
+}
+.meal-item-name[aria-expanded='true'] ~ .meal-item-readout .meal-food-chevron {
+  transform: rotate(90deg);
+}
+.meal-food-editable .meal-quantity {
+  grid-area: quantity;
+}
+.meal-food-editable .meal-item-actions {
+  grid-area: actions;
+}
+@container (max-width: 430px) {
+  .meal-food-editable .meal-item-row {
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: 'name name readout' 'serving quantity actions';
+    row-gap: 4px;
+  }
+  .meal-food-editable .meal-item-actions {
+    justify-self: end;
+  }
+}
+@container (max-width: 360px) {
+  .meal-food-editable .meal-item-row:has(.meal-ingredient-link) {
+    grid-template-areas: 'name name readout' 'serving serving readout' '. quantity actions';
+  }
+}
+@media (pointer: coarse), (max-width: 599.95px) {
+  .meal-item-serving .meal-ingredient-link {
+    min-height: 44px;
+  }
 }
 .meal-item-share {
   padding-inline-start: 5px;
@@ -51,13 +133,11 @@
   border-inline-start: 2px solid var(--atlas-border-strong);
   border-radius: var(--atlas-radius-compact);
 }
+.meal-recipe-facts {
+  background: var(--atlas-forest-soft);
+  border-inline-start: 0;
+}
 
-.meal-food-saved .meal-item-row {
-  display: block;
-}
-.meal-food-saved .meal-item-name {
-  min-height: 30px;
-}
 .meal-food-summary .meal-item-name::after {
   content: '';
   position: absolute;
@@ -70,7 +150,7 @@
   outline-offset: 2px;
 }
 /* Keep the portion selector and editing controls above the row's stretched button. */
-.meal-food-editable .meal-item-row > :not(.meal-item-description),
+.meal-food-editable :is(.meal-quantity, .meal-item-actions),
 .meal-food-editable .meal-item-serving .MuiInputBase-root {
   position: relative;
   z-index: 2;
@@ -79,9 +159,13 @@
   .meal-food-saved:hover .meal-item-name {
     color: var(--atlas-forest-dark);
   }
+  .meal-ingredient-link:hover {
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
-  .meal-item-name .MuiSvgIcon-root {
+  .meal-item-readout .meal-food-chevron {
     transition: none;
   }
 }

@@ -56,6 +56,9 @@ export const NUTRIENT_FIELDS = nutrientDefinitions.map((field) => ({
 
 export const PRIMARY_NUTRIENT_FIELDS = NUTRIENT_FIELDS.filter((field) => field.primary);
 
+// Draft rows show the editable portion. Saved rows already contain the amount eaten.
+export const foodPortionCalories = (food) => (food.portionValues ?? food).calories;
+
 export const MACRO_CALORIE_FIELDS = macroDefinitions.map(({ key, caloriesPerGram }) => ({
   key,
   caloriesPerGram,

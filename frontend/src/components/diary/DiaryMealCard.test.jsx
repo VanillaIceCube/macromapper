@@ -19,6 +19,77 @@ const meal = {
   ],
 };
 
+test('keeps recipe totals and sources in Details and opens only immediate ingredients', async () => {
+  const user = userEvent.setup();
+  const savedFood = (id, name, servings, calories, protein) => ({
+    food_version_id: id,
+    food_name: name,
+    servings,
+    serving_label: 'one serving',
+    nutrients: [
+      { key: 'calories', amount: calories },
+      { key: 'protein', amount: protein },
+    ],
+    sources: [{ title: `${name} recipe sheet`, url: `https://example.com/recipes/${id}` }],
+  });
+  const wrap = {
+    ...savedFood(1, 'Breakfast wrap', '2', 534, 28),
+    component_snapshot: [
+      savedFood(2, 'Tortilla', '1', 140, 4),
+      {
+        ...savedFood(3, 'Filling', '0.5', 127, 9.7),
+        components: [savedFood(4, 'Egg', '2', 72, 6.3)],
+      },
+    ],
+  };
+  renderWithProviders(
+    <DiaryMealCard
+      meal={{ ...meal, items: [wrap, savedFood(5, 'Side salad', '1', 50, 2)] }}
+      mealNumber={1}
+      nutrients={{ calories: 584, protein: 30 }}
+    />,
+  );
+  await user.click(screen.getByRole('button', { name: 'Show details for Breakfast wrap' }));
+  expect(screen.getByLabelText('Total meal calories')).toHaveTextContent('584 kcal');
+  expect(screen.getByRole('link', { name: 'Breakfast wrap recipe sheet' })).toBeVisible();
+  expect(screen.getByLabelText('Breakfast wrap macro quantities')).toHaveTextContent('28 g');
+  expect(screen.queryByText('Tortilla')).not.toBeInTheDocument();
+  await user.click(screen.getByRole('button', { name: '2 ingredients in Breakfast wrap' }));
+  expect(screen.getByLabelText('Total calories for Breakfast wrap')).toHaveTextContent('534 kcal');
+  expect(screen.getByRole('heading', { name: 'Breakfast wrap' })).toHaveFocus();
+  expect(screen.queryByLabelText('Breakfast wrap calories')).not.toBeInTheDocument();
+  expect(screen.queryByText('2 ingredients')).not.toBeInTheDocument();
+  expect(screen.queryByText('Side salad')).not.toBeInTheDocument();
+  const ingredients = within(screen.getByRole('list', { name: 'Ingredients in Breakfast wrap' }));
+  expect(ingredients.getByLabelText('Tortilla calories')).toHaveTextContent('280 kcal');
+  expect(ingredients.getByLabelText('Filling calories')).toHaveTextContent('127 kcal');
+
+  await user.click(ingredients.getByRole('button', { name: 'Show details for Filling' }));
+  expect(screen.getByRole('link', { name: 'Filling recipe sheet' })).toHaveAttribute(
+    'href',
+    'https://example.com/recipes/3',
+  );
+  expect(
+    screen.queryByRole('link', { name: 'Breakfast wrap recipe sheet' }),
+  ).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Filling macro quantities')).toHaveTextContent('9.7 g');
+  await user.click(ingredients.getByRole('button', { name: '1 ingredient in Filling' }));
+  expect(screen.getByLabelText('Total calories for Filling')).toHaveTextContent('127 kcal');
+  expect(screen.queryByText('Tortilla')).not.toBeInTheDocument();
+  expect(screen.queryByLabelText('Filling calories')).not.toBeInTheDocument();
+  expect(screen.queryByRole('link', { name: 'Filling recipe sheet' })).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Egg calories')).toHaveTextContent('144 kcal');
+  const crumbs = within(screen.getByRole('navigation', { name: 'Recipe path' }));
+  await user.click(crumbs.getByRole('button', { name: 'Breakfast wrap' }));
+  expect(screen.getByText('Tortilla')).toBeVisible();
+  expect(screen.queryByLabelText('Egg calories')).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Total calories for Breakfast wrap')).toHaveTextContent('534 kcal');
+  await user.click(crumbs.getByRole('button', { name: 'Meal items' }));
+  expect(screen.getByLabelText('Total meal calories')).toHaveTextContent('584 kcal');
+  expect(screen.getByText('Side salad')).toBeVisible();
+  expect(screen.queryByText('Tortilla')).not.toBeInTheDocument();
+});
+
 test('shows a saved meal’s context and invokes edit and delete for that meal', async () => {
   const user = userEvent.setup();
   const onEdit = vi.fn();
@@ -152,7 +223,11 @@ test('opens just the selected meal on a phone and keeps its details reachable by
     breakfast.getByRole('img', { name: `Morning oats Macro Balance: ${split}` }),
   ).toBeVisible();
   expect(panel).toHaveAttribute('inert');
-  expect(breakfast.queryByRole('button', { name: 'edit Morning oats' })).not.toBeInTheDocument();
+  await user.click(breakfast.getByRole('button', { name: 'edit Morning oats' }));
+  expect(onEdit).toHaveBeenCalledTimes(2);
+  await user.click(breakfast.getByRole('button', { name: 'delete Morning oats' }));
+  expect(onDelete).toHaveBeenCalledTimes(2);
+  expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await waitFor(() => expect(panel).toBeEmptyDOMElement());
   expect(footer).toBeVisible();
 });

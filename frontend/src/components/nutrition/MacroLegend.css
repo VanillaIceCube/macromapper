@@ -36,6 +36,17 @@
 .macro-share {
   color: var(--muted-text);
 }
+.macro-legend-amounts {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.macro-legend-amounts > div {
+  display: block;
+}
+.macro-legend-amounts .macro-grams {
+  margin-block-start: 2px;
+  text-align: start;
+  font-size: 1rem;
+}
 .macro-legend-bars {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 12px;

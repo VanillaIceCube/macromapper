@@ -6,6 +6,7 @@ import {
   changeMealItemNutrient,
   changeMealItemPortion,
   changeMealItemServings,
+  removeMealItemFromTree,
 } from '../../domain/meal-item';
 import MealItemEditorList from './MealItemEditorList';
 import { mealNutrientValues } from '../../domain/nutrition';
@@ -40,7 +41,7 @@ function EditableRow({ initialItem, others = [] }) {
       onNutrientChange={(key, nutrient, value) =>
         setItems((current) => changeMealItemNutrient(current, key, nutrient, value))
       }
-      onRemove={vi.fn()}
+      onRemove={(key) => setItems((current) => removeMealItemFromTree(current, key))}
     />
   );
 }
@@ -54,6 +55,7 @@ describe('meal item food and portion presentation', () => {
     expect(screen.getByRole('spinbutton', { name: 'Count' })).toHaveValue(2);
     expect(screen.getByRole('combobox', { name: 'Unit' })).toHaveTextContent('Small');
     expect(within(screen.getByLabelText('Red apple calories')).getByText('160')).toBeVisible();
+    expect(screen.getByLabelText('Total meal calories')).toHaveTextContent('160 kcal');
 
     await user.click(screen.getByRole('combobox', { name: 'Unit' }));
     await user.click(screen.getByRole('option', { name: 'Medium' }));
@@ -64,6 +66,7 @@ describe('meal item food and portion presentation', () => {
     await user.click(screen.getByRole('option', { name: 'Large' }));
     expect(screen.getByRole('spinbutton', { name: 'Count' })).toHaveValue(2);
     expect(within(screen.getByLabelText('Red apple calories')).getByText('240')).toBeVisible();
+    expect(screen.getByLabelText('Total meal calories')).toHaveTextContent('240 kcal');
     expect(screen.getByText('Red apple')).toBeVisible();
   });
 
@@ -88,18 +91,18 @@ describe('meal item food and portion presentation', () => {
     );
 
     expect(within(screen.getByLabelText('Chilaquiles calories')).getByText('180')).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Expand components for Chilaquiles' }));
+    await user.click(screen.getByRole('button', { name: '1 ingredient in Chilaquiles' }));
+    expect(screen.queryByLabelText('Chilaquiles calories')).not.toBeInTheDocument();
+    expect(screen.queryByText('1 ingredient')).not.toBeInTheDocument();
+    expect(within(screen.getByLabelText('Tomato calories')).getByText('240')).toBeVisible();
+    expect(screen.getByRole('spinbutton', { name: 'Count' })).toHaveValue(3);
+
+    await user.click(screen.getByRole('button', { name: 'Show details for Tomato' }));
     expect(
       screen.getByText(
-        'Ingredients shown per full portion; totals above reflect the amount eaten.',
+        'Ingredient portions are for one full recipe. Nutrition details reflect the amount eaten.',
       ),
     ).toBeVisible();
-    expect(within(screen.getByLabelText('Tomato calories')).getByText('240')).toBeVisible();
-    expect(
-      screen.getAllByRole('spinbutton', { name: 'Count' }).map((field) => field.value),
-    ).toEqual(['0.75', '3']);
-
-    await user.click(screen.getByRole('button', { name: 'Show macro breakdown for Tomato' }));
     const nutrients = within(screen.getByLabelText('Additional food nutrients for Tomato'));
     expect(nutrients.getByText('4.5 g')).toBeVisible();
     expect(nutrients.getByText('9 g')).toBeVisible();
@@ -109,7 +112,67 @@ describe('meal item food and portion presentation', () => {
     const ingredientCalories = screen.getByRole('spinbutton', { name: 'Calories for Tomato' });
     expect(ingredientCalories).toHaveValue(240);
     fireEvent.change(ingredientCalories, { target: { value: '200' } });
+    expect(screen.getByLabelText('Total calories for Chilaquiles')).toHaveTextContent('150 kcal');
+    await user.click(screen.getByRole('button', { name: 'Meal items' }));
+    expect(screen.getByRole('spinbutton', { name: 'Count' })).toHaveValue(0.75);
     expect(within(screen.getByLabelText('Chilaquiles calories')).getByText('150')).toBeVisible();
+  });
+
+  test('keeps nested edits and returns to the parent after the last ingredient is removed', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <EditableRow
+        initialItem={{
+          key: 'wrap',
+          name: 'Wrap',
+          servings: '0.5',
+          components: [
+            {
+              key: 'salsa',
+              name: 'Salsa',
+              servings: '1',
+              components: [
+                {
+                  key: 'tomato',
+                  name: 'Tomato',
+                  servings: '1',
+                  nutrients: { calories: 20, protein: 1 },
+                },
+              ],
+            },
+            { ...apple, name: 'Tortilla', key: 'tortilla', servings: '1' },
+          ],
+        }}
+        others={[{ ...apple, name: 'Side salad' }]}
+      />,
+    );
+    await user.click(screen.getByRole('button', { name: '2 ingredients in Wrap' }));
+    expect(screen.getByLabelText('Total calories for Wrap')).toHaveTextContent('50 kcal');
+    await user.click(screen.getByRole('button', { name: '1 ingredient in Salsa' }));
+    expect(screen.getByLabelText('Total calories for Salsa')).toHaveTextContent('20 kcal');
+    expect(screen.queryByText('Tortilla')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Increase servings of Tomato' }));
+    expect(screen.getByLabelText('Total calories for Salsa')).toHaveTextContent('30 kcal');
+    await user.click(screen.getByRole('button', { name: 'Wrap' }));
+    expect(screen.getByLabelText('Total calories for Wrap')).toHaveTextContent('55 kcal');
+    expect(screen.getByLabelText('Salsa calories')).toHaveTextContent('30 kcal');
+    await user.click(screen.getByRole('button', { name: 'Show details for Salsa' }));
+    expect(screen.getByLabelText('Salsa macro quantities')).toHaveTextContent('0.75 g');
+    await user.click(screen.getByRole('button', { name: 'Meal items' }));
+    expect(screen.getByLabelText('Wrap calories')).toHaveTextContent('55 kcal');
+    await user.click(screen.getByRole('button', { name: '2 ingredients in Wrap' }));
+    await user.click(screen.getByRole('button', { name: '1 ingredient in Salsa' }));
+    await user.click(screen.getByRole('button', { name: 'More actions for Tomato' }));
+    await user.click(screen.getByRole('menuitem', { name: 'remove Tomato' }));
+    expect(screen.getByRole('heading', { name: 'Wrap' })).toBeVisible();
+    expect(screen.getByLabelText('Total calories for Wrap')).toHaveTextContent('40 kcal');
+    expect(screen.getByRole('list', { name: 'Ingredients in Wrap' })).toHaveTextContent('Tortilla');
+    expect(screen.queryByRole('button', { name: '1 ingredient in Salsa' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'More actions for Salsa' }));
+    await user.click(screen.getByRole('menuitem', { name: 'remove Salsa' }));
+    await user.click(screen.getByRole('button', { name: 'Meal items' }));
+    expect(screen.getByLabelText('Wrap calories')).toHaveTextContent('40 kcal');
+    expect(screen.getByText('Side salad')).toBeVisible();
   });
 });
 
@@ -166,7 +229,7 @@ test('explains official parent, AI components, nutrient coverage and confidence 
     'href',
     'https://www.costco.com/nutrition',
   );
-  await userEvent.click(screen.getByRole('button', { name: 'Expand components for Costco Pizza' }));
+  await userEvent.click(screen.getByRole('button', { name: '1 ingredient in Costco Pizza' }));
   await details('Crust');
   expect(screen.getByText('AI Estimate')).toBeVisible();
 });

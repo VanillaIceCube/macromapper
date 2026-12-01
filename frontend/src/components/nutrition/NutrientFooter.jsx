@@ -44,8 +44,7 @@ export default function NutrientFooter({
   loading = false,
   variant = 'summary',
 }) {
-  const food = variant === 'food';
-  const nutrients = food ? foodNutrients : summaryNutrients;
+  const nutrients = variant === 'food' ? foodNutrients : summaryNutrients;
   return (
     <Box
       component="dl"
@@ -55,7 +54,13 @@ export default function NutrientFooter({
         display: 'grid',
         m: 0,
         borderTop: '1px solid var(--atlas-border)',
-        ...(food ? foodLayout : summaryLayout),
+        ...(variant === 'summary' ? summaryLayout : foodLayout),
+        ...(variant === 'recipe' && {
+          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+          '@container (max-width: 360px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
+          '@container (max-width: 245px)': { '& > div': { flexDirection: 'column' } },
+          '@container (min-width: 520px)': { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' },
+        }),
       }}
     >
       {nutrients.map(({ key, label: name, unit }) => {

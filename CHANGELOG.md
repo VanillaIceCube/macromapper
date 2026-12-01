@@ -2,6 +2,17 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-11-30
+
+### Added
+
+- Select the ingredient count beside a recipe’s portion in Meal Log or Map Your Meal to see its immediate ingredients. Select Details on the recipe row for its combined nutrition and sources. Use the breadcrumbs to return to the meal or an earlier recipe. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+
+### Changed
+
+- On desktop, select a food in Meal Log or Map Your Meal to expand its nutrition and sources. Portions, calories and macro bars stay visible when details are collapsed. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+- In Meal Log and Edit meal, opening a recipe shows its calories beside the breadcrumb. Choose an earlier recipe to see its calories or select “Meal items” to restore the meal total. Each food has its own macro bar, and Macro Balance shows the meal’s overall split. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+
 ## 2026-11-29
 
 ### Added
@@ -18,6 +29,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- On phones, edit or delete a meal beside its disclosure arrow. Read its daily calorie share and recorded confidence directly beneath the name. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 - Edit meal shows the meal’s provenance, provider and confidence beneath its name. Each food shows its own provenance, provider, confidence and saved source links with its nutrition details. The portion row shows the calorie count. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 - Meal Log and Edit meal group the foods inside a faint outline that matches Macro Balance. A full-width divider beneath “Meal items” separates the heading from the first food. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 - Meal Log and Map Your Meal show a macro bar beneath each food. Food detail panels have the same rounded corners as the Context box. On desktop, every food shows its macro shares, fiber, sugar and cholesterol. On smaller screens, tap a food to see those details. Saved foods also show their recorded provider, provenance and confidence. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)

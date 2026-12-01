@@ -6,6 +6,7 @@ import { formatNutritionAmount, formatNutritionShare } from '../../utils/nutriti
 import MacroCalorieBar from './MacroCalorieBar';
 import MacroLegend from './MacroLegend';
 import NutrientFooter from './NutrientFooter';
+import { foodPortionCalories } from './nutritionPresentation';
 import './MealFoodRow.css';
 
 export default function MealFoodRow({
@@ -13,79 +14,72 @@ export default function MealFoodRow({
   food,
   mealTotals,
   portion,
-  calories = food.calories,
   controls,
+  recipe = false,
+  ingredientLink,
   children,
 }) {
   const id = useId();
   const [open, setOpen] = useState(false);
-  const desktop = useMediaQuery((theme) => theme.breakpoints.up('md'));
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const showDetails = desktop || open;
   const share = formatNutritionShare(food.percentage);
-  const title = (
-    <Typography
-      component="span"
-      variant="body2"
-      sx={{ display: 'block', fontWeight: 750, lineHeight: 1.35, overflowWrap: 'anywhere' }}
-    >
-      {name}
-    </Typography>
-  );
   return (
     <>
       <div className={`meal-food-summary ${controls ? 'meal-food-editable' : 'meal-food-saved'}`}>
         <div className="meal-item-row">
-          <div className="meal-item-description">
-            {desktop ? (
-              title
-            ) : (
-              <ButtonBase
-                className="meal-item-name"
-                aria-label={`${open ? 'Hide' : 'Show'} macro breakdown for ${name}`}
-                aria-controls={id}
-                aria-expanded={open}
-                aria-describedby={controls ? undefined : `${id}-serving`}
-                onClick={() => setOpen((current) => !current)}
-              >
-                <ChevronRightIcon fontSize="inherit" />
-                {title}
-              </ButtonBase>
-            )}
-            <Stack
-              id={`${id}-serving`}
-              direction="row"
-              spacing={0.6}
-              useFlexGap
-              className="meal-item-serving"
+          <ButtonBase
+            className="meal-item-name"
+            aria-label={`${open ? 'Hide' : 'Show'} ${recipe ? 'details' : 'macro breakdown'} for ${name}`}
+            aria-controls={id}
+            aria-expanded={open}
+            aria-describedby={controls ? `${id}-calories` : `${id}-serving ${id}-calories`}
+            onClick={() => setOpen((wasOpen) => !wasOpen)}
+          >
+            <Typography
+              component="span"
+              variant="body2"
+              sx={{ fontWeight: 750, lineHeight: 1.35, overflowWrap: 'anywhere' }}
             >
-              <Box sx={{ typography: 'caption', minWidth: 0, overflowWrap: 'anywhere' }}>
-                {portion}
-              </Box>
-              <Typography variant="caption" aria-hidden>
-                ·
-              </Typography>
+              {name}
+            </Typography>
+          </ButtonBase>
+          <Stack
+            id={`${id}-serving`}
+            direction="row"
+            spacing={0.6}
+            useFlexGap
+            className="meal-item-serving"
+          >
+            <Box sx={{ typography: 'caption', minWidth: 0, overflowWrap: 'anywhere' }}>
+              {portion}
+            </Box>
+            {ingredientLink}
+            {!controls && !recipe && food.percentage != null && (
               <Typography
                 component="span"
                 variant="caption"
-                className="numeric-data"
-                aria-label={`${name} calories`}
+                className="numeric-data meal-item-share"
+                aria-label={`${share} of meal calories`}
               >
-                <span>{formatNutritionAmount(calories)}</span> kcal
+                {share}
               </Typography>
-              {!controls && food.percentage != null && (
-                <Typography
-                  component="span"
-                  variant="caption"
-                  className="numeric-data meal-item-share"
-                  aria-label={`${share} of meal calories`}
-                >
-                  {share}
-                </Typography>
-              )}
-            </Stack>
-          </div>
+            )}
+          </Stack>
           {controls}
+          <span className="meal-item-readout" aria-label={`${name} calories`}>
+            <Typography
+              id={`${id}-calories`}
+              component="span"
+              variant="body2"
+              className="numeric-data"
+              sx={{ fontWeight: 700 }}
+            >
+              <span>{formatNutritionAmount(foodPortionCalories(food))}</span> kcal
+            </Typography>
+            <span className="meal-food-detail-action" aria-hidden="true">
+              Details <ChevronRightIcon className="meal-food-chevron" />
+            </span>
+          </span>
         </div>
         <MacroCalorieBar
           name={name}
@@ -94,23 +88,30 @@ export default function MealFoodRow({
           height={5}
         />
       </div>
-      <div id={id} inert={!showDetails} aria-hidden={!showDetails || undefined}>
-        <Collapse in={showDetails} timeout={desktop || reduceMotion ? 0 : 'auto'} unmountOnExit>
-          <div className="meal-item-macros">
-            <div role="group" aria-label={`${name} share of meal macros`}>
+      <div id={id} inert={!open} aria-hidden={!open || undefined}>
+        <Collapse in={open} timeout={reduceMotion ? 0 : 'auto'} unmountOnExit>
+          <div className={recipe ? 'meal-item-macros meal-recipe-facts' : 'meal-item-macros'}>
+            <div
+              role="group"
+              aria-label={recipe ? `${name} macro quantities` : `${name} share of meal macros`}
+            >
               <MacroLegend
                 values={food}
-                percentages={Object.fromEntries(
-                  MACRO_CALORIE_FIELDS.map(({ key }) => [
-                    key,
-                    percentageOf(food[key], mealTotals[key]),
-                  ]),
-                )}
-                showBars
+                percentages={
+                  recipe
+                    ? undefined
+                    : Object.fromEntries(
+                        MACRO_CALORIE_FIELDS.map(({ key }) => [
+                          key,
+                          percentageOf(food[key], mealTotals[key]),
+                        ]),
+                      )
+                }
+                showBars={!recipe}
               />
             </div>
             <NutrientFooter
-              variant="food"
+              variant={recipe ? 'recipe' : 'food'}
               values={food}
               label={`Additional food nutrients for ${name}`}
             />

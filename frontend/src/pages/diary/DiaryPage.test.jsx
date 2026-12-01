@@ -1512,7 +1512,7 @@ describe('DiaryPage', () => {
       within(within(dialog).getByLabelText('Breaded tilapia calories')).getByText('460'),
     ).toBeVisible();
     await user.click(
-      within(dialog).getByRole('button', { name: 'Expand components for Breaded tilapia' }),
+      within(dialog).getByRole('button', { name: /ingredients? in Breaded tilapia$/ }),
     );
     expect(within(dialog).getAllByLabelText('Egg calories')).toHaveLength(1);
     expect(within(within(dialog).getByLabelText('Egg calories')).getByText('140')).toBeVisible();
@@ -1629,15 +1629,19 @@ describe('DiaryPage', () => {
     expect(within(dialog).queryByText('Corn tortilla')).not.toBeInTheDocument();
     await user.click(
       within(dialog).getByRole('button', {
-        name: 'Expand components for Carne Asada Taco',
+        name: /ingredients? in Carne Asada Taco$/,
       }),
     );
     expect(within(dialog).getByText('Corn tortilla')).toBeVisible();
+    const path = within(dialog).getByRole('navigation', { name: 'Recipe path' });
+    expect(within(path).getByRole('heading', { name: 'Carne Asada Taco' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     expect(
-      within(dialog).getByRole('button', {
-        name: 'Collapse components for Carne Asada Taco',
-      }),
-    ).toHaveAttribute('aria-expanded', 'true');
+      within(dialog).queryByRole('button', { name: 'More actions for Carne Asada Taco' }),
+    ).not.toBeInTheDocument();
+    await user.click(within(path).getByRole('button', { name: 'Meal items' }));
 
     await user.click(
       within(dialog).getByRole('button', { name: 'More actions for Carne Asada Taco' }),
@@ -1846,8 +1850,9 @@ describe('DiaryPage', () => {
     expect(
       within(within(dialog).getByLabelText('Breakfast Burrito calories')).getByText('650'),
     ).toBeVisible();
+    expect(within(dialog).getByRole('spinbutton', { name: 'Count' })).toBeEnabled();
     await user.click(
-      within(dialog).getByRole('button', { name: 'Expand components for Breakfast Burrito' }),
+      within(dialog).getByRole('button', { name: /ingredients? in Breakfast Burrito$/ }),
     );
     expect(
       within(within(dialog).getByLabelText('Flour tortilla calories')).getByText('200'),
@@ -1855,10 +1860,17 @@ describe('DiaryPage', () => {
     expect(
       within(within(dialog).getByLabelText('Egg and potato filling calories')).getByText('450'),
     ).toBeVisible();
-    const quantities = within(dialog).getAllByRole('spinbutton', { name: 'Count' });
-    expect(quantities[0]).toBeEnabled();
-    expect(quantities[1]).toBeEnabled();
-    expect(quantities[2]).toBeEnabled();
+    const ingredients = within(
+      within(dialog).getByRole('list', { name: 'Ingredients in Breakfast Burrito' }),
+    );
+    expect(ingredients.getAllByRole('spinbutton', { name: 'Count' })).toHaveLength(2);
+    for (const name of ['Flour tortilla', 'Egg and potato filling']) {
+      expect(
+        within(ingredients.getByRole('group', { name: `Portion of ${name}` })).getByRole(
+          'spinbutton',
+        ),
+      ).toBeEnabled();
+    }
     await user.click(
       within(dialog).getByRole('button', { name: 'More actions for Flour tortilla' }),
     );
@@ -1920,7 +1932,7 @@ describe('DiaryPage', () => {
     ).toBeVisible();
 
     await user.click(
-      within(dialog).getByRole('button', { name: 'Expand components for Avocado toast' }),
+      within(dialog).getByRole('button', { name: /ingredients? in Avocado toast$/ }),
     );
     expect(
       within(within(dialog).getByLabelText('Avocado calories')).getByText('160'),
