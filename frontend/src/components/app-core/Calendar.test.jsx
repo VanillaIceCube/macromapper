@@ -1,5 +1,5 @@
 import { Dialog, DialogTitle } from '@mui/material';
-import { screen } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { format } from 'date-fns';
 import { renderWithProviders } from '../../test-helpers/utils';
@@ -25,6 +25,38 @@ test('an outside click dismisses the calendar before the surrounding dialog', as
   expect(screen.getByRole('dialog', { name: 'Edit task' })).toBeVisible();
   await user.click(screen.getByTestId('editor-backdrop'));
   expect(onClose).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'backdropClick');
+});
+
+test('dismissing the phone calendar keeps the editor open and its date unchanged', async () => {
+  const user = userEvent.setup();
+  const onClose = vi.fn();
+  const onChange = vi.fn();
+  if (!window.matchMedia) {
+    vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: false }));
+  }
+  renderWithProviders(
+    <Dialog open onClose={onClose}>
+      <DialogTitle>Edit date</DialogTitle>
+      <Calendar label="Due date" value="2028-02-29" onChange={onChange} />
+    </Dialog>,
+  );
+  await user.click(screen.getByRole('button', { name: 'Open due date calendar' }));
+  const calendar = screen.getByRole('dialog', { name: 'Due date' });
+  expect(within(calendar).getByRole('gridcell', { selected: true })).toHaveAccessibleName(
+    'Tuesday, February 29, 2028',
+  );
+
+  const backdrop = calendar.parentElement;
+  if (import.meta.env.MODE === 'phone') {
+    const { commands, page } = await import('vitest/browser');
+    await commands.tapBackdrop(page.elementLocator(backdrop));
+  } else {
+    await user.pointer({ keys: '[TouchA]', target: backdrop });
+  }
+  await waitFor(() => expect(calendar).not.toBeInTheDocument());
+  expect(screen.getByRole('dialog', { name: 'Edit date' })).toBeVisible();
+  expect(onClose).not.toHaveBeenCalled();
+  expect(onChange).not.toHaveBeenCalled();
 });
 
 test('browses months without saving and selects a calendar day with the keyboard', async () => {

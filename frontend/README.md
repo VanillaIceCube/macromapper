@@ -244,6 +244,10 @@ npm run format:check
 npm run build
 ```
 
+The phone dismissal regression lives in `Calendar.test.jsx` and runs with `npm test`.
+To run the same case in touch-enabled Chromium, install it once with
+`npx playwright install chromium` and run `npm run test:browser`.
+
 ## 🛠️ Maintenance
 
 Use `package.json` for supported dependency ranges and `package-lock.json` for installed versions. Keep shared React dependencies aligned across the three apps and product-specific packages in their owning app. [Package manifest](package.json) · [Lockfile](package-lock.json)
