@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react';
-import { ClickAwayListener, IconButton } from '@mui/material';
+import { Backdrop, ClickAwayListener, IconButton } from '@mui/material';
 import CalendarTodayOutlined from '@mui/icons-material/CalendarTodayOutlined';
 import ChevronLeftRounded from '@mui/icons-material/ChevronLeftRounded';
 import ChevronRightRounded from '@mui/icons-material/ChevronRightRounded';
@@ -16,6 +16,17 @@ const firstDate = parseISO('0001-01-01');
 const lastDate = parseISO('9999-12-31');
 const yearsPerPage = 12;
 const lastYearPage = Math.floor((lastDate.getFullYear() - 1) / yearsPerPage);
+
+function CalendarPopperRoot({ ownerState, ...props }) {
+  return (
+    <>
+      {ownerState.open && (
+        <Backdrop open invisible data-testid="calendar-backdrop" sx={{ zIndex: 'modal' }} />
+      )}
+      <div {...props} />
+    </>
+  );
+}
 
 function CalendarHeader({ currentMonth, onMonthChange, labelId }) {
   const year = currentMonth.getFullYear();
@@ -203,7 +214,12 @@ export default function AppDatePicker({
           desktopPaper: { className: styles.calendar },
           mobilePaper: { className: styles.calendar, 'aria-label': label },
           dialog: { className: styles.mobileDialog },
-          popper: { placement: 'bottom-end', 'aria-label': label, ...(anchorEl && { anchorEl }) },
+          popper: {
+            slots: { root: CalendarPopperRoot },
+            placement: 'bottom-end',
+            'aria-label': label,
+            ...(anchorEl && { anchorEl }),
+          },
           actionBar: {
             className: styles.actions,
             actions: required ? ['today'] : ['today', 'clear'],

@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## 2026-11-30
 
+### Fixed
+
+- Clicking outside the meal date calendar keeps the meal editor and its draft open.
+
 ### Changed
 
 - The Meal Diary and meal editor use the same calendar with MacroMapper’s mineral and cream colors. The month and year menus support keyboard navigation on desktop and a compact layout on phones.

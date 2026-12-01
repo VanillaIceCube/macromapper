@@ -1,8 +1,31 @@
+import { Dialog, DialogTitle } from '@mui/material';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { format } from 'date-fns';
 import { renderWithProviders } from '../../test-helpers/utils';
 import AppDatePicker from './AppDatePicker';
+
+test('an outside click dismisses the calendar before the surrounding dialog', async () => {
+  const user = userEvent.setup();
+  const onClose = vi.fn();
+  const onChange = vi.fn();
+  renderWithProviders(
+    <Dialog open onClose={onClose} slotProps={{ container: { 'data-testid': 'editor-backdrop' } }}>
+      <DialogTitle>Edit task</DialogTitle>
+      <AppDatePicker value="2028-02-29" onChange={onChange} />
+    </Dialog>,
+  );
+  await user.click(screen.getByRole('button', { name: 'Open date calendar' }));
+
+  await user.click(screen.getByTestId('calendar-backdrop'));
+  expect(screen.queryByRole('grid')).not.toBeInTheDocument();
+  expect(onClose).not.toHaveBeenCalled();
+  expect(onChange).not.toHaveBeenCalled();
+
+  expect(screen.getByRole('dialog', { name: 'Edit task' })).toBeVisible();
+  await user.click(screen.getByTestId('editor-backdrop'));
+  expect(onClose).toHaveBeenCalledExactlyOnceWith(expect.anything(), 'backdropClick');
+});
 
 test('browses months without saving and selects a calendar day with the keyboard', async () => {
   const user = userEvent.setup();
