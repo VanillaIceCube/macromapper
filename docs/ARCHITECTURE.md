@@ -40,7 +40,8 @@ Within [components/](../frontend/src/components/), [pages/](../frontend/src/page
 
 | Location under `frontend/src/` | What belongs here |
 | --- | --- |
-| [components/app-core/](../frontend/src/components/app-core/) | Shared controls include the header, drawer, auth form, notifications menu, route boundary, navigation bridge and [date picker](../frontend/src/components/app-core/Calendar.jsx). The diary and meal editor use the same picker with MacroMapper’s theme. Check the template and sister app when changing shared behavior. |
+| [components/app-core/](../frontend/src/components/app-core/) | Shared controls include the header, drawer, auth form, notifications menu, route boundary, navigation bridge, [date picker](../frontend/src/components/app-core/Calendar.jsx), and [Settings dialog](../frontend/src/components/app-core/SettingsDialog.jsx). The diary and meal editor use the same picker with MacroMapper’s theme. Check the template and sister app when changing shared behavior. |
+| [components/app/](../frontend/src/components/app/) | [AppSettings](../frontend/src/components/app/AppSettings.jsx) loads account preferences and supplies the content of the Settings dialog. |
 | [components/diary/](../frontend/src/components/diary/) | Views of saved diary records, such as a meal card. |
 | [components/meal-editor/](../frontend/src/components/meal-editor/) | The manual and estimate review dialog, editable ingredient rows, catalog picker and search result cards. |
 | [components/nutrition/](../frontend/src/components/nutrition/) | Nutrition cards, charts, summaries, and their display labels, colors and provenance text in `nutritionPresentation.js`. |

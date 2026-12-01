@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-01
+
+### Changed
+
+- Settings uses the shared responsive dialog with MacroMapper’s theme. Account preferences load when the dialog opens.
+
 ## 2026-11-30
 
 ### Fixed

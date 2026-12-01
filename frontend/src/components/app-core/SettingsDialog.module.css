@@ -1,0 +1,90 @@
+.paper:global(.MuiDialog-paper) {
+  --inset: var(--atlas-mineral-soft);
+  --gutter: clamp(12px, 3.8vw, 22px);
+  --rule: var(--atlas-border);
+  box-sizing: border-box;
+  width: min(500px, calc(100% - 24px));
+  max-width: none;
+  max-height: calc(100dvh - 24px);
+  margin: 12px;
+  border: 1px solid var(--atlas-border-strong);
+  border-radius: var(--atlas-radius-prominent);
+  background: var(--surface-background);
+  color: var(--surface-text);
+  box-shadow:
+    0 3px 0 rgb(0 0 0 / 12%),
+    0 8px 22px rgb(0 0 0 / 16%);
+}
+
+.header {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 10px;
+  min-height: 64px;
+  margin-inline: var(--gutter);
+  border-bottom: 1px solid var(--rule);
+}
+
+.paper .title {
+  flex: 1;
+  padding: 0;
+  font-weight: 700;
+}
+
+.titleIcon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  background: var(--inset);
+}
+
+.header .headerButton {
+  width: 44px;
+  height: 44px;
+  color: inherit;
+}
+
+.scroll {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.frame {
+  overflow: clip;
+}
+
+.frame .content {
+  padding: 16px var(--gutter) 20px;
+}
+
+@media (max-width: 359px) {
+  .paper:global(.MuiDialog-paper) {
+    --gutter: 9px;
+    width: calc(100% - 12px);
+    margin-inline: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .frame {
+    transition: height 260ms cubic-bezier(0.2, 0, 0.2, 1);
+  }
+
+  .content > * {
+    animation: settings-enter 180ms ease-out both;
+  }
+}
+
+@keyframes settings-enter {
+  from {
+    opacity: 0.35;
+  }
+  to {
+    opacity: 1;
+  }
+}
