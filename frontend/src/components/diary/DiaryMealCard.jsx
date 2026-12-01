@@ -1,18 +1,20 @@
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import MoreHorizIcon from '@mui/icons-material/MoreHoriz';
 import {
   Box,
   ButtonBase,
   Chip,
   Collapse,
-  IconButton,
+  Menu,
+  MenuItem,
   Paper,
   Stack,
   Typography,
   useMediaQuery,
 } from '@mui/material';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import {
   portionOptionLabel,
   selectedPortion,
@@ -27,13 +29,86 @@ import {
   formatWholeNutritionAmount as formatWholeAmount,
 } from '../../utils/nutritionFormatting';
 import MealFoodRow from '../nutrition/MealFoodRow';
-import MealItemsSection from '../nutrition/MealItemsSection';
+import { MealItemsView, useMealItems } from '../nutrition/MealItemsSection';
 import MacroBalance from '../nutrition/MacroBalance';
 import { foodEvidenceLabel } from '../nutrition/nutritionPresentation';
 import NutrientFooter from '../nutrition/NutrientFooter';
 import NutritionSourceDetails from '../nutrition/NutritionSourceDetails';
 
 const mealContextText = (notes) => notes.replace(/^Estimated from:\s*/i, '').trim() || notes;
+
+function MealActions({ meal, onEdit, onDelete }) {
+  const [anchor, setAnchor] = useState(null);
+  const selectedActionRef = useRef(null);
+  const menuId = `meal-actions-${meal.id}`;
+
+  function selectAction(action) {
+    selectedActionRef.current = action;
+    setAnchor(null);
+  }
+
+  return (
+    <>
+      <ButtonBase
+        aria-label={`More actions for ${meal.name}`}
+        aria-haspopup="menu"
+        aria-expanded={Boolean(anchor)}
+        aria-controls={anchor ? menuId : undefined}
+        onClick={(event) => setAnchor(event.currentTarget)}
+        sx={{ position: 'relative', zIndex: 2 }}
+      >
+        <MoreHorizIcon />
+      </ButtonBase>
+      <Menu
+        anchorEl={anchor}
+        open={Boolean(anchor)}
+        onClose={() => setAnchor(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+        transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+        slotProps={{
+          transition: {
+            onExited: () => {
+              // Restore focus to More before the chosen dialog takes focus.
+              const action = selectedActionRef.current;
+              selectedActionRef.current = null;
+              action?.(meal);
+            },
+          },
+          list: {
+            id: menuId,
+            'aria-label': `Actions for ${meal.name}`,
+            dense: true,
+            sx: { p: 0.5 },
+          },
+          paper: {
+            elevation: 3,
+            sx: {
+              minWidth: 156,
+              border: '1px solid var(--atlas-border)',
+              borderRadius: 'var(--atlas-radius-surface)',
+              '& .MuiMenuItem-root': {
+                minHeight: 44,
+                gap: 1,
+                typography: 'body2',
+                borderRadius: 'var(--atlas-radius-compact)',
+              },
+            },
+          },
+        }}
+      >
+        <MenuItem onClick={() => selectAction(onEdit)}>
+          <EditOutlinedIcon fontSize="small" /> Edit meal
+        </MenuItem>
+        <MenuItem
+          onClick={() => selectAction(onDelete)}
+          sx={{ color: 'var(--atlas-persimmon-dark)' }}
+        >
+          <DeleteOutlineIcon fontSize="small" /> Delete meal
+        </MenuItem>
+      </Menu>
+    </>
+  );
+}
 
 export default function DiaryMealCard({
   meal,
@@ -46,6 +121,33 @@ export default function DiaryMealCard({
 }) {
   const [expanded, setExpanded] = useState(false);
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
+  const view = useMealItems(meal.items, nutrients.calories, savedItemContributions);
+  const [openRows, setOpenRows] = useState(() => new Set());
+  const rowKey = (item) => JSON.stringify([...view.path, item.key]);
+  const visibleKeys = view.rows.map(({ item }) => rowKey(item));
+  const allOpen = visibleKeys.length > 0 && visibleKeys.every((key) => openRows.has(key));
+  const listId = `meal-foods-${meal.id}`;
+
+  function setRowsOpen(keys, open) {
+    setOpenRows((previous) => {
+      const next = new Set(previous);
+      for (const key of keys) {
+        if (open) next.add(key);
+        else next.delete(key);
+      }
+      return next;
+    });
+  }
+
+  function toggleDetails() {
+    if (compact) {
+      if (expanded) view.setPath([]);
+      setExpanded(!expanded);
+    } else {
+      setRowsOpen(visibleKeys, !allOpen);
+    }
+  }
+
   const showDetails = !compact || expanded;
   const detailsId = `meal-details-${meal.id}`;
   const foodCount = `${meal.items.length} ${meal.items.length === 1 ? 'food' : 'foods'}`;
@@ -55,77 +157,6 @@ export default function DiaryMealCard({
       : `${formatWholeAmount(nutrients.calories)} kcal`;
   const dailyShare = percentageOf(nutrients.calories, dailyCalories);
   const mealConfidence = formatConfidenceScore(meal.confidence_score);
-  const badges = (
-    <Stack
-      direction="row"
-      spacing={0.75}
-      useFlexGap
-      sx={{
-        flexWrap: 'wrap',
-        ...(compact && { '& .MuiChip-label': { px: 0.5 } }),
-        mt: compact ? 0 : 1,
-        mb: compact ? 0.75 : 0,
-        '&:empty': { display: 'none' },
-      }}
-    >
-      {!compact && (
-        <Chip
-          size="small"
-          label={foodCount}
-          sx={{
-            bgcolor: 'var(--atlas-mineral-soft)',
-            color: 'var(--surface-text)',
-          }}
-        />
-      )}
-      {dailyShare !== null && (
-        <Chip
-          size="small"
-          label={`${formatNutritionShare(dailyShare)} of daily ${compact ? 'kcal' : 'calories'}`}
-          sx={{
-            bgcolor: 'var(--atlas-persimmon-soft)',
-            color: 'var(--atlas-persimmon-dark)',
-          }}
-        />
-      )}
-      {mealConfidence && (
-        <Chip
-          size="small"
-          label={`${mealConfidence} Confidence`}
-          sx={{
-            bgcolor: 'var(--atlas-forest-soft)',
-            color: 'var(--atlas-forest-dark)',
-          }}
-        />
-      )}
-    </Stack>
-  );
-  const actions = (
-    <Stack
-      direction="row"
-      spacing={0.25}
-      sx={{
-        alignItems: 'center',
-        justifyContent: 'flex-end',
-        flexShrink: 0,
-      }}
-    >
-      <IconButton
-        aria-label={`edit ${meal.name}`}
-        onClick={() => onEdit(meal)}
-        sx={{ width: 44, height: 44, color: 'var(--atlas-forest-dark)' }}
-      >
-        <EditOutlinedIcon fontSize={compact ? 'small' : 'medium'} />
-      </IconButton>
-      <IconButton
-        aria-label={`delete ${meal.name}`}
-        onClick={() => onDelete(meal)}
-        sx={{ width: 44, height: 44, color: 'var(--atlas-persimmon-dark)' }}
-      >
-        <DeleteOutlineIcon fontSize={compact ? 'small' : 'medium'} />
-      </IconButton>
-    </Stack>
-  );
   const nutritionSummary = (
     <>
       <MacroBalance values={nutrients} hideTitle={compact} label={`${meal.name} Macro Balance`} />
@@ -145,117 +176,165 @@ export default function DiaryMealCard({
         borderRadius: 'var(--atlas-radius-surface)',
       }}
     >
-      {compact && (
-        <Box sx={{ position: 'relative' }}>
-          <Box
+      <Box sx={{ position: 'relative', ...(compact && { px: 1.75, pb: 1.5 }) }}>
+        <Box component="header">
+          <Stack direction="row" sx={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
+            <Typography
+              variant="overline"
+              sx={{
+                mb: '4px',
+                color: 'var(--atlas-mineral-dark)',
+                fontSize: '0.6875rem',
+                fontWeight: 800,
+                letterSpacing: '0.1em',
+                lineHeight: 1.1,
+              }}
+            >
+              Meal {String(mealNumber).padStart(2, '0')}
+            </Typography>
+            <Stack
+              direction="row"
+              sx={{
+                '& button': {
+                  alignItems: compact ? 'flex-end' : 'center',
+                  justifyContent: 'flex-end',
+                  height: compact ? 44 : 26,
+                  minWidth: compact ? 44 : 32,
+                  pb: compact ? '3px' : 0,
+                  pr: compact ? 0.75 : 0,
+                  color: 'var(--atlas-forest-dark)',
+                  '&:hover': { color: 'var(--atlas-forest)' },
+                  '&.Mui-focusVisible svg': {
+                    outline: '2px solid currentColor',
+                    outlineOffset: 2,
+                  },
+                },
+                '& button[aria-controls^="meal-details-"]': {
+                  justifyContent: 'flex-start',
+                  pl: 0.75,
+                },
+                '& svg': { fontSize: 20 },
+              }}
+            >
+              <MealActions meal={meal} onEdit={onEdit} onDelete={onDelete} />
+              {(compact || visibleKeys.length > 0) && (
+                <ButtonBase
+                  aria-label={
+                    compact
+                      ? `Details for ${meal.name}, ${calorieSummary}, ${foodCount}`
+                      : `${allOpen ? 'Collapse' : 'Expand'} all meal items for ${meal.name}`
+                  }
+                  aria-controls={compact ? detailsId : listId}
+                  aria-expanded={compact ? expanded : allOpen}
+                  onClick={toggleDetails}
+                  sx={
+                    compact && {
+                      position: 'static',
+                      '&::after': {
+                        content: '""',
+                        position: 'absolute',
+                        inset: 0,
+                        zIndex: 1,
+                        borderRadius: 'var(--atlas-radius-surface)',
+                      },
+                    }
+                  }
+                >
+                  <ExpandMoreIcon
+                    sx={{
+                      transform: (compact ? expanded : allOpen) ? 'rotate(180deg)' : undefined,
+                      transition: (theme) =>
+                        theme.transitions.create('transform', {
+                          duration: theme.transitions.duration.short,
+                        }),
+                      '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
+                    }}
+                  />
+                </ButtonBase>
+              )}
+            </Stack>
+          </Stack>
+          <Typography
+            component="h3"
+            variant="h6"
             sx={{
-              display: 'grid',
-              gridTemplateColumns: 'minmax(0, 1fr) auto 44px',
-              alignItems: 'center',
-              px: 1,
-              pt: 0.75,
+              m: 0,
+              fontWeight: 750,
+              lineHeight: 1.2,
+              overflowWrap: 'anywhere',
+              ...(compact && { fontSize: '1.1875rem' }),
+              ...(compact &&
+                !expanded && {
+                  display: '-webkit-box',
+                  WebkitBoxOrient: 'vertical',
+                  WebkitLineClamp: 2,
+                  overflow: 'hidden',
+                }),
             }}
           >
-            <Box component="h3" sx={{ m: 0, gridArea: '1 / 1 / 2 / -1' }}>
-              <ButtonBase
-                aria-label={`${meal.name}, ${calorieSummary}, ${foodCount}`}
-                aria-expanded={expanded}
-                aria-controls={detailsId}
-                onClick={() => setExpanded((open) => !open)}
+            {meal.name}
+          </Typography>
+          <Stack
+            direction="row"
+            spacing={0.75}
+            useFlexGap
+            sx={{
+              flexWrap: 'wrap',
+              ...(compact && { '& .MuiChip-label': { px: 0.5 } }),
+              mt: 0.75,
+              mb: compact ? 0.75 : 0,
+              '&:empty': { display: 'none' },
+            }}
+          >
+            {!compact && (
+              <Chip
+                size="small"
+                label={foodCount}
                 sx={{
-                  position: 'static',
-                  width: '100%',
-                  justifyContent: 'space-between',
-                  gap: 1,
-                  pl: 0.75,
-                  pr: 1.25,
-                  minHeight: 44,
-                  textAlign: 'left',
-                  borderRadius: 'var(--atlas-radius-surface)',
-                  '&::after': {
-                    content: '""',
-                    position: 'absolute',
-                    inset: 0,
-                    zIndex: 2,
-                    borderRadius: 'inherit',
-                  },
-                  '&.Mui-focusVisible::after': {
-                    outline: '2px solid var(--atlas-forest)',
-                    outlineOffset: -2,
-                  },
+                  bgcolor: 'var(--atlas-mineral-soft)',
+                  color: 'var(--surface-text)',
                 }}
-              >
-                <Box component="span" sx={{ minWidth: 0, flex: 1, mr: '92px' }}>
-                  <Typography
-                    component="span"
-                    variant="h6"
-                    sx={{
-                      display: 'block',
-                      fontWeight: 750,
-                      lineHeight: 1.25,
-                      overflowWrap: 'anywhere',
-                    }}
-                  >
-                    {meal.name}
-                  </Typography>
-                </Box>
-                <ExpandMoreIcon
-                  sx={{
-                    flexShrink: 0,
-                    color: 'var(--atlas-forest-dark)',
-                    transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
-                    transition: (theme) =>
-                      theme.transitions.create('transform', {
-                        duration: theme.transitions.duration.short,
-                      }),
-                  }}
-                />
-              </ButtonBase>
-            </Box>
-            <Box sx={{ gridArea: '1 / 2', position: 'relative', zIndex: 3 }}>{actions}</Box>
-          </Box>
-          <Box sx={{ px: 1.75, pb: 1.5 }}>
-            {badges}
-            {nutritionSummary}
-          </Box>
+              />
+            )}
+            {dailyShare !== null && (
+              <Chip
+                size="small"
+                label={`${formatNutritionShare(dailyShare)} of daily ${compact ? 'kcal' : 'calories'}`}
+                sx={{
+                  bgcolor: 'var(--atlas-persimmon-soft)',
+                  color: 'var(--atlas-persimmon-dark)',
+                }}
+              />
+            )}
+            {mealConfidence && (
+              <Chip
+                size="small"
+                label={`${mealConfidence} Confidence`}
+                sx={{
+                  bgcolor: 'var(--atlas-forest-soft)',
+                  color: 'var(--atlas-forest-dark)',
+                }}
+              />
+            )}
+          </Stack>
         </Box>
-      )}
+        {compact && nutritionSummary}
+      </Box>
       <Box id={detailsId} aria-hidden={!showDetails || undefined} inert={!showDetails}>
         <Collapse in={showDetails} timeout={compact && !reduceMotion ? 'auto' : 0} unmountOnExit>
           <Box sx={{ px: compact ? 1.75 : 0, pt: compact ? 1 : 0, pb: compact ? 1.5 : 0 }}>
-            {!compact && (
-              <Stack
-                direction="row"
-                spacing={1}
-                sx={{
-                  justifyContent: 'space-between',
-                  alignItems: 'flex-start',
-                }}
-              >
-                <Box sx={{ minWidth: 0, flex: 1 }}>
-                  <Typography
-                    variant="overline"
-                    sx={{
-                      color: 'var(--atlas-mineral-dark)',
-                      fontWeight: 800,
-                      lineHeight: 1,
-                    }}
-                  >
-                    Meal {String(mealNumber).padStart(2, '0')}
-                  </Typography>
-                  <Typography
-                    component="h3"
-                    variant="h6"
-                    sx={{ mt: 0.25, fontWeight: 750, lineHeight: 1.25, overflowWrap: 'anywhere' }}
-                  >
-                    {meal.name}
-                  </Typography>
-                  {badges}
-                </Box>
-                {actions}
-              </Stack>
-            )}
-            <MealNutritionBreakdown meal={meal} mealTotals={nutrients}>
+            <MealNutritionBreakdown
+              meal={meal}
+              mealTotals={nutrients}
+              view={view}
+              listId={listId}
+              rowDetails={(item) => {
+                if (compact) return {};
+                const key = rowKey(item);
+                const open = openRows.has(key);
+                return { expanded: open, onToggle: () => setRowsOpen([key], !open) };
+              }}
+            >
               {!compact && (
                 <Box
                   sx={{
@@ -287,7 +366,7 @@ function savedPortionText(item, consumedServings) {
   return count === '1' && portion.key === 'base' ? label : `${count} × ${label}`;
 }
 
-function MealNutritionBreakdown({ meal, mealTotals, children }) {
+function MealNutritionBreakdown({ meal, mealTotals, view, listId, rowDetails, children }) {
   return (
     <Box
       sx={{
@@ -309,21 +388,20 @@ function MealNutritionBreakdown({ meal, mealTotals, children }) {
         }}
       >
         <Box sx={{ minWidth: 0 }}>
-          <MealItemsSection
+          <MealItemsView
             label={`Meal items for ${meal.name}`}
             listLabel={`${meal.name} food breakdown`}
-            items={meal.items}
-            mealCalories={mealTotals.calories}
-            getFoods={savedItemContributions}
-            renderFood={(food, view) => {
+            view={view}
+            listId={listId}
+            renderFood={(food, rowProps) => {
               const { item } = food;
               return (
                 <MealFoodRow
-                  name={item.name}
                   food={food}
                   mealTotals={mealTotals}
                   portion={savedPortionText(item, food.consumedServings)}
-                  {...view}
+                  {...rowProps}
+                  {...rowDetails(item)}
                 >
                   <NutritionSourceDetails
                     label={`${item.name} source details`}

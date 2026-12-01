@@ -15,7 +15,6 @@ import {
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { draftItemContributions, servingsValue } from '../../domain/nutrition';
 import { formatNutritionAmount } from '../../utils/nutritionFormatting';
-import { foodPortionCalories } from './nutritionPresentation';
 
 function RecipeHistoryMenu({ ancestors, onJump }) {
   const [anchor, setAnchor] = useState(null);
@@ -249,21 +248,8 @@ function MealItemsHeader({ trail, onJump, currentRef, hasFoods, calories }) {
   );
 }
 
-export default function MealItemsSection({
-  items = [],
-  mealCalories,
-  getFoods = draftItemContributions,
-  renderFood,
-  ingredientShortcut = false,
-  label = 'Meal Items',
-  listLabel = 'Foods in this meal',
-  children,
-}) {
+export function useMealItems(items, mealCalories, getFoods) {
   const [path, setPath] = useState([]);
-  const listRef = useRef(null);
-  const currentCrumbRef = useRef(null);
-  const previousHeightRef = useRef(null);
-  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const trail = [];
   let rows = getFoods(items, mealCalories);
   let parentServings = 1;
@@ -277,6 +263,42 @@ export default function MealItemsSection({
   // Removing a recipe or replacing a draft returns to its nearest surviving level.
   if (trail.length < path.length) setPath(path.slice(0, trail.length));
   const current = trail.at(-1);
+
+  return {
+    path,
+    setPath,
+    trail,
+    rows,
+    parentServings,
+    calories: current ? current.portionCalories : mealCalories,
+  };
+}
+
+export default function MealItemsSection({
+  items = [],
+  mealCalories,
+  getFoods = draftItemContributions,
+  ...props
+}) {
+  const view = useMealItems(items, mealCalories, getFoods);
+  return <MealItemsView view={view} {...props} />;
+}
+
+export function MealItemsView({
+  view,
+  listId,
+  renderFood,
+  ingredientShortcut = false,
+  label = 'Meal Items',
+  listLabel = 'Foods in this meal',
+  children,
+}) {
+  const { path, setPath, trail, rows, parentServings, calories } = view;
+  const current = trail.at(-1);
+  const listRef = useRef(null);
+  const currentCrumbRef = useRef(null);
+  const previousHeightRef = useRef(null);
+  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
 
   function navigate(nextPath) {
     previousHeightRef.current = listRef.current.getBoundingClientRect().height;
@@ -320,15 +342,15 @@ export default function MealItemsSection({
         trail={trail}
         onJump={(depth) => navigate(path.slice(0, depth))}
         currentRef={currentCrumbRef}
-        hasFoods={items.length > 0}
-        calories={current ? foodPortionCalories(current) : mealCalories}
+        hasFoods={rows.length > 0}
+        calories={calories}
       />
       <Divider aria-hidden="true" sx={{ mb: 0.5, borderColor: 'var(--atlas-border-strong)' }} />
-      <Box ref={listRef}>
+      <Box ref={listRef} id={listId}>
         {rows.length > 0 ? (
           <Box
             component="ul"
-            key={JSON.stringify(['foods', ...path])}
+            key={JSON.stringify(path)}
             aria-label={current ? `Ingredients in ${current.item.name}` : listLabel}
             sx={{
               listStyle: 'none',

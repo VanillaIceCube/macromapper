@@ -14,7 +14,7 @@ export default function MacroCalorieBar({
   const ariaUnit = wholeNumbers ? 'kilocalories' : 'kcal';
   const stackLabel = segments.length
     ? `${name} macro calorie stack: ${segments
-        .map((segment) => `${segment.label} ${format(segment.calories)} ${ariaUnit}`)
+        .map((segment) => `${segment.label.toLowerCase()} ${format(segment.calories)} ${ariaUnit}`)
         .join(', ')}`
     : `${name} macro calorie stack unavailable`;
 

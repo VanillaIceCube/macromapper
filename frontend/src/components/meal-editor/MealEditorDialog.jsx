@@ -378,7 +378,10 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
         maxWidth={false}
         aria-labelledby="map-your-meal-header-title"
         slotProps={{
-          paper: { className: `meal-editor${isEstimateStep ? ' meal-editor-estimate' : ''}` },
+          paper: {
+            className: `meal-editor${isEstimateStep ? ' meal-editor-estimate' : ''}`,
+            'data-editing': meal ? true : undefined,
+          },
         }}
       >
         <header className="meal-editor-header">

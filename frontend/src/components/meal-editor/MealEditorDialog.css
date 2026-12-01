@@ -313,6 +313,9 @@
   color: var(--surface-text);
   font: inherit;
 }
+.meal-editor[data-editing] .meal-item-macros {
+  border-inline: 2px solid var(--atlas-border-strong);
+}
 .meal-macro-input .MuiInputBase-input {
   min-width: 0;
   max-width: calc(100% - 1em);
@@ -347,6 +350,15 @@
   }
 }
 @media (max-width: 599.95px) {
+  .meal-editor[data-editing] .meal-food-heading {
+    --action-outset: 8px;
+    gap: 0;
+  }
+  .meal-editor[data-editing] .meal-edit-details {
+    /* Use the section padding for the tap target while keeping the icon over Remove. */
+    margin-inline-end: calc(-1 * var(--action-outset));
+    padding-inline-end: calc(2 * var(--action-outset));
+  }
   .meal-portion-line .meal-portion-calories {
     align-items: baseline;
   }

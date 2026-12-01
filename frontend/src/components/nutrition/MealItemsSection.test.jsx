@@ -82,13 +82,7 @@ test('grows the recipe path from the same Meal items heading through all five fo
       items={[root, side]}
       mealCalories={419.25}
       renderFood={(food, view) => (
-        <MealFoodRow
-          name={food.item.name}
-          food={food}
-          mealTotals={{}}
-          portion="one serving"
-          {...view}
-        />
+        <MealFoodRow food={food} mealTotals={{}} portion="one serving" {...view} />
       )}
     />,
   );

@@ -10,6 +10,7 @@ import {
   servingAmountValue,
 } from '../../domain/meal-item';
 import { mealNutrientTotal, servingsValue } from '../../domain/nutrition';
+import { formatConfidenceScore } from '../../utils/nutritionFormatting';
 import MealFoodRow from '../nutrition/MealFoodRow';
 import MealItemsSection from '../nutrition/MealItemsSection';
 import NutritionSourceDetails from '../nutrition/NutritionSourceDetails';
@@ -42,6 +43,7 @@ export default function MealItemEditorList({ items, mealTotals, ...actions }) {
 function PortionNumber({
   item,
   field,
+  className,
   label,
   unit,
   value,
@@ -55,32 +57,26 @@ function PortionNumber({
   const cancelledRef = useRef(false);
   const locked = text === null && readOnly;
   function readEdit(input) {
-    if (input.validity.badInput) return null;
     const raw = input.value;
-    if (raw === originalRef.current) return null;
-    const n = input.valueAsNumber;
+    if (input.validity.badInput || raw === originalRef.current) return null;
     if (raw === '') {
-      if (isQuantity || item.components?.length) return null;
-    } else if (
-      !Number.isFinite(n) ||
-      n < 0 ||
-      (isQuantity && n === 0) ||
-      (originalRef.current !== '' && n === Number(originalRef.current))
+      return isQuantity || item.components?.length ? null : { item, field, value: '' };
+    }
+    const amount = input.valueAsNumber;
+    if (
+      !Number.isFinite(amount) ||
+      amount < 0 ||
+      (isQuantity && amount === 0) ||
+      (originalRef.current !== '' && amount === Number(originalRef.current))
     ) {
       return null;
     }
     // Ingredient grams describe the amount eaten. The draft stores a full recipe.
-    return { item, field, value: raw === '' || parentServings === 1 ? raw : n / parentServings };
+    return { item, field, value: parentServings === 1 ? raw : amount / parentServings };
   }
   return (
     <InputBase
-      className={
-        isQuantity
-          ? 'meal-portion-count'
-          : unit === 'g'
-            ? 'meal-macro-input'
-            : 'meal-portion-calories'
-      }
+      className={className}
       type="number"
       value={text ?? value}
       placeholder="—"
@@ -133,11 +129,10 @@ function PortionNumber({
 }
 
 function MealPortionFields({ food, onEditPortion, onPortionChange, onRemove }) {
-  const { item, portionValues } = food;
+  const { item, portionCalories } = food;
   const amount = servingAmountValue(item);
   const options = displayedPortionOptions(item);
   const activePortion = selectedPortion(item);
-  const calories = portionValues.calories;
   const cannotScale =
     Boolean(item.components?.length) && !(mealNutrientTotal(item.components, 'calories') > 0);
   return (
@@ -145,6 +140,7 @@ function MealPortionFields({ food, onEditPortion, onPortionChange, onRemove }) {
       <PortionNumber
         item={item}
         field="servings"
+        className="meal-portion-count"
         label="Quantity"
         value={amount}
         onEditPortion={onEditPortion}
@@ -193,9 +189,10 @@ function MealPortionFields({ food, onEditPortion, onPortionChange, onRemove }) {
       <PortionNumber
         item={item}
         field="calories"
+        className="meal-portion-calories"
         label="Calories"
         unit="kcal"
-        value={calories == null ? '' : roundedNumberString(calories, 2)}
+        value={portionCalories == null ? '' : roundedNumberString(portionCalories, 2)}
         readOnly={cannotScale}
         onEditPortion={onEditPortion}
       />
@@ -223,9 +220,9 @@ function MealItemEditorRow({
   const { item } = food;
   const editableGrams = !item.components?.length && parentServings > 0 && servingsValue(item) > 0;
   const evidence = item.evidence;
+  const combinedConfidence = formatConfidenceScore(evidence?.confidence?.combined);
   return (
     <MealFoodRow
-      name={item.name}
       food={food}
       mealTotals={mealTotals}
       recipe={recipe}
@@ -237,6 +234,7 @@ function MealItemEditorRow({
               <PortionNumber
                 item={item}
                 field={key}
+                className="meal-macro-input"
                 label={label}
                 unit="g"
                 value={food[key] == null ? '' : roundedNumberString(food[key], 2)}
@@ -286,10 +284,8 @@ function MealItemEditorRow({
         {evidence?.confidence && (
           <Typography variant="caption">
             Model confidence describes estimation, not source verification.
-            {evidence.confidence.combined != null &&
-              ' Combined confidence: ' +
-                Math.round(evidence.confidence.combined * 100) +
-                '% (weakest dependency).'}
+            {combinedConfidence &&
+              ` Combined confidence: ${combinedConfidence} (weakest dependency).`}
           </Typography>
         )}
         {Object.entries(evidence?.nutrients || {}).map(([nutrient, coverage]) => (

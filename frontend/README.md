@@ -86,17 +86,12 @@ the displayed amount while preserving the consumed weight. Foods without natural
 size definitions keep their declared serving and available weight/volume options.
 Selected portions survive proposal review and saved-meal editing alongside the
 historical nutrition snapshot.
-In the editor, the line beneath each food contains its quantity, available serving
-units, and calories. Choose a unit from the dropdown to apply its conversion.
-Select the ingredient count beside a recipe name to open its ingredients.
-The chevron at the right opens nutrition and estimate details. The trash button
-beside the calories removes the item. Undo restores it to its place.
-Select the protein, carbs, or fat value to edit an ingredient’s grams for the amount eaten. The
-breadcrumb starts at **Meal items**. Select that heading to return to the meal
-or choose an earlier recipe in the path. Narrow panels and deeper paths show
-earlier recipes in the ellipsis menu.
-Meal Log shows the portion eaten from the saved snapshot. In the editor,
-ingredient portion controls show the amounts for one full recipe. The parent
+Edit quantity, serving unit and calories on the food row. The ingredient count
+opens a recipe, and the **Meal items** breadcrumb returns to its parent or the
+whole meal. Details shows sources and lets you edit a leaf ingredient’s macro
+grams for the amount eaten. Use Undo to restore a removed item.
+
+Meal Log shows the portion eaten. The editor shows ingredients for one full recipe. The parent
 count records the fraction eaten, and scales the composite total once; it does
 not rewrite recipe ingredients or separately added foods. AI hierarchy corrections
 replace the displayed tree with the validated response, keeping ingredient
@@ -105,16 +100,11 @@ The same Map Your Meal editor and full set of nutrition, portion, catalog, and
 nested-component controls are used for AI-reviewed meals, manual mapping, and
 editing existing diary entries. Existing meals save back to the same entry
 rather than creating a duplicate.
-On desktop, the food catalog sits beside the draft. On narrower screens, Find food
-and Your meal share one draft, with the food count, calories and review or save
-action at the bottom. Use a catalog row’s plus or check to add or remove a food.
-Select its name for nutrition and sources. Search updates as you type. Scope,
-sort, provider and provenance filters also work with pagination.
-Change portion sizes in the draft to update calories, Macro Balance and the
-additional nutrients. Each portion shows its calorie count. When editing a saved meal,
-read its provenance and confidence beneath the meal name. Each food’s nutrition
-details include its provider, provenance, confidence and any linked sources.
-Date and notes and AI adjustments expand in place.
+The desktop editor shows the catalog beside the draft. On phones, **Find food**
+and **Your meal** share a draft and a save action. Filter the catalog by scope,
+type, provider or provenance. Select a food’s name to inspect its nutrition and
+sources, or use the plus or check to add or remove it. Portion edits update the
+chart and totals. Each saved meal shows its provenance and confidence.
 Official/verified, catalog-estimate, AI-estimate, and **AI estimate — adjusted
 by you** labels always accompany their sources and confidence rather than
 relying on color alone. Initial AI definitions are reusable shared catalog
@@ -241,7 +231,7 @@ or medical interpretation.
   estimates.
 - Call saved records “meal items” in the interface. Reserve component language
   for the optional ingredient breakdown within a composite food.
-- Show the meal total beside the Meal items heading. Opening a recipe shows the calories from its food row in the same spot. Returning to an earlier breadcrumb restores that level’s calories. Show the meal’s overall split in Macro Balance and the individual macro bars beneath each food. Align food calories and Details on the right. Animate changes in ingredient list height, respecting reduced motion.
+- Show the active meal or recipe’s calories beside the Meal items breadcrumb. Keep the overall split in Macro Balance and a macro bar under each food. Respect reduced motion when changing recipe levels.
 
 Diary reads ignore obsolete responses after the date changes or the page unmounts.
 Network failures release loading, save and estimation controls, retain draft input,

@@ -104,19 +104,24 @@ export default function FoodCatalogPicker({
     [mealItems],
   );
   const filtersInUse = appliedFilters ?? defaultCatalogFilters;
-  const {
-    originType: appliedOriginType,
-    provider: appliedProvider,
-    provenance: appliedProvenance,
-  } = filtersInUse;
+  const { originType, provider, provenance } = filtersInUse;
+  const activeFilters = [];
+  if (originType !== 'all') {
+    const option = catalogOriginTypeOptions.find((option) => option.value === originType);
+    activeFilters.push({ key: 'originType', label: `Type: ${option?.label ?? originType}` });
+  }
+  if (provider.trim())
+    activeFilters.push({ key: 'provider', label: `Provider: ${provider.trim()}` });
+  if (provenance !== 'all') {
+    activeFilters.push({
+      key: 'provenance',
+      label: foodProvenanceLabels[provenance] ?? provenance,
+    });
+  }
   const showingRecentFoods = appliedFilters !== null && showsRecentFoods(appliedFilters);
   const searching = catalogLoading === 'search';
   const loadingMoreFoods = catalogLoading === 'more';
   const catalogHasMore = nextPageOffset !== null;
-  const advancedCatalogFilterCount =
-    Number(appliedOriginType !== 'all') +
-    Number(Boolean(appliedProvider.trim())) +
-    Number(appliedProvenance !== 'all');
 
   const loadCatalogPage = useCallback(
     async (filters, offset = 0) => {
@@ -188,10 +193,6 @@ export default function FoodCatalogPicker({
   const resetCatalogFilters = () => {
     setCatalogFeedback('');
     applyFilterChanges(catalogFilterDefaults);
-  };
-
-  const clearCatalogFilter = (name) => {
-    applyFilterChanges({ [name]: catalogFilterDefaults[name] });
   };
 
   useEffect(() => {
@@ -335,7 +336,7 @@ export default function FoodCatalogPicker({
           onClick={() => setCatalogFiltersOpen((value) => !value)}
           sx={{ px: 1, color: 'text.secondary' }}
         >
-          Filters{advancedCatalogFilterCount ? ` (${advancedCatalogFilterCount})` : ''}
+          Filters{activeFilters.length ? ` (${activeFilters.length})` : ''}
         </Button>
       </Stack>
       <Box id="catalog-advanced-filters">
@@ -423,7 +424,7 @@ export default function FoodCatalogPicker({
               <Button
                 size="small"
                 onClick={resetCatalogFilters}
-                disabled={!hasCatalogFilters(draftFilters) && !advancedCatalogFilterCount}
+                disabled={!hasCatalogFilters(draftFilters) && !activeFilters.length}
               >
                 Clear all
               </Button>
@@ -431,7 +432,7 @@ export default function FoodCatalogPicker({
           </Paper>
         </Collapse>
       </Box>
-      {advancedCatalogFilterCount > 0 && (
+      {activeFilters.length > 0 && (
         <Stack
           direction="row"
           spacing={0.75}
@@ -442,27 +443,14 @@ export default function FoodCatalogPicker({
           <Typography variant="caption" color="text.secondary">
             Active filters
           </Typography>
-          {appliedOriginType !== 'all' && (
+          {activeFilters.map(({ key, label }) => (
             <Chip
+              key={key}
               size="small"
-              label={`Type: ${catalogOriginTypeOptions.find((option) => option.value === appliedOriginType)?.label}`}
-              onDelete={() => clearCatalogFilter('originType')}
+              label={label}
+              onDelete={() => applyFilterChanges({ [key]: catalogFilterDefaults[key] })}
             />
-          )}
-          {appliedProvider.trim() && (
-            <Chip
-              size="small"
-              label={`Provider: ${appliedProvider.trim()}`}
-              onDelete={() => clearCatalogFilter('provider')}
-            />
-          )}
-          {appliedProvenance !== 'all' && (
-            <Chip
-              size="small"
-              label={foodProvenanceLabels[appliedProvenance]}
-              onDelete={() => clearCatalogFilter('provenance')}
-            />
-          )}
+          ))}
         </Stack>
       )}
       {catalogError && (

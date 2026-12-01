@@ -42,11 +42,15 @@ test('adds a food from its row and opens its serving and source details', async 
   expect(onToggleDetails).toHaveBeenCalledExactlyOnceWith(food.id);
 });
 
-test('identifies a selected food, disables changes during loading and shows its evidence', () => {
+test.each([
+  ['0.85', '85% Confidence'],
+  ['0', '0% Confidence'],
+  ['unavailable', null],
+])('shows the selected food and its recorded confidence (%s)', (score, expectedLabel) => {
   renderWithProviders(
     <ul>
       <CatalogFoodCard
-        food={food}
+        food={{ ...food, current_version: { ...food.current_version, confidence_score: score } }}
         disabled
         selected
         detailsOpen
@@ -63,7 +67,8 @@ test('identifies a selected food, disables changes during loading and shows its 
   ).toHaveAttribute('aria-expanded', 'true');
   expect(screen.getByRole('region', { name: 'Orchard pear catalog details' })).toBeVisible();
   expect(screen.getByText('Shared')).toBeVisible();
-  expect(screen.getByText('85% Confidence')).toBeVisible();
+  if (expectedLabel) expect(screen.getByText(expectedLabel)).toBeVisible();
+  else expect(screen.queryByText(/% Confidence/)).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Nutrition reference' })).toHaveAttribute(
     'href',
     food.current_version.sources[0].url,

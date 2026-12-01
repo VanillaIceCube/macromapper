@@ -8,7 +8,6 @@ describe('CalorieContributionChart', () => {
     renderWithProviders(
       <CalorieContributionChart
         slim
-        title="Calories by meal"
         contributions={[
           {
             key: 'bowl',
@@ -47,7 +46,6 @@ describe('CalorieContributionChart', () => {
     renderWithProviders(
       <CalorieContributionChart
         slim
-        title="Calories by meal"
         contributions={['Breakfast', 'Lunch'].map((name) => ({ key: name, name, calories }))}
       />,
     );
@@ -76,8 +74,6 @@ describe('CalorieContributionChart', () => {
     ];
     renderWithProviders(
       <CalorieContributionChart
-        title="Calories by meal"
-        chartAriaLabel="Meal calorie chart"
         slim={slim}
         contributions={meals.map(([name, calories], key) => ({
           key,
@@ -118,15 +114,11 @@ describe('CalorieContributionChart', () => {
   });
 
   test('shows the empty state when there are no meals', () => {
-    renderWithProviders(
-      <CalorieContributionChart
-        contributions={[]}
-        title="Calories by meal"
-        emptyText="No calorie contribution data."
-      />,
-    );
+    renderWithProviders(<CalorieContributionChart contributions={[]} />);
 
     const figure = screen.getByRole('figure', { name: 'Calories by meal' });
-    expect(within(figure).getByText('No calorie contribution data.')).toBeInTheDocument();
+    expect(
+      within(figure).getByText('Add a meal to see its calorie contribution.'),
+    ).toBeInTheDocument();
   });
 });

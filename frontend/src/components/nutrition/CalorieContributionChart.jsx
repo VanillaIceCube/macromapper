@@ -3,6 +3,9 @@ import { formatNutritionShare, formatWholeNutritionAmount } from '../../utils/nu
 import { rankMealCalorieContributions } from '../../domain/nutrition';
 import MacroCalorieBar from './MacroCalorieBar';
 
+const title = 'Calories by meal';
+const chartAriaLabel = 'Meal calorie chart';
+
 function MealComparisonRow({ item, slim }) {
   const calories = formatWholeNutritionAmount(item.calories);
   const cell = slim ? 'span' : 'td';
@@ -83,7 +86,7 @@ function MealComparisonRow({ item, slim }) {
   );
 }
 
-function MealComparison({ rows, slim, chartAriaLabel }) {
+function MealComparison({ rows, slim }) {
   const meals = rows.map((item) => <MealComparisonRow key={item.key} item={item} slim={slim} />);
   if (slim) {
     return (
@@ -135,14 +138,7 @@ function MealComparison({ rows, slim, chartAriaLabel }) {
   );
 }
 
-export default function CalorieContributionChart({
-  contributions,
-  title,
-  chartAriaLabel,
-  emptyText,
-  loading = false,
-  slim = false,
-}) {
+export default function CalorieContributionChart({ contributions, loading = false, slim = false }) {
   const rows = rankMealCalorieContributions(contributions);
 
   return (
@@ -174,12 +170,12 @@ export default function CalorieContributionChart({
           ))}
         </Stack>
       ) : rows.length ? (
-        <MealComparison rows={rows} slim={slim} chartAriaLabel={chartAriaLabel} />
-      ) : emptyText ? (
+        <MealComparison rows={rows} slim={slim} />
+      ) : (
         <Typography variant="body2" sx={{ color: 'var(--muted-text)' }}>
-          {emptyText}
+          Add a meal to see its calorie contribution.
         </Typography>
-      ) : null}
+      )}
     </Paper>
   );
 }

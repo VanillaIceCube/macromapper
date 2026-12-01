@@ -88,12 +88,12 @@ describe('nutrition calculations', () => {
       protein: 40,
       percentage: 50,
       relativeBarWidth: 100,
-      portionValues: { calories: 150 },
+      portionCalories: 150,
     });
     expect(side).toMatchObject({
       calories: 200,
       carbohydrates: 40,
-      portionValues: { calories: 100 },
+      portionCalories: 100,
     });
     expect(side.percentage).toBeCloseTo(100 / 3);
     expect(side.relativeBarWidth).toBeCloseTo(200 / 3);
@@ -121,10 +121,11 @@ describe('nutrition calculations', () => {
     ];
     expect(draftItemContributions(foods, 95)).toMatchObject([
       { item: { key: 'apple' }, percentage: 100, relativeBarWidth: 100 },
-      { item: { key: 'water' }, percentage: 0, relativeBarWidth: 0 },
+      { item: { key: 'water' }, portionCalories: 0, percentage: 0, relativeBarWidth: 0 },
       {
         item: { key: 'unknown' },
         calories: null,
+        portionCalories: null,
         protein: 10,
         percentage: null,
         relativeBarWidth: 0,
@@ -187,9 +188,16 @@ describe('nutrition calculations', () => {
         nutrients: [
           { key: 'calories', amount: '25' },
           { key: 'protein', amount: '' },
+          null,
+          { key: 'sodium', amount: 'unavailable' },
         ],
       },
     ];
-    expect(savedMealNutrientValues(meals)).toMatchObject({ calories: 225, fat: 0, protein: null });
+    expect(savedMealNutrientValues(meals)).toMatchObject({
+      calories: 225,
+      fat: 0,
+      protein: null,
+      sodium: null,
+    });
   });
 });

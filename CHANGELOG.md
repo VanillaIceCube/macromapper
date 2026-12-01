@@ -2,21 +2,27 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-01
+
+### Changed
+
+- Meal Log gives saved meal titles the full card width. Open the ellipsis menu to edit or delete a meal. The adjacent chevron opens the food list on phones and toggles all visible food details on desktop. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+- In Edit Meal, tap the food header to expand its details. Foods and recipes share the same edge highlight. On phones, the ingredient shortcut sits immediately left of the chevron and opens the recipe.
+
 ## 2026-11-30
 
 ### Added
 
-- Open a recipe’s ingredients from the count beside its name in the editor or beside its portion in Meal Log. The editor keeps the details chevron at the right edge and the trash button beside the calories on every food and ingredient row. Undo restores the last removed item. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+- Select a food’s ingredient count to open its recipe. The breadcrumb shows the active recipe’s calories and takes you back to the meal or a parent recipe. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 
 ### Fixed
 
-- The ellipsis in a recipe breadcrumb opens a menu styled to match MacroMapper on desktop and mobile. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+- The breadcrumb menu for earlier recipes uses the app theme on desktop and mobile. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 
 ### Changed
 
-- In Edit meal and Map Your Meal, change the quantity, choose a serving unit, and edit calories on one line beneath each food. Open Details to edit an ingredient’s macro grams directly and see its nutrition sources and estimate evidence. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
-- On desktop, select a food in Meal Log or Map Your Meal to expand its nutrition and sources. Portions, calories and macro bars stay visible when details are collapsed. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
-- In Meal Log and Edit meal, opening a recipe shows its calories beside the breadcrumb. Choose an earlier recipe to see its calories or select “Meal items” to restore the meal total. Each food has its own macro bar, and Macro Balance shows the meal’s overall split. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+- Edit quantity, serving unit and calories inline in Map Your Meal and Edit meal. Open Details to edit an ingredient’s macro grams or inspect its sources. Each row has a trash button. Undo restores the last removal. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+- Meal Log keeps each food’s portion, calories and macro bar visible when its details are collapsed. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 
 ## 2026-11-29
 
@@ -29,29 +35,18 @@ All notable changes to this project are documented in this file.
 
 - Right-align the Meal Diary calendar with its date control. Center the month and year between the navigation arrows and show adjacent-month dates in a muted color to complete each week. [#255](https://github.com/VanillaIceCube/macromapper/issues/255)
 - Show account Settings in the navigation drawer only while signed in.
-- Align the wordmark vertically with the compass logo in the header and navigation drawer. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
-- Align the header logo and menu controls with the sides of the diary card. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+- Align the wordmark with the compass in the header and drawer, and line up the header controls with the diary card. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 
 ### Changed
 
-- On phones, edit or delete a meal beside its disclosure arrow. Read its daily calorie share and recorded confidence directly beneath the name. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
-- Edit meal shows the meal’s provenance, provider and confidence beneath its name. Each food shows its own provenance, provider, confidence and saved source links with its nutrition details. The portion row shows the calorie count. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
-- Meal Log and Edit meal group the foods inside a faint outline that matches Macro Balance. A full-width divider beneath “Meal items” separates the heading from the first food. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
-- Meal Log and Map Your Meal show a macro bar beneath each food. Food detail panels have the same rounded corners as the Context box. On desktop, every food shows its macro shares, fiber, sugar and cholesterol. On smaller screens, tap a food to see those details. Saved foods also show their recorded provider, provenance and confidence. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
-- Read Macro Balance as an arc in Daily Summary, saved meals, and Map Your Meal. In the editor, see the chart above the foods and adjust portions beside their calorie bars. Date and notes sit beside Adjust with AI. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
-- Map Your Meal now shows the catalog beside the draft on desktop and uses Find food and Your meal tabs on phones. Portion changes update the calorie total and macro chart as you edit. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
-- On phones, return to today from the diary calendar. The previous and next day buttons stay in place while browsing. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
-- Shorten the Meal Log subtitle and show it on both desktop and phones. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
-- On phones, add meals manually or estimate with AI from one row. Tap a saved meal to open the food list and editing controls beneath its nutrition summary. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
-- Daily Summary shows calories and macros in Macro Balance. Calories by meal lists every saved meal from highest to lowest calories, with its macro mix and daily share. Phones show the same meals in slim rows. The highest-calorie meal fills its bar. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
-- Read fiber, sodium, sugar, and cholesterol in Daily Summary and directly beneath each saved meal’s Macro Balance arc. On phones, all four values stay with the arc as the meal opens and closes. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
-- Show “Meal Diary” beside the compass logo in the header and use the same title in the sidebar. Start the diary with “Daily Summary” and its date subtitle beside the calendar. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+- Daily Summary shows the Macro Balance arc and every meal’s calorie total, daily share and macro mix. Bars scale to the highest-calorie meal, with slim rows on phones. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+- Meal Log keeps fiber, sodium, sugar and cholesterol beneath each saved meal’s arc. On phones, expand a meal to see its foods or use the edit and delete controls beside its name. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+- Map Your Meal shows the catalog beside the draft on desktop and in Find food and Your meal tabs on phones. Portion edits update the chart and totals. Saved meals show their provenance and confidence. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+- The header and sidebar use “Meal Diary.” On phones, Go to today is in the calendar so the date arrows stay in place. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 
 ### Removed
 
-- Remove the “Daily nutrition” label and tagline from the Meal Log header. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
-- Remove the tagline beneath Meal diary in the navigation drawer. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
-- Remove the tagline and introductory sentence from authentication screens and the visible Login heading above the email field. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+- Remove the diary and drawer taglines, introductory sign-in copy and visible Login heading. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 
 ## 2026-11-28
 

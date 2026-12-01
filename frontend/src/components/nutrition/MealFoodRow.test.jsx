@@ -1,11 +1,12 @@
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../test-helpers/utils';
 import MealFoodRow from './MealFoodRow';
 
 const props = {
-  name: 'Apple',
   food: {
+    item: { name: 'Apple' },
+    portionCalories: 60,
     calories: 60,
     protein: 0,
     carbohydrates: 12,
@@ -33,7 +34,7 @@ test('gives repeated foods independent disclosures and keeps portion controls in
   await user.click(screen.getByRole('button', { name: 'Change portion' }));
   expect(changePortion).toHaveBeenCalledOnce();
   expect(editor).toHaveAttribute('aria-expanded', 'false');
-  saved.focus();
+  act(() => saved.focus());
   await user.keyboard('{Enter}');
   expect(editor).toHaveAttribute('aria-expanded', 'false');
   const panel = document.getElementById(saved.getAttribute('aria-controls'));
@@ -45,10 +46,7 @@ test('gives repeated foods independent disclosures and keeps portion controls in
   expect(fat.getAllByText('—')).toHaveLength(2);
 });
 
-test('expands and collapses saved and editable food details independently on desktop', async () => {
-  vi.stubGlobal('matchMedia', (query) =>
-    Object.assign(new EventTarget(), { media: query, matches: query.includes('min-width:900px') }),
-  );
+test('keeps calories visible when saved and editable food details are collapsed', async () => {
   const user = userEvent.setup();
   const changePortion = vi.fn();
   renderWithProviders(
@@ -75,7 +73,7 @@ test('expands and collapses saved and editable food details independently on des
     editor.getAttribute('aria-controls'),
   );
 
-  saved.focus();
+  act(() => saved.focus());
   await user.keyboard('{Enter}');
   expect(screen.getByText('Apple orchard')).toBeVisible();
   expect(editor).toHaveAttribute('aria-expanded', 'false');

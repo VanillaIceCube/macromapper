@@ -1,77 +1,23 @@
-import {
-  NUTRIENT_FIELDS as nutrientDefinitions,
-  MACRO_CALORIE_FIELDS as macroDefinitions,
-  macroCalorieSegments as calculateMacroCalorieSegments,
-} from '../../domain/nutrition';
+import * as nutrition from '../../domain/nutrition';
 
 const nutrientPresentation = {
-  calories: {
-    label: 'Calories',
-    note: 'Total energy',
-    color: 'var(--calorie-color)',
-    background: 'var(--surface-background)',
-  },
-  protein: {
-    label: 'Protein',
-    color: 'var(--protein-color)',
-    background: 'var(--atlas-forest-soft)',
-  },
-  carbohydrates: {
-    label: 'Carbs',
-    color: 'var(--carbohydrate-color)',
-    background: 'var(--atlas-mineral-soft)',
-  },
-  fat: {
-    label: 'Fat',
-    color: 'var(--fat-color)',
-    background: 'var(--atlas-persimmon-soft)',
-  },
-  fiber: {
-    label: 'Fiber',
-    color: 'var(--fiber-color)',
-    background: 'var(--surface-background)',
-  },
-  sugar: {
-    label: 'Sugar',
-    color: 'var(--sugar-color)',
-    background: 'var(--surface-background)',
-  },
-  sodium: {
-    label: 'Sodium',
-    color: 'var(--sodium-color)',
-    background: 'var(--surface-background)',
-  },
-  cholesterol: {
-    label: 'Cholesterol',
-    color: 'var(--cholesterol-color)',
-    background: 'var(--surface-background)',
-  },
+  calories: { label: 'Calories', color: 'var(--calorie-color)' },
+  protein: { label: 'Protein', color: 'var(--protein-color)' },
+  carbohydrates: { label: 'Carbs', color: 'var(--carbohydrate-color)' },
+  fat: { label: 'Fat', color: 'var(--fat-color)' },
+  fiber: { label: 'Fiber' },
+  sugar: { label: 'Sugar' },
+  sodium: { label: 'Sodium' },
+  cholesterol: { label: 'Cholesterol' },
 };
 
-export const NUTRIENT_FIELDS = nutrientDefinitions.map((field) => ({
-  ...field,
-  ...nutrientPresentation[field.key],
-  ...(field.caloriesPerGram && { note: `${field.caloriesPerGram} kcal per gram` }),
-}));
+const withPresentation = (field) => ({ ...field, ...nutrientPresentation[field.key] });
 
-export const PRIMARY_NUTRIENT_FIELDS = NUTRIENT_FIELDS.filter((field) => field.primary);
-
-// Draft rows show the editable portion. Saved rows already contain the amount eaten.
-export const foodPortionCalories = (food) => (food.portionValues ?? food).calories;
-
-export const MACRO_CALORIE_FIELDS = macroDefinitions.map(({ key, caloriesPerGram }) => ({
-  key,
-  caloriesPerGram,
-  label: nutrientPresentation[key].label.toLowerCase(),
-  displayLabel: nutrientPresentation[key].label,
-  color: nutrientPresentation[key].color,
-}));
-
+export const NUTRIENT_FIELDS = nutrition.NUTRIENT_FIELDS.map(withPresentation);
+export const PRIMARY_NUTRIENT_FIELDS = nutrition.PRIMARY_NUTRIENT_FIELDS.map(withPresentation);
+export const MACRO_CALORIE_FIELDS = nutrition.MACRO_CALORIE_FIELDS.map(withPresentation);
 export const macroCalorieSegments = (values) =>
-  calculateMacroCalorieSegments(values).map((segment) => ({
-    ...MACRO_CALORIE_FIELDS.find((field) => field.key === segment.key),
-    ...segment,
-  }));
+  nutrition.macroCalorieSegments(values).map(withPresentation);
 
 export const foodProvenanceLabels = {
   official: 'Official',

@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../test-helpers/utils';
 import DiaryMealCard from './DiaryMealCard';
@@ -123,10 +123,43 @@ test('shows a saved meal’s context and invokes edit and delete for that meal',
   const chart = card.getByRole('figure', { name: 'Morning oats Macro Balance' });
   expect(chart.nextElementSibling).toBe(footer);
 
-  await user.click(card.getByRole('button', { name: 'edit Morning oats' }));
-  await user.click(card.getByRole('button', { name: 'delete Morning oats' }));
-  expect(onEdit).toHaveBeenCalledExactlyOnceWith(meal);
-  expect(onDelete).toHaveBeenCalledExactlyOnceWith(meal);
+  const more = card.getByRole('button', { name: 'More actions for Morning oats' });
+  expect(card.queryByRole('button', { name: /^Details for Morning oats/ })).not.toBeInTheDocument();
+  expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  await user.click(more);
+  const menu = screen.getByRole('menu', { name: 'Actions for Morning oats' });
+  await user.click(within(menu).getByRole('menuitem', { name: 'Edit meal' }));
+  await waitFor(() => expect(onEdit).toHaveBeenCalledExactlyOnceWith(meal));
+  await user.click(more);
+  await user.click(screen.getByRole('menuitem', { name: 'Delete meal' }));
+  await waitFor(() => expect(onDelete).toHaveBeenCalledExactlyOnceWith(meal));
+});
+
+test('the desktop chevron expands and collapses details for the current list', async () => {
+  const user = userEvent.setup();
+  const oats = meal.items[0];
+  const items = [
+    { ...oats, component_snapshot: [{ ...oats, food_name: 'Oat flakes' }] },
+    { ...oats, id: 5, food_name: 'Milk' },
+  ];
+  renderWithProviders(
+    <DiaryMealCard meal={{ ...meal, items }} mealNumber={1} nutrients={{ calories: 400 }} />,
+  );
+  const all = screen.getByRole('button', { name: 'Expand all meal items for Morning oats' });
+  const milk = screen.getByRole('button', { name: 'Show macro breakdown for Milk' });
+  await user.click(milk);
+  expect(all).toHaveAttribute('aria-expanded', 'false');
+  await user.click(all);
+  expect(screen.getByRole('button', { name: 'Hide details for Rolled oats' })).toBeVisible();
+  expect(milk).toHaveAttribute('aria-expanded', 'true');
+  expect(all).toHaveAccessibleName('Collapse all meal items for Morning oats');
+  await user.click(all);
+  expect(milk).toHaveAttribute('aria-expanded', 'false');
+  await user.click(screen.getByRole('button', { name: '1 ingredient in Rolled oats' }));
+  await user.click(all);
+  const flakes = screen.getByRole('button', { name: 'Hide details for Oat flakes' });
+  await user.click(flakes);
+  expect(all).toHaveAttribute('aria-expanded', 'false');
 });
 
 test('omits the daily share when the saved meal has no calorie total', () => {
@@ -198,6 +231,12 @@ test('opens just the selected meal on a phone and keeps its details reachable by
     'aria-expanded',
     'false',
   );
+  const more = breakfast.getByRole('button', { name: 'More actions for Morning oats' });
+  expect(breakfast.getByText('Meal 01')).toBeVisible();
+  expect(breakfast.getByRole('heading', { name: meal.name })).toBeVisible();
+  expect(toggle).toHaveTextContent(/^$/);
+  await user.tab();
+  expect(more).toHaveFocus();
   await user.tab();
   expect(toggle).toHaveFocus();
   await user.keyboard('{Enter}');
@@ -211,22 +250,21 @@ test('opens just the selected meal on a phone and keeps its details reachable by
   expect(within(panel).getByRole('list', { name: 'Morning oats food breakdown' })).toBeVisible();
   expect(breakfast.getByText('breakfast at home')).toBeVisible();
   expect(lunch.queryByRole('list', { name: /food breakdown/ })).not.toBeInTheDocument();
-  await user.tab();
   await user.keyboard('{Enter}');
-  expect(onEdit).toHaveBeenCalledExactlyOnceWith(meal);
-  await user.tab();
-  await user.keyboard('{Enter}');
-  expect(onDelete).toHaveBeenCalledExactlyOnceWith(meal);
-  await user.click(toggle);
   expect(toggle).toHaveAttribute('aria-expanded', 'false');
-  expect(
-    breakfast.getByRole('img', { name: `Morning oats Macro Balance: ${split}` }),
-  ).toBeVisible();
+  expect(arc).toBeVisible();
   expect(panel).toHaveAttribute('inert');
-  await user.click(breakfast.getByRole('button', { name: 'edit Morning oats' }));
-  expect(onEdit).toHaveBeenCalledTimes(2);
-  await user.click(breakfast.getByRole('button', { name: 'delete Morning oats' }));
-  expect(onDelete).toHaveBeenCalledTimes(2);
+
+  await user.tab({ shift: true });
+  expect(more).toHaveFocus();
+  await user.keyboard('{Enter}');
+  expect(screen.getByRole('menuitem', { name: 'Edit meal' })).toHaveFocus();
+  await user.keyboard('{Escape}');
+  await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
+  expect(more).toHaveFocus();
+  await user.keyboard('{Enter}{ArrowDown}{Enter}');
+  await waitFor(() => expect(onDelete).toHaveBeenCalledExactlyOnceWith(meal));
+  expect(onEdit).not.toHaveBeenCalled();
   expect(toggle).toHaveAttribute('aria-expanded', 'false');
   await waitFor(() => expect(panel).toBeEmptyDOMElement());
   expect(footer).toBeVisible();
@@ -281,7 +319,7 @@ test('compares saved portions by calories and reveals the selected food’s stor
   expect(yogurt.getByLabelText('33% of meal calories')).toBeVisible();
   expect(yogurt.queryByText('Dairy kitchen')).not.toBeInTheDocument();
   const toggle = yogurt.getByRole('button', { name: 'Show macro breakdown for Yogurt' });
-  toggle.focus();
+  act(() => toggle.focus());
   await user.keyboard(' ');
   expect(toggle).toHaveAttribute('aria-expanded', 'true');
   expect(oats.getByRole('button')).toHaveAttribute('aria-expanded', 'false');

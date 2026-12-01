@@ -35,6 +35,12 @@ vi.mock('../../services/meals/mealApiClient', () => ({
   updateMealFromDraft: vi.fn(),
 }));
 
+async function chooseMealAction(user, mealName, action) {
+  await user.click(await screen.findByRole('button', { name: `More actions for ${mealName}` }));
+  const menu = await screen.findByRole('menu', { name: `Actions for ${mealName}` });
+  await user.click(within(menu).getByRole('menuitem', { name: action }));
+}
+
 const deferred = () => {
   let resolve;
   const promise = new Promise((settle) => {
@@ -1724,8 +1730,8 @@ describe('DiaryPage', () => {
     updateMealFromDraft.mockResolvedValue(meal);
     renderWithProviders(<DiaryPage />);
 
-    await user.click(await screen.findByRole('button', { name: 'edit Breakfast' }));
-    const dialog = screen.getByRole('dialog', { name: /Edit meal/ });
+    await chooseMealAction(user, 'Breakfast', 'Edit meal');
+    const dialog = await screen.findByRole('dialog', { name: /Edit meal/ });
     const source = within(within(dialog).getByLabelText('Meal source details'));
     expect(source.getByText('Catalog Estimate')).toBeVisible();
     expect(source.getByText('MacroMapper catalog')).toBeVisible();
@@ -1783,8 +1789,8 @@ describe('DiaryPage', () => {
     updateMealFromDraft.mockResolvedValue({ ...meal, name: 'Brunch' });
     renderWithProviders(<DiaryPage />);
 
-    await user.click(await screen.findByRole('button', { name: 'edit Breakfast' }));
-    const dialog = screen.getByRole('dialog', { name: /Edit meal/ });
+    await chooseMealAction(user, 'Breakfast', 'Edit meal');
+    const dialog = await screen.findByRole('dialog', { name: /Edit meal/ });
     const nameInput = within(dialog).getByRole('textbox', { name: /Meal name/ });
     await user.clear(nameInput);
     await user.type(nameInput, 'Brunch');
@@ -1904,8 +1910,8 @@ describe('DiaryPage', () => {
     fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [compositeMeal], totals: [] });
     renderWithProviders(<DiaryPage />);
 
-    await user.click(await screen.findByRole('button', { name: 'edit Lunch' }));
-    const dialog = screen.getByRole('dialog', { name: /Edit meal/ });
+    await chooseMealAction(user, 'Lunch', 'Edit meal');
+    const dialog = await screen.findByRole('dialog', { name: /Edit meal/ });
     expect(
       within(dialog).getByRole('spinbutton', { name: 'Calories for Avocado toast' }),
     ).toHaveValue(220);
@@ -1925,8 +1931,8 @@ describe('DiaryPage', () => {
     deleteMeal.mockResolvedValue(null);
     renderWithProviders(<DiaryPage />);
 
-    await user.click(await screen.findByRole('button', { name: 'delete Breakfast' }));
-    const dialog = screen.getByRole('dialog', { name: 'Delete Breakfast?' });
+    await chooseMealAction(user, 'Breakfast', 'Delete meal');
+    const dialog = await screen.findByRole('dialog', { name: 'Delete Breakfast?' });
     await user.click(within(dialog).getByRole('button', { name: 'Delete meal' }));
 
     await waitFor(() => expect(deleteMeal).toHaveBeenCalledWith(11));
@@ -1966,8 +1972,8 @@ describe('DiaryPage', () => {
         updateMealFromDraft.mockRejectedValueOnce(
           new Error('Could not save this meal. Your draft is still here. Please try again.'),
         );
-        await user.click(await screen.findByRole('button', { name: 'edit Breakfast' }));
-        dialog = screen.getByRole('dialog', { name: /Edit meal/ });
+        await chooseMealAction(user, 'Breakfast', 'Edit meal');
+        dialog = await screen.findByRole('dialog', { name: /Edit meal/ });
       } else {
         await screen.findByText('Nothing logged yet');
         if (mode.startsWith('proposal')) {

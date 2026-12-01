@@ -10,8 +10,8 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import { nutrientArrayToValues, savedNutrientAmount } from '../../domain/nutrition';
-import { formatNutritionAmount } from '../../utils/nutritionFormatting';
+import { savedNutrientValues } from '../../domain/nutrition';
+import { formatConfidenceScore, formatNutritionAmount } from '../../utils/nutritionFormatting';
 import { NutritionCards } from '../nutrition/NutritionCards';
 import { foodEvidenceLabel } from '../nutrition/nutritionPresentation';
 
@@ -28,7 +28,8 @@ export default function CatalogFoodCard({
   const serving =
     version.serving_label ||
     `${formatNutritionAmount(version.serving_quantity)} ${version.serving_unit || 'serving'}`;
-  const calories = savedNutrientAmount(version.nutrients || [], 'calories');
+  const nutrients = savedNutrientValues(version.nutrients);
+  const confidence = formatConfidenceScore(version.confidence_score);
   const scope =
     food.scope === 'personal' ? 'My Food' : food.scope === 'shared' ? 'Shared' : 'Catalog';
   const detailsId = `catalog-food-details-${food.id}`;
@@ -70,7 +71,7 @@ export default function CatalogFoodCard({
             >
               <span>{serving}</span>
               {' · '}
-              <span className="numeric-data">{formatNutritionAmount(calories)} kcal</span>
+              <span className="numeric-data">{formatNutritionAmount(nutrients.calories)} kcal</span>
               {food.provider_name && (
                 <>
                   {' '}
@@ -110,23 +111,15 @@ export default function CatalogFoodCard({
               borderRadius: 'var(--atlas-radius-compact)',
             }}
           >
-            <NutritionCards
-              values={nutrientArrayToValues(version.nutrients)}
-              ariaLabel={`${food.name} catalog nutrition`}
-              compact
-            />
+            <NutritionCards values={nutrients} ariaLabel={`${food.name} catalog nutrition`} />
             <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: 'wrap' }}>
               {food.provider_name && (
                 <Chip size="small" label={food.provider_name} variant="outlined" />
               )}
               <Chip size="small" label={scope} variant="outlined" />
               <Chip size="small" label={source} variant="outlined" />
-              {version.confidence_score != null && (
-                <Chip
-                  size="small"
-                  label={`${Math.round(Number(version.confidence_score) * 100)}% Confidence`}
-                  variant="outlined"
-                />
+              {confidence && (
+                <Chip size="small" label={`${confidence} Confidence`} variant="outlined" />
               )}
             </Stack>
             {version.sources?.length ? (

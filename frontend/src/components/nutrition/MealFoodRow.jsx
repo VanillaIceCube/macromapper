@@ -6,11 +6,9 @@ import { formatNutritionAmount, formatNutritionShare } from '../../utils/nutriti
 import MacroCalorieBar from './MacroCalorieBar';
 import MacroLegend from './MacroLegend';
 import NutrientFooter from './NutrientFooter';
-import { foodPortionCalories } from './nutritionPresentation';
 import './MealFoodRow.css';
 
 export default function MealFoodRow({
-  name,
   food,
   mealTotals,
   portion,
@@ -18,57 +16,61 @@ export default function MealFoodRow({
   renderGrams,
   recipe = false,
   ingredientLink,
+  expanded,
+  onToggle,
   children,
 }) {
+  const { name } = food.item;
   const id = useId();
-  const [open, setOpen] = useState(false);
+  const [locallyOpen, setLocallyOpen] = useState(false);
+  const open = expanded ?? locallyOpen;
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const share = formatNutritionShare(food.percentage);
-  const calories = formatNutritionAmount(foodPortionCalories(food));
-  const detailsLabel = (
-    <span className="meal-food-detail-action" aria-hidden="true">
-      Details <ChevronRightIcon className="meal-food-chevron" />
-    </span>
+  const calories = formatNutritionAmount(food.portionCalories);
+  const toggleDetails = onToggle ?? (() => setLocallyOpen((wasOpen) => !wasOpen));
+  const nameButton = (
+    <ButtonBase
+      className="meal-item-name"
+      aria-label={`${open ? 'Hide' : 'Show'} ${recipe ? 'details' : 'macro breakdown'} for ${name}`}
+      aria-controls={id}
+      aria-expanded={open}
+      aria-description={controls ? `${calories} kcal` : undefined}
+      aria-describedby={controls ? undefined : `${id}-serving ${id}-calories`}
+      onClick={toggleDetails}
+    >
+      <Typography
+        component="span"
+        variant="body2"
+        sx={{ fontWeight: 750, lineHeight: 1.35, overflowWrap: 'anywhere' }}
+      >
+        {name}
+      </Typography>
+    </ButtonBase>
   );
   return (
     <>
       <div className={`meal-food-summary ${controls ? 'meal-food-editable' : 'meal-food-saved'}`}>
         <div className="meal-item-row">
-          <div className="meal-food-heading">
-            <ButtonBase
-              className="meal-item-name"
-              aria-label={`${open ? 'Hide' : 'Show'} ${recipe ? 'details' : 'macro breakdown'} for ${name}`}
-              aria-controls={id}
-              aria-expanded={open}
-              aria-description={controls ? `${calories} kcal` : undefined}
-              aria-describedby={controls ? undefined : `${id}-serving ${id}-calories`}
-              onClick={() => setOpen((wasOpen) => !wasOpen)}
-            >
-              <Typography
-                component="span"
-                variant="body2"
-                sx={{ fontWeight: 750, lineHeight: 1.35, overflowWrap: 'anywhere' }}
-              >
-                {name}
-              </Typography>
-            </ButtonBase>
-            {controls && ingredientLink}
-          </div>
           {controls ? (
             <>
-              <ButtonBase
-                className="meal-edit-details"
-                aria-label={`Details for ${name}`}
-                aria-expanded={open}
-                aria-controls={id}
-                onClick={() => setOpen(!open)}
-              >
-                <ChevronRightIcon className="meal-food-chevron" />
-              </ButtonBase>
+              <div className="meal-food-heading">
+                {nameButton}
+                {ingredientLink}
+                <ButtonBase
+                  className="meal-edit-details"
+                  aria-label={`Details for ${name}`}
+                  aria-expanded={open}
+                  aria-controls={id}
+                  onClick={toggleDetails}
+                >
+                  <ChevronRightIcon className="meal-food-chevron" />
+                </ButtonBase>
+              </div>
               {controls}
             </>
           ) : (
             <>
+              {nameButton}
               <Stack
                 id={`${id}-serving`}
                 direction="row"
@@ -91,17 +93,17 @@ export default function MealFoodRow({
                   </Typography>
                 )}
               </Stack>
-              <span className="meal-item-readout" aria-label={`${name} calories`}>
-                <Typography
-                  id={`${id}-calories`}
-                  component="span"
-                  variant="body2"
-                  className="numeric-data"
-                  sx={{ fontWeight: 700 }}
-                >
-                  <span>{calories}</span> kcal
-                </Typography>
-                {detailsLabel}
+              <Typography
+                component="span"
+                variant="body2"
+                className="meal-item-calories numeric-data"
+                aria-label={`${name} calories`}
+                sx={{ fontWeight: 700 }}
+              >
+                <span id={`${id}-calories`}>{calories} kcal</span>
+              </Typography>
+              <span className="meal-food-detail-action" aria-hidden="true">
+                Details <ChevronRightIcon className="meal-food-chevron" />
               </span>
             </>
           )}

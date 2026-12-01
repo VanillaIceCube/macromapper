@@ -26,7 +26,7 @@ import {
 } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { deleteMeal, fetchDailyDiary } from '../../services/meals/mealApiClient';
-import { nutrientArrayToValues, savedMealNutrientValues } from '../../domain/nutrition';
+import { savedMealNutrientValues, savedNutrientValues } from '../../domain/nutrition';
 import CalorieContributionChart from '../../components/nutrition/CalorieContributionChart';
 import MacroBalance from '../../components/nutrition/MacroBalance';
 import DiaryMealCard from '../../components/diary/DiaryMealCard';
@@ -97,7 +97,7 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
     };
   }, [loadDiary]);
 
-  const dailyNutrientValues = useMemo(() => nutrientArrayToValues(data.totals), [data.totals]);
+  const dailyNutrientValues = useMemo(() => savedNutrientValues(data.totals), [data.totals]);
 
   const mealsWithNutrition = useMemo(
     () =>
@@ -284,9 +284,6 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
                 </Box>
                 <CalorieContributionChart
                   contributions={mealCalorieContributions}
-                  title="Calories by meal"
-                  chartAriaLabel="Meal calorie chart"
-                  emptyText="Add a meal to see its calorie contribution."
                   loading={loading}
                   slim={isPhone}
                 />

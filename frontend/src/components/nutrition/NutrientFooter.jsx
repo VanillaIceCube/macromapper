@@ -24,16 +24,28 @@ const summaryLayout = {
     '& > div:not(:last-child)': { paddingInlineEnd: '10px' },
   },
 };
-const foodLayout = {
-  gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+const detailLayout = {
   gap: '4px 12px',
   mt: 1,
   pt: 0.75,
   '& > div': { justifyContent: 'flex-start', gap: '0 4px' },
-  '@container (max-width: 360px)': {
-    gridTemplateColumns: 'repeat(3, minmax(min-content, 1fr))',
-    columnGap: '8px',
-    '& > div': { flexDirection: 'column' },
+};
+const layouts = {
+  summary: summaryLayout,
+  food: {
+    ...detailLayout,
+    gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+    '@container (max-width: 360px)': {
+      gridTemplateColumns: 'repeat(3, minmax(min-content, 1fr))',
+      columnGap: '8px',
+      '& > div': { flexDirection: 'column' },
+    },
+  },
+  recipe: {
+    ...detailLayout,
+    gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+    '@container (max-width: 245px)': { '& > div': { flexDirection: 'column' } },
+    '@container (min-width: 520px)': { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' },
   },
 };
 
@@ -54,13 +66,7 @@ export default function NutrientFooter({
         display: 'grid',
         m: 0,
         borderTop: '1px solid var(--atlas-border)',
-        ...(variant === 'summary' ? summaryLayout : foodLayout),
-        ...(variant === 'recipe' && {
-          gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-          '@container (max-width: 360px)': { gridTemplateColumns: 'repeat(2, minmax(0, 1fr))' },
-          '@container (max-width: 245px)': { '& > div': { flexDirection: 'column' } },
-          '@container (min-width: 520px)': { gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' },
-        }),
+        ...layouts[variant],
       }}
     >
       {nutrients.map(({ key, label: name, unit }) => {

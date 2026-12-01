@@ -6,10 +6,6 @@ function finiteAmount(value) {
   return Number.isFinite(amount) ? amount : null;
 }
 
-export function savedNutrientAmount(nutrients, key) {
-  return finiteAmount(nutrients.find((nutrient) => nutrient.key === key)?.amount);
-}
-
 export const nutrientArrayToValues = (nutrients = [], divisor = 1) => {
   const safeNutrients = Array.isArray(nutrients) ? nutrients : [];
   const safeDivisor = Number(divisor);
@@ -104,8 +100,19 @@ function sumKnownAmounts(items, key) {
   return total;
 }
 
+export function savedNutrientValues(nutrients, scale = 1) {
+  const values = {};
+  if (!Array.isArray(nutrients)) return values;
+  for (const nutrient of nutrients) {
+    if (!nutrient?.key) continue;
+    const amount = finiteAmount(nutrient.amount);
+    values[nutrient.key] = amount == null ? null : amount * scale;
+  }
+  return values;
+}
+
 export function savedMealNutrientValues(items) {
-  const rows = items.map((item) => nutrientArrayToValues(item.nutrients));
+  const rows = items.map((item) => savedNutrientValues(item.nutrients));
   return Object.fromEntries(NUTRIENT_FIELDS.map(({ key }) => [key, sumKnownAmounts(rows, key)]));
 }
 
@@ -144,14 +151,13 @@ export function rankMealCalorieContributions(contributions) {
 
 export function draftItemContributions(items, totalCalories, parentServings = 1) {
   const rows = items.map((item) => {
-    const portionValues = {};
-    const consumed = {};
+    const row = { item };
     for (const { key } of NUTRIENT_FIELDS) {
       const amount = itemNutrientTotal(item, key);
-      portionValues[key] = amount;
-      consumed[key] = amount == null ? null : amount * parentServings;
+      if (key === 'calories') row.portionCalories = amount;
+      row[key] = amount == null ? null : amount * parentServings;
     }
-    return { item, portionValues, ...consumed };
+    return row;
   });
   return scaleCalorieContributions(rows, totalCalories);
 }
@@ -162,13 +168,7 @@ export function savedItemContributions(items, totalCalories, parentServings) {
     const servings =
       parentServings === undefined ? snapshot.servings : parentServings * servingsValue(snapshot);
     const scale = parentServings === undefined ? 1 : servings;
-    const amounts = nutrientArrayToValues(snapshot.nutrients);
-    const values = Object.fromEntries(
-      Object.entries(amounts).map(([key, amount]) => {
-        const value = finiteAmount(amount);
-        return [key, value === null ? null : value * scale];
-      }),
-    );
+    const values = savedNutrientValues(snapshot.nutrients, scale);
     return {
       item: {
         ...snapshot,
@@ -177,6 +177,7 @@ export function savedItemContributions(items, totalCalories, parentServings) {
         components: snapshot.component_snapshot ?? snapshot.components ?? [],
       },
       consumedServings: servings,
+      portionCalories: values.calories ?? null,
       ...values,
     };
   });

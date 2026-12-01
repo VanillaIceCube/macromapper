@@ -1,4 +1,4 @@
-import { fireEvent, screen, within } from '@testing-library/react';
+import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { renderWithProviders } from '../../test-helpers/utils';
@@ -320,7 +320,7 @@ test('shows calories beside each portion and updates bars and macro quantities w
   expect(screen.getByRole('spinbutton', { name: 'Calories for Yogurt' })).toHaveValue(100);
   expect(screen.queryByLabelText(/of meal calories$/)).not.toBeInTheDocument();
   const toggle = screen.getByRole('button', { name: 'Show macro breakdown for Yogurt' });
-  toggle.focus();
+  act(() => toggle.focus());
   await user.keyboard('{Enter}');
   const details = within(screen.getByRole('group', { name: 'Yogurt share of meal macros' }));
   expect(details.getByText('50%')).toBeVisible();

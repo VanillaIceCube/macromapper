@@ -13,7 +13,8 @@ function MacroArc({ segments, calories, label }) {
   const positive = segments.filter(({ percentage }) => percentage > 0);
   const split = segments
     .map(
-      (segment) => `${segment.label} ${formatNutritionShare(segment.percentage, { spoken: true })}`,
+      (segment) =>
+        `${segment.label.toLowerCase()} ${formatNutritionShare(segment.percentage, { spoken: true })}`,
     )
     .join(', ');
   let end = 0;

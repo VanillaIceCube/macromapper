@@ -10,16 +10,13 @@ describe('nutrition presentation', () => {
     expect(NUTRIENT_FIELDS.find(({ key }) => key === 'carbohydrates')).toMatchObject({
       label: 'Carbs',
       unit: 'g',
-      note: '4 kcal per gram',
       color: 'var(--carbohydrate-color)',
-      background: 'var(--atlas-mineral-soft)',
       caloriesPerGram: 4,
     });
     const segments = macroCalorieSegments({ protein: 10, carbohydrates: 20, fat: 5 });
     expect(segments[1]).toMatchObject({
       key: 'carbohydrates',
-      label: 'carbs',
-      displayLabel: 'Carbs',
+      label: 'Carbs',
       color: 'var(--carbohydrate-color)',
       grams: 20,
       calories: 80,

@@ -3,7 +3,7 @@ import {
   NUTRIENT_FIELDS,
   mealNutrientValues,
   nutrientArrayToValues,
-  savedNutrientAmount,
+  savedNutrientValues,
 } from './index';
 
 test('exposes nutrient units and meal totals through the public nutrition API', () => {
@@ -23,13 +23,11 @@ test('exposes nutrient units and meal totals through the public nutrition API', 
 });
 
 test('distinguishes a saved zero from an unavailable nutrient', () => {
-  const values = [
+  const values = savedNutrientValues([
     { key: 'calories', amount: '0' },
     { key: 'protein', amount: null },
     { key: 'sugar', amount: '' },
-  ];
-  expect(savedNutrientAmount(values, 'calories')).toBe(0);
-  expect(savedNutrientAmount(values, 'protein')).toBeNull();
-  expect(savedNutrientAmount(values, 'sugar')).toBeNull();
-  expect(savedNutrientAmount(values, 'fiber')).toBeNull();
+  ]);
+  expect(values).toEqual({ calories: 0, protein: null, sugar: null });
+  expect(values.fiber).toBeUndefined();
 });

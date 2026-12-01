@@ -7,8 +7,9 @@ export default function MacroLegend({ values, percentages, showBars = false, ren
     <dl
       className={`macro-legend${showBars ? ' macro-legend-bars' : ''}${percentages ? '' : ' macro-legend-amounts'}`}
     >
-      {MACRO_CALORIE_FIELDS.map(({ key, displayLabel, color }) => {
+      {MACRO_CALORIE_FIELDS.map(({ key, label, color }) => {
         const grams = formatNutritionAmount(values[key]);
+        const quantity = grams === '—' ? grams : `${grams} g`;
         const percentage = percentages?.[key];
         return (
           <div
@@ -18,10 +19,8 @@ export default function MacroLegend({ values, percentages, showBars = false, ren
               '--macro-width': `${Math.min(100, Math.max(0, percentage ?? 0))}%`,
             }}
           >
-            <dt>{displayLabel}</dt>
-            <dd className="macro-grams numeric-data">
-              {renderGrams ? renderGrams(key, displayLabel) : grams === '—' ? grams : `${grams} g`}
-            </dd>
+            <dt>{label}</dt>
+            <dd className="macro-grams numeric-data">{renderGrams?.(key, label) ?? quantity}</dd>
             {percentages && (
               <dd className="macro-share numeric-data">{formatNutritionShare(percentage)}</dd>
             )}
