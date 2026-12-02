@@ -15,7 +15,7 @@ dependencies = [
     "django-oauth-toolkit==3.4.1",
     "mcp==2.3.0",
     "httpx2==2.16.2",
-    "uvicorn==0.54.0",
+    "uvicorn==0.55.0",
     "django-anymail==15.3",
 ]
 
