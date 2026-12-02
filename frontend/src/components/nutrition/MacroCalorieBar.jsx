@@ -14,7 +14,7 @@ export default function MacroCalorieBar({
   const ariaUnit = wholeNumbers ? 'kilocalories' : 'kcal';
   const stackLabel = segments.length
     ? `${name} macro calorie stack: ${segments
-        .map((segment) => `${segment.label} ${format(segment.calories)} ${ariaUnit}`)
+        .map((segment) => `${segment.label.toLowerCase()} ${format(segment.calories)} ${ariaUnit}`)
         .join(', ')}`
     : `${name} macro calorie stack unavailable`;
 
@@ -34,8 +34,10 @@ export default function MacroCalorieBar({
       <Box
         sx={{
           height: '100%',
-          width: `${Math.max(widthPercentage, Number(values.calories) > 0 ? 2 : 0)}%`,
+          width: `${Math.min(100, Math.max(0, widthPercentage))}%`,
           display: 'flex',
+          transition: 'width 220ms ease',
+          '@media (prefers-reduced-motion: reduce)': { transition: 'none' },
           bgcolor: segments.length ? 'transparent' : 'var(--calorie-color)',
           borderRadius: 'var(--atlas-radius-pill)',
           overflow: 'hidden',

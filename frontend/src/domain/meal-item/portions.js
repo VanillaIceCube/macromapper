@@ -54,6 +54,21 @@ export const portionOptionLabel = (option = {}) => {
   return standardPortionLabels[option.key] || option.label || option.key || 'serving';
 };
 
+// A base label describes one complete portion. Keep composite measures such as
+// "two tablespoons" intact so editing the count still counts whole portions.
+export function editingUnitLabel(option, count = 1) {
+  const label = portionOptionLabel(option);
+  if (option.key !== 'base') return label;
+  const unit = label.replace(/^(?:one|1(?:\.0+)?|an?)\s+/i, '');
+  if (Number(count) === 1) return unit;
+  return unit
+    .replace(
+      /\b(bowl|cup|serving|portion|scoop|handful|slice|piece|item|wrap|tablespoon|teaspoon)$/i,
+      '$1s',
+    )
+    .replace(/\bglass$/i, 'glasses');
+}
+
 export const roundedNumberString = (value, fractionDigits = 8) => {
   const numeric = Number(value);
   if (!Number.isFinite(numeric)) return '0';

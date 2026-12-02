@@ -1,4 +1,10 @@
-import { MACRO_CALORIE_FIELDS, PRIMARY_NUTRIENT_FIELDS } from './definitions';
+import { MACRO_CALORIE_FIELDS, NUTRIENT_FIELDS, PRIMARY_NUTRIENT_FIELDS } from './definitions';
+
+function finiteAmount(value) {
+  if (value == null || value === '') return null;
+  const amount = Number(value);
+  return Number.isFinite(amount) ? amount : null;
+}
 
 export const nutrientArrayToValues = (nutrients = [], divisor = 1) => {
   const safeNutrients = Array.isArray(nutrients) ? nutrients : [];
@@ -8,6 +14,7 @@ export const nutrientArrayToValues = (nutrients = [], divisor = 1) => {
   return Object.fromEntries(
     safeNutrients.map((nutrient) => {
       if (!nutrient || typeof nutrient !== 'object') return ['', ''];
+      if (nutrient.amount == null || nutrient.amount === '') return [nutrient.key, nutrient.amount];
       const amount = Number(nutrient.amount);
       return [
         nutrient.key,
@@ -27,8 +34,9 @@ function perServingNutrient(item, key) {
   if (!item || typeof item !== 'object') return null;
   const components = Array.isArray(item.components) ? item.components : [];
   const coverage = item.evidence?.nutrients?.[key];
-  if (coverage?.status === 'official_verified' && item.nutrients?.[key] != null) {
-    const numeric = Number(item.nutrients[key]);
+  const value = item.nutrients?.[key];
+  if (coverage?.status === 'official_verified' && value != null && value !== '') {
+    const numeric = Number(value);
     if (Number.isFinite(numeric)) return numeric;
   }
   if (components.length) {
@@ -41,7 +49,6 @@ function perServingNutrient(item, key) {
     if (!knownValues.length) return null;
     return knownValues.reduce((total, entry) => total + entry.value * entry.servings, 0);
   }
-  const value = item.nutrients?.[key];
   if (value == null || value === '') return null;
   const numeric = Number(value);
   return Number.isFinite(numeric) ? numeric : null;
@@ -60,15 +67,13 @@ export function mealNutrientTotal(items = [], key) {
   return knownValues.length ? knownValues.reduce((total, value) => total + value, 0) : null;
 }
 
-export const mealNutrientValues = (items = []) =>
-  Object.fromEntries(
-    PRIMARY_NUTRIENT_FIELDS.map(({ key }) => [key, mealNutrientTotal(items, key)]),
-  );
+export const mealNutrientValues = (items = [], fields = PRIMARY_NUTRIENT_FIELDS) =>
+  Object.fromEntries(fields.map(({ key }) => [key, mealNutrientTotal(items, key)]));
 
 export function macroCalorieSegments(values = {}) {
   if (!values || typeof values !== 'object') return [];
   const segments = MACRO_CALORIE_FIELDS.filter(
-    (field) => values[field.key] != null && Number.isFinite(Number(values[field.key])),
+    (field) => finiteAmount(values[field.key]) != null,
   ).map((field) => {
     const grams = Math.max(Number(values[field.key]) || 0, 0);
     return {
@@ -89,91 +94,92 @@ export function macroCalorieSegments(values = {}) {
 function sumKnownAmounts(items, key) {
   let total = null;
   for (const item of items) {
-    const value = item[key];
-    if (value == null) continue;
-    const amount = Number(value);
-    if (Number.isFinite(amount)) total = (total ?? 0) + amount;
+    const amount = finiteAmount(item[key]);
+    if (amount != null) total = (total ?? 0) + amount;
   }
   return total;
 }
 
-export function summarizeCalorieContributions(
-  contributions = [],
-  { maxItems = 5, otherKey = 'other-items', otherLabel = (count) => `Other (${count})` } = {},
-) {
-  const sorted = (Array.isArray(contributions) ? contributions : []).filter(
-    (item) => item && typeof item === 'object',
-  );
-  sorted.sort((first, second) => {
-    const firstCalories = Number.isFinite(Number(first.calories)) ? Number(first.calories) : 0;
-    const secondCalories = Number.isFinite(Number(second.calories)) ? Number(second.calories) : 0;
-    if (secondCalories !== firstCalories) {
-      return secondCalories - firstCalories;
-    }
-    const firstName = String(first.name || '');
-    const secondName = String(second.name || '');
-    return firstName.localeCompare(secondName);
-  });
-
-  if (sorted.length <= maxItems) return sorted;
-  const visibleCount = maxItems - 1;
-  const remaining = sorted.slice(visibleCount);
-  const count = remaining.length;
-  let formattedOtherLabel;
-  if (typeof otherLabel === 'function') {
-    try {
-      formattedOtherLabel = otherLabel(count);
-    } catch (_err) {
-      formattedOtherLabel = `Other (${count})`;
-    }
-  } else if (typeof otherLabel === 'string' && otherLabel.trim() !== '') {
-    formattedOtherLabel = otherLabel.trim();
-  } else {
-    formattedOtherLabel = `Other (${count})`;
+export function savedNutrientValues(nutrients, scale = 1) {
+  const values = {};
+  if (!Array.isArray(nutrients)) return values;
+  for (const nutrient of nutrients) {
+    if (!nutrient?.key) continue;
+    const amount = finiteAmount(nutrient.amount);
+    values[nutrient.key] = amount == null ? null : amount * scale;
   }
-
-  return [
-    ...sorted.slice(0, visibleCount),
-    {
-      key: otherKey,
-      name: formattedOtherLabel,
-      isOther: true,
-      groupedItems: remaining,
-      componentNames: remaining.map((item) => item.name || 'Item'),
-      calories: sumKnownAmounts(remaining, 'calories') ?? 0,
-      ...Object.fromEntries(
-        MACRO_CALORIE_FIELDS.map(({ key }) => [key, sumKnownAmounts(remaining, key)]),
-      ),
-    },
-  ];
+  return values;
 }
 
-export function itemCalorieContributions(items = []) {
-  const safeItems = Array.isArray(items) ? items : [];
-  if (!safeItems.length) return [];
-  const singleComposite = safeItems.length === 1 && Boolean(safeItems[0]?.components?.length);
-  const chartItems = singleComposite ? safeItems[0].components : safeItems;
-  const parentServings = singleComposite ? servingsValue(safeItems[0]) : 1;
+export function savedMealNutrientValues(items) {
+  const rows = items.map((item) => savedNutrientValues(item.nutrients));
+  return Object.fromEntries(NUTRIENT_FIELDS.map(({ key }) => [key, sumKnownAmounts(rows, key)]));
+}
 
-  return (Array.isArray(chartItems) ? chartItems : []).flatMap((item, index) => {
-    if (!item || typeof item !== 'object') return [];
-    const calories = itemNutrientTotal(item, 'calories');
-    if (calories == null || !Number.isFinite(calories)) return [];
-    const itemKey = item.key || item.food_item_id || item.food_version_id || `item-${index}`;
-    const itemName = item.name || item.food_name || item.food_item_name || 'Item';
+export function percentageOf(amount, total) {
+  const value = finiteAmount(amount);
+  const whole = finiteAmount(total);
+  return value != null && whole > 0 ? (value / whole) * 100 : null;
+}
 
-    return [
-      {
-        key: String(itemKey),
-        name: String(itemName),
-        calories: calories * parentServings,
-        ...Object.fromEntries(
-          MACRO_CALORIE_FIELDS.map(({ key }) => {
-            const value = itemNutrientTotal(item, key);
-            return [key, value == null || !Number.isFinite(value) ? null : value * parentServings];
-          }),
-        ),
-      },
-    ];
+// Bar lengths compare siblings. The printed share compares calories with the entire day or meal.
+export function scaleCalorieContributions(rows = [], totalCalories) {
+  const foods = rows.filter((row) => row && typeof row === 'object');
+  const total = totalCalories === undefined ? sumKnownAmounts(foods, 'calories') : totalCalories;
+  const largest = foods.reduce((max, row) => Math.max(max, finiteAmount(row.calories) ?? 0), 0);
+  return foods.map((row) => {
+    const calories = finiteAmount(row.calories);
+    return {
+      ...row,
+      percentage: calories === 0 ? 0 : percentageOf(calories, total),
+      relativeBarWidth: percentageOf(calories, largest) ?? 0,
+    };
   });
+}
+
+export function rankMealCalorieContributions(contributions) {
+  const rows = scaleCalorieContributions(Array.isArray(contributions) ? contributions : []);
+  return rows.sort((first, second) => {
+    const firstCalories = finiteAmount(first.calories) ?? 0;
+    const secondCalories = finiteAmount(second.calories) ?? 0;
+    return (
+      secondCalories - firstCalories ||
+      String(first.name ?? '').localeCompare(String(second.name ?? ''))
+    );
+  });
+}
+
+export function draftItemContributions(items, totalCalories, parentServings = 1) {
+  const rows = items.map((item) => {
+    const row = { item };
+    for (const { key } of NUTRIENT_FIELDS) {
+      const amount = itemNutrientTotal(item, key);
+      if (key === 'calories') row.portionCalories = amount;
+      row[key] = amount == null ? null : amount * parentServings;
+    }
+    return row;
+  });
+  return scaleCalorieContributions(rows, totalCalories);
+}
+
+export function savedItemContributions(items, totalCalories, parentServings) {
+  const rows = items.map((snapshot, index) => {
+    // Meal items store the amount eaten. Each ingredient snapshot is per base serving.
+    const servings =
+      parentServings === undefined ? snapshot.servings : parentServings * servingsValue(snapshot);
+    const scale = parentServings === undefined ? 1 : servings;
+    const values = savedNutrientValues(snapshot.nutrients, scale);
+    return {
+      item: {
+        ...snapshot,
+        key: snapshot.id ?? snapshot.food_version_id ?? snapshot.food_item_id ?? index,
+        name: snapshot.food_name,
+        components: snapshot.component_snapshot ?? snapshot.components ?? [],
+      },
+      consumedServings: servings,
+      portionCalories: values.calories ?? null,
+      ...values,
+    };
+  });
+  return scaleCalorieContributions(rows, totalCalories);
 }

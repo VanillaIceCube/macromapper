@@ -3,6 +3,7 @@ import {
   changeMealItemPortion,
   changeMealItemServings,
   removeMealItemFromTree,
+  undoMealItemRemoval,
 } from './tree';
 import { servingAmountValue } from './portions';
 import { itemNutrientTotal } from '../nutrition';
@@ -255,6 +256,28 @@ describe('source-backed nutrition integrity', () => {
     expect(resized.evidence.status).toBe('user_modified_estimate');
     const portionOnly = changeMealItemPortion([item], 'child', 'base')[0];
     expect(portionOnly.evidence.status).toBe('source_backed_ai_components');
+  });
+
+  test('undoes a nested removal without losing subsequent edits or the original source', () => {
+    const parent = official();
+    const second = editableLeaf({ key: 'second' });
+    const before = [
+      { ...parent, selected_portion_key: 'base', components: [...parent.components, second] },
+    ];
+    const after = removeMealItemFromTree(before, 'child');
+    expect(undoMealItemRemoval(after, before, after)).toBe(before);
+
+    const resized = changeMealItemServings(after, 'parent', '2', after[0]);
+    const [restored] = undoMealItemRemoval(resized, before, after);
+    expect(restored.components).toEqual([parent.components[0], second]);
+    expect(restored.evidence).toBe(parent.evidence);
+    expect(itemNutrientTotal(restored, 'calories')).toBe(1420);
+
+    const edited = changeMealItemNutrient(after, 'second', 'calories', '35');
+    const [withEdit] = undoMealItemRemoval(edited, before, after);
+    expect(withEdit.components[1]).toBe(edited[0].components[0]);
+    expect(withEdit.evidence.status).toBe('user_modified_estimate');
+    expect(itemNutrientTotal(withEdit, 'calories')).toBe(435);
   });
 
   test('natural size changes retain food evidence and invalidate affected composite ancestors', () => {

@@ -1,5 +1,5 @@
 import CalendarMonthOutlinedIcon from '@mui/icons-material/CalendarMonthOutlined';
-import { Button } from '@mui/material';
+import { Box, Button } from '@mui/material';
 import { usePickerContext } from '@mui/x-date-pickers/hooks';
 import Calendar from '../app-core/Calendar';
 
@@ -15,14 +15,17 @@ function DiaryDateButton({ date, caption }) {
       startIcon={<CalendarMonthOutlinedIcon />}
       onClick={() => setOpen(!open)}
       sx={{
-        minWidth: { xs: 126, sm: 142 },
-        minHeight: 40,
+        minWidth: { xs: 44, sm: 142 },
+        minHeight: { xs: 44, sm: 40 },
+        '& .MuiButton-startIcon': { ml: { xs: 0, sm: -0.5 }, mr: { xs: 0, sm: 1 } },
         px: 1.25,
         color: 'var(--surface-text)',
         fontWeight: 800,
       }}
     >
-      {caption}
+      <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+        {caption}
+      </Box>
     </Button>
   );
 }

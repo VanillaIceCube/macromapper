@@ -18,7 +18,12 @@ export default defineConfig(({ mode }) => ({
   build: { outDir: 'dist', target: ['chrome117', 'edge121', 'firefox121', 'safari17'] },
   test: {
     include:
-      mode === 'phone' ? ['src/components/app-core/Calendar.test.jsx'] : ['src/**/*.test.{js,jsx}'],
+      mode === 'phone'
+        ? [
+            'src/components/app-core/Calendar.test.jsx',
+            'src/components/diary/DiaryDatePicker.test.jsx',
+          ]
+        : ['src/**/*.test.{js,jsx}'],
     clearMocks: true,
     environment: 'jsdom',
     css: { include: [/\.module\.css$/] },

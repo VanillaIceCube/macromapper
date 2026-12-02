@@ -4,7 +4,7 @@ import {
   rotateSessionTokens,
   startSession,
 } from '../../services/authentication/sessionState';
-import { act, screen, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMealFromDraft, searchFoods } from '../../services/meals/mealApiClient';
 import { renderWithProviders } from '../../test-helpers/utils';
@@ -37,7 +37,7 @@ test('keeps a manual draft after a failed save and reports success when retried'
   );
 
   const dialog = within(await screen.findByRole('dialog', { name: /Map Your Meal/ }));
-  await user.click(await dialog.findByRole('button', { name: 'Add', exact: true }));
+  await user.click(await dialog.findByRole('button', { name: 'Add Apple to meal' }));
   const mealName = dialog.getByRole('textbox', { name: 'Meal name' });
   await user.type(mealName, 'Afternoon snack');
   const saveMeal = dialog.getByRole('button', { name: 'Save meal' });
@@ -45,7 +45,7 @@ test('keeps a manual draft after a failed save and reports success when retried'
 
   expect(await dialog.findByText('Could not save right now.')).toBeVisible();
   expect(mealName).toHaveValue('Afternoon snack');
-  expect(dialog.getByLabelText('Apple macro values')).toBeVisible();
+  expect(dialog.getByLabelText('Calories for Apple')).toBeVisible();
   expect(onSaved).not.toHaveBeenCalled();
 
   await user.click(saveMeal);
@@ -76,7 +76,7 @@ test('preserves the open meal draft when the access token rotates', async () => 
   );
 
   const dialog = within(await screen.findByRole('dialog', { name: /Map Your Meal/ }));
-  await user.click(await dialog.findByRole('button', { name: 'Add', exact: true }));
+  await user.click(await dialog.findByRole('button', { name: 'Add Apple to meal' }));
   const mealName = dialog.getByRole('textbox', { name: 'Meal name' });
   await user.type(mealName, 'Afternoon snack');
 
@@ -85,5 +85,87 @@ test('preserves the open meal draft when the access token rotates', async () => 
   });
 
   expect(mealName).toHaveValue('Afternoon snack');
-  expect(dialog.getByLabelText('Apple macro values')).toBeVisible();
+  expect(dialog.getByLabelText('Calories for Apple')).toBeVisible();
+});
+
+test('reviews the same draft across phone tabs and saves the adjusted portion', async () => {
+  vi.stubGlobal('matchMedia', (query) =>
+    Object.assign(new EventTarget(), {
+      media: query,
+      matches: query.includes('max-width'),
+    }),
+  );
+  const user = userEvent.setup();
+  searchFoods.mockResolvedValue([
+    {
+      id: 7,
+      name: 'Apple',
+      current_version: {
+        id: 9,
+        serving_label: 'one apple',
+        nutrients: [
+          { key: 'calories', amount: 100 },
+          { key: 'carbohydrates', amount: 25 },
+          { key: 'fiber', amount: 4 },
+        ],
+      },
+    },
+  ]);
+  createMealFromDraft.mockResolvedValue({});
+  renderWithProviders(
+    <MealEditorDialog
+      open
+      date="2026-11-23"
+      launchMode="add"
+      onClose={vi.fn()}
+      onSaved={vi.fn()}
+    />,
+  );
+  const dialog = within(await screen.findByRole('dialog', { name: 'Map Your Meal' }));
+  const search = dialog.getByRole('textbox', { name: 'Search catalog' });
+  await user.type(search, 'apple{Enter}');
+  await user.click(await dialog.findByRole('button', { name: 'Add Apple to meal' }));
+  expect(dialog.queryByRole('textbox', { name: 'Meal name' })).not.toBeInTheDocument();
+  await user.click(dialog.getByRole('button', { name: 'Review meal' }));
+  const draftTab = dialog.getByRole('tab', { name: 'Your meal (1)' });
+  expect(draftTab).toHaveAttribute('aria-selected', 'true');
+  await waitFor(() => expect(draftTab).toHaveFocus());
+  const quantity = dialog.getByRole('spinbutton', { name: 'Quantity for Apple' });
+  await user.clear(quantity);
+  await user.type(quantity, '1.5{Enter}');
+  expect(dialog.getByRole('spinbutton', { name: 'Calories for Apple' })).toHaveValue(150);
+  const balance = within(dialog.getByRole('figure', { name: 'Macro Balance' }));
+  expect(balance.getByRole('img')).toHaveAccessibleDescription('150 kcal');
+  expect(balance.getByText('37.5 g')).toBeVisible();
+  expect(
+    dialog.getByRole('img', { name: 'Apple macro calorie stack: carbs 150 kcal' }),
+  ).toBeVisible();
+  expect(within(dialog.getByLabelText('Additional meal nutrients')).getByText('6 g')).toBeVisible();
+  await user.click(dialog.getByRole('tab', { name: 'Find food' }));
+  expect(search).toHaveValue('apple');
+  expect(dialog.getByRole('button', { name: 'Remove Apple from meal' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
+  await user.click(draftTab);
+  const portion = within(dialog.getByRole('group', { name: 'Portion of Apple' }));
+  expect(dialog.getByRole('button', { name: 'Details for Apple' })).toHaveAttribute(
+    'aria-expanded',
+    'false',
+  );
+  await user.click(portion.getByRole('button', { name: 'Remove Apple' }));
+  expect(dialog.queryByLabelText('Calories for Apple')).not.toBeInTheDocument();
+  const undo = dialog.getByRole('button', { name: 'Undo' });
+  expect(undo).toHaveFocus();
+  await user.keyboard('{Enter}');
+  expect(dialog.getByLabelText('Calories for Apple')).toHaveValue(150);
+  await waitFor(() =>
+    expect(dialog.getByRole('button', { name: 'Details for Apple' })).toHaveFocus(),
+  );
+  await user.click(dialog.getByRole('button', { name: 'Save meal' }));
+  expect(createMealFromDraft).toHaveBeenCalledWith(
+    expect.objectContaining({
+      items: [expect.objectContaining({ food_item_id: 7, servings: '1.5' })],
+    }),
+  );
 });

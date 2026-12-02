@@ -1,0 +1,70 @@
+.macro-balance {
+  container: macro-balance / inline-size;
+  margin: 0;
+  min-width: 0;
+}
+
+.macro-balance-body {
+  display: grid;
+  grid-template-columns: minmax(92px, 0.88fr) minmax(132px, 1fr);
+  align-items: center;
+  gap: clamp(8px, 4cqi, 22px);
+  max-width: 440px;
+  margin-inline: auto;
+}
+
+.macro-arc,
+.macro-balance .macro-arc-skeleton {
+  position: relative;
+  justify-self: center;
+  width: min(100%, 178px);
+  aspect-ratio: 160 / 88;
+  height: auto;
+}
+.macro-arc svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.macro-arc-segment {
+  transition:
+    stroke-dasharray 220ms ease,
+    stroke-dashoffset 220ms ease;
+}
+.macro-arc-total {
+  position: absolute;
+  inset: 30% 9% 7%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: end;
+  line-height: 1.1;
+}
+.macro-arc-total strong {
+  font-size: clamp(1.15rem, 7cqi, 1.85rem);
+  font-weight: 750;
+}
+.macro-arc-total span {
+  margin-top: 2px;
+  color: var(--muted-text);
+  font-size: 0.6875rem;
+}
+@container macro-balance (max-width: 248px) {
+  .macro-balance-body {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+    max-width: 190px;
+  }
+  .macro-arc,
+  .macro-balance .macro-arc-skeleton {
+    max-width: 145px;
+  }
+  .macro-arc-total strong {
+    font-size: 1.45rem;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .macro-arc-segment {
+    transition: none;
+  }
+}

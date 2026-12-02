@@ -1,4 +1,5 @@
 import { Box, Button, Paper, Stack, Typography } from '@mui/material';
+import { visuallyHidden } from '@mui/utils';
 import { Link as RouterLink } from 'react-router';
 import styles from './AuthForm.module.css';
 
@@ -10,7 +11,15 @@ export function AuthLink({ to, children }) {
   );
 }
 
-export default function AuthForm({ title, onSubmit, isSubmitting, submitLabel, footer, children }) {
+export default function AuthForm({
+  title,
+  hideTitle = false,
+  onSubmit,
+  isSubmitting,
+  submitLabel,
+  footer,
+  children,
+}) {
   return (
     <Stack
       className="atlas-contours"
@@ -33,12 +42,6 @@ export default function AuthForm({ title, onSubmit, isSubmitting, submitLabel, f
         <Typography variant="h3" sx={{ fontWeight: 650, color: 'var(--surface-text)' }}>
           MacroMapper
         </Typography>
-        <Typography
-          variant="overline"
-          sx={{ color: 'var(--atlas-forest-dark)', textAlign: 'center' }}
-        >
-          Nutrition mapped clearly
-        </Typography>
       </Stack>
       <Paper
         elevation={0}
@@ -51,11 +54,12 @@ export default function AuthForm({ title, onSubmit, isSubmitting, submitLabel, f
           boxShadow: '0 24px 70px rgba(23, 50, 77, 0.1)',
         }}
       >
-        <Typography component="h1" variant="h4" sx={{ mb: 1, color: 'var(--surface-text)' }}>
+        <Typography
+          component="h1"
+          variant="h4"
+          sx={hideTitle ? visuallyHidden : { mb: 2, color: 'var(--surface-text)' }}
+        >
           {title}
-        </Typography>
-        <Typography sx={{ mb: 3, color: 'var(--muted-text)' }}>
-          Your private nutrition workspace is one step away.
         </Typography>
         <Box
           component="form"
