@@ -40,7 +40,8 @@ export default defineConfig(({ mode }) => ({
         },
       },
     },
-    setupFiles: mode === 'phone' ? [] : ['@testing-library/jest-dom/vitest'],
+    // Browser Mode registers DOM matchers itself. Only jsdom needs jest-dom.
+    ...(mode !== 'phone' && { setupFiles: ['@testing-library/jest-dom/vitest'] }),
     testTimeout: 15_000,
     unstubEnvs: true,
     unstubGlobals: true,

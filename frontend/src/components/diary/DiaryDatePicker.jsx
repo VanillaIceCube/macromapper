@@ -30,13 +30,14 @@ function DiaryDateButton({ date, caption }) {
   );
 }
 
-export default function DiaryDatePicker({ controlRef, date, label, onSelect }) {
+export default function DiaryDatePicker({ controlRef, date, label, onSelect, showTodayShortcut }) {
   return (
     <Calendar
       label="Choose diary date"
       value={date}
       onChange={onSelect}
       required
+      actions={showTodayShortcut ? ['today'] : []}
       field={DiaryDateButton}
       fieldProps={{ date, caption: label }}
       anchorEl={() => controlRef.current}

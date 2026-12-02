@@ -174,6 +174,7 @@ export default function Calendar({
   onChange,
   disabled,
   required = false,
+  actions = required ? ['today'] : ['today', 'clear'],
   field,
   fieldProps,
   textFieldProps,
@@ -226,7 +227,7 @@ export default function Calendar({
           },
           actionBar: {
             className: styles.actions,
-            actions: required ? ['today'] : ['today', 'clear'],
+            actions,
           },
         }}
       />

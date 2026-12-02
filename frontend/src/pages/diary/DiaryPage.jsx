@@ -230,6 +230,7 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
                     </IconButton>
                     <DiaryDatePicker
                       controlRef={dateControlRef}
+                      showTodayShortcut={isPhone}
                       date={date}
                       label={isToday ? 'Today' : compactDiaryDate(date)}
                       onSelect={setDate}

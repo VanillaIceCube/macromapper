@@ -10,6 +10,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- The Meal Diary shows Today beside the date controls on desktop and inside the calendar on phones.
 - Each notification has a separate action to mark it as read. Once read, its trash button deletes it from the panel.
 - Frontend component styles use colocated CSS modules that Vitest loads in jsdom. The theme owns document-wide styles, and application suites cover shared test helpers.
 - Settings uses the shared responsive dialog with MacroMapper’s theme. Account preferences load when the dialog opens.

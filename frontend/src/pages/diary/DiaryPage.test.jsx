@@ -418,6 +418,7 @@ describe('DiaryPage', () => {
     await user.click(trigger);
     const calendar = screen.getByRole('dialog', { name: 'Choose diary date' });
     expect(calendar).toBeVisible();
+    expect(within(calendar).queryByRole('button', { name: 'Today' })).not.toBeInTheDocument();
     expect(within(calendar).queryByRole('button', { name: 'Clear date' })).not.toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(trigger).toHaveFocus();
