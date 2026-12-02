@@ -46,6 +46,7 @@ class DiaryEntryTests(MealEntryFixtures, APITestCase):
         response = self.create_meal()
 
         self.assertEqual(response.data["name"], "Breakfast")
+        self.assertIsNone(response.data["estimate_source"])
         self.assertIsNone(response.data["confidence_score"])
         self.assertEqual(len(response.data["items"]), 2)
         apple = response.data["items"][0]

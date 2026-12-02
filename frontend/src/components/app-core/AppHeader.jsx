@@ -32,13 +32,25 @@ export default function AppHeader({ title, setDrawerOpen }) {
   return (
     <Box sx={{ flexGrow: 1 }}>
       <AppBar position="sticky">
-        <Toolbar sx={{ width: '100%', maxWidth: 1280, mx: 'auto', gap: { xs: 0, sm: 0.5 } }}>
+        <Toolbar
+          sx={{
+            width: '100%',
+            maxWidth: 'lg',
+            mx: 'auto',
+            gap: { xs: 0, sm: 0.5 },
+            '@media (max-width: 389px)': {
+              '& > .MuiIconButton-root': { p: 1.25 },
+            },
+          }}
+        >
           <Stack
             direction="row"
-            spacing={1.25}
             sx={{
               alignItems: 'center',
+              gap: 1.25,
+              '@media (max-width: 389px)': { gap: 0.75 },
               flexGrow: 1,
+              minWidth: 0,
             }}
           >
             <Box
@@ -46,13 +58,19 @@ export default function AppHeader({ title, setDrawerOpen }) {
               src={`${import.meta.env.BASE_URL}macromapper-mark.png`}
               alt=""
               aria-hidden="true"
-              sx={{ width: 34, height: 34 }}
+              sx={{ width: 34, height: 34, flexShrink: 0 }}
             />
             <Typography
               variant="h5"
-              component="div"
+              component="h1"
               noWrap
-              sx={{ color: 'var(--surface-text)', fontWeight: 650, letterSpacing: '-0.02em' }}
+              sx={{
+                color: 'var(--surface-text)',
+                fontWeight: 650,
+                letterSpacing: '-0.02em',
+                transform: 'translateY(0.1em)',
+                '@media (max-width: 389px)': { fontSize: '1.125rem' },
+              }}
             >
               {title}
             </Typography>
@@ -137,7 +155,6 @@ export default function AppHeader({ title, setDrawerOpen }) {
           </Menu>
           <IconButton
             size="large"
-            edge="end"
             color="inherit"
             aria-label="menu"
             onClick={() => setDrawerOpen((current) => !current)}

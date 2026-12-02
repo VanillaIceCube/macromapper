@@ -15,56 +15,60 @@ const food = {
   },
 };
 
-test('sends the chosen food and menu anchor to the picker', async () => {
+test('adds a food from its row and opens its serving and source details', async () => {
   const user = userEvent.setup();
-  const onAddFood = vi.fn();
-  const onOpenActions = vi.fn();
+  const onToggleFood = vi.fn();
+  const onToggleDetails = vi.fn();
   renderWithProviders(
     <ul>
       <CatalogFoodCard
         food={food}
-        disabled={false}
-        actionsOpen={false}
         detailsOpen={false}
-        onAddFood={onAddFood}
-        onOpenActions={onOpenActions}
+        onToggleFood={onToggleFood}
+        onToggleDetails={onToggleDetails}
       />
     </ul>,
   );
 
   expect(screen.getByText('one pear')).toBeVisible();
-  expect(screen.getByText('Shared')).toBeVisible();
+  const details = screen.getByRole('button', { name: 'Show catalog details for Orchard pear' });
+  expect(details).toHaveAttribute('aria-expanded', 'false');
   expect(
-    screen.queryByRole('region', { name: 'Orchard pear estimate details' }),
+    screen.queryByRole('region', { name: 'Orchard pear catalog details' }),
   ).not.toBeInTheDocument();
-  const more = screen.getByRole('button', { name: 'More actions for Orchard pear' });
-  expect(more).toHaveAttribute('aria-expanded', 'false');
-  await user.click(screen.getByRole('button', { name: 'Add' }));
-  await user.click(more);
-  expect(onAddFood).toHaveBeenCalledExactlyOnceWith(food);
-  expect(onOpenActions).toHaveBeenCalledExactlyOnceWith(food.id, more);
+  await user.click(screen.getByRole('button', { name: 'Add Orchard pear to meal' }));
+  await user.click(details);
+  expect(onToggleFood).toHaveBeenCalledExactlyOnceWith(food);
+  expect(onToggleDetails).toHaveBeenCalledExactlyOnceWith(food.id);
 });
 
-test('reflects the picker’s disabled actions, open menu and evidence details', () => {
+test.each([
+  ['0.85', '85% Confidence'],
+  ['0', '0% Confidence'],
+  ['unavailable', null],
+])('shows the selected food and its recorded confidence (%s)', (score, expectedLabel) => {
   renderWithProviders(
     <ul>
       <CatalogFoodCard
-        food={food}
+        food={{ ...food, current_version: { ...food.current_version, confidence_score: score } }}
         disabled
-        actionsOpen
+        selected
         detailsOpen
-        onAddFood={vi.fn()}
-        onOpenActions={vi.fn()}
+        onToggleFood={vi.fn()}
+        onToggleDetails={vi.fn()}
       />
     </ul>,
   );
-
-  expect(screen.getByRole('button', { name: 'Add' })).toBeDisabled();
-  const more = screen.getByRole('button', { name: 'More actions for Orchard pear' });
-  expect(more).toBeDisabled();
-  expect(more).toHaveAttribute('aria-expanded', 'true');
-  expect(screen.getByRole('region', { name: 'Orchard pear estimate details' })).toBeVisible();
-  expect(screen.getByText('85% Confidence')).toBeVisible();
+  const remove = screen.getByRole('button', { name: 'Remove Orchard pear from meal' });
+  expect(remove).toHaveAttribute('aria-pressed', 'true');
+  expect(remove).toBeDisabled();
+  expect(
+    screen.getByRole('button', { name: 'Hide catalog details for Orchard pear' }),
+  ).toHaveAttribute('aria-expanded', 'true');
+  expect(screen.getByRole('region', { name: 'Orchard pear catalog details' })).toBeVisible();
+  expect(screen.getByText('Shared')).toBeVisible();
+  if (expectedLabel) expect(screen.getByText(expectedLabel)).toBeVisible();
+  else expect(screen.queryByText(/% Confidence/)).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Nutrition reference' })).toHaveAttribute(
     'href',
     food.current_version.sources[0].url,

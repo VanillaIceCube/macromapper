@@ -1,24 +1,45 @@
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
+import { playwright } from '@vitest/browser-playwright';
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
+  optimizeDeps:
+    mode === 'phone'
+      ? { include: ['@testing-library/react', '@testing-library/user-event'] }
+      : undefined,
   server: {
     host: process.env.HOST || 'localhost',
     port: 3000,
-    strictPort: true,
+    strictPort: mode !== 'phone',
     allowedHosts: ['macromapper.localhost'],
     watch: { usePolling: process.env.CHOKIDAR_USEPOLLING === 'true' },
   },
   build: { outDir: 'dist', target: ['chrome117', 'edge121', 'firefox121', 'safari17'] },
   test: {
-    include: ['src/**/*.test.{js,jsx}'],
+    include:
+      mode === 'phone'
+        ? ['src/components/diary/DiaryDatePicker.test.jsx']
+        : ['src/**/*.test.{js,jsx}'],
     clearMocks: true,
     environment: 'jsdom',
+    css: { include: [/\.module\.css$/] },
     globals: true,
-    setupFiles: '@testing-library/jest-dom/vitest',
+    browser: {
+      enabled: mode === 'phone',
+      headless: true,
+      instances: [{ browser: 'chromium' }],
+      provider: playwright({ contextOptions: { hasTouch: true, isMobile: true } }),
+      viewport: { width: 390, height: 844 },
+      commands: {
+        async tapBackdrop({ iframe }, target) {
+          await iframe.locator(target.selector).tap({ position: { x: 2, y: 2 } });
+        },
+      },
+    },
+    setupFiles: mode === 'phone' ? [] : ['@testing-library/jest-dom/vitest'],
     testTimeout: 15_000,
     unstubEnvs: true,
     unstubGlobals: true,
   },
-});
+}));

@@ -82,7 +82,14 @@ export default function AppNavigationDrawer({ open, setOpen, onOpenSettings }) {
                 alt=""
                 sx={{ width: 34, height: 34 }}
               />
-              <Typography variant="h5" sx={{ fontWeight: 650, color: 'var(--surface-text)' }}>
+              <Typography
+                variant="h5"
+                sx={{
+                  fontWeight: 650,
+                  color: 'var(--surface-text)',
+                  transform: 'translateY(0.1em)',
+                }}
+              >
                 MacroMapper
               </Typography>
             </Stack>
@@ -105,12 +112,9 @@ export default function AppNavigationDrawer({ open, setOpen, onOpenSettings }) {
               >
                 <RestaurantMenuIcon />
               </ListItemIcon>
-              <ListItemText primary="Meal diary" />
+              <ListItemText primary="Meal Diary" />
             </ListItemButton>
           </List>
-          <Typography variant="body2" sx={{ px: 2.5, py: 2, color: 'var(--muted-text)' }}>
-            Nutrition and activity, mapped clearly.
-          </Typography>
         </Box>
         {accessToken && (
           <Box sx={{ pb: 'env(safe-area-inset-bottom)' }}>

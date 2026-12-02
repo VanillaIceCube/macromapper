@@ -6,6 +6,7 @@
     "node": "^24.15.0 || ^26.0.0"
   },
   "dependencies": {
+    "@daypicker/react": "^10.0.2",
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
     "@mui/icons-material": "^9.6.0",
@@ -15,27 +16,30 @@
     "react-router": "^8.5.3"
   },
   "devDependencies": {
-    "@eslint-react/eslint-plugin": "^5.30.6",
+    "@eslint-react/eslint-plugin": "^5.30.7",
     "@eslint/js": "^10.0.1",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@testing-library/user-event": "^14.6.13",
     "@vitejs/plugin-react": "^6.3.0",
-    "eslint": "^10.15.0",
+    "@vitest/browser-playwright": "5.1.2",
+    "eslint": "^10.16.0",
     "eslint-plugin-jsx-a11y-x": "^0.2.0",
     "eslint-plugin-react-hooks": "^7.1.1",
     "globals": "^17.14.0",
     "jsdom": "^31.0.1",
+    "playwright": "1.65.1",
     "prettier": "^3.10.1",
     "typescript": "~6.0.3",
-    "vite": "^8.3.8",
-    "vitest": "^5.1.1"
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
   },
   "scripts": {
     "start": "vite",
     "build": "npm run lint:strict && vite build",
     "test": "vitest run",
+    "test:browser": "vitest run --mode phone DiaryDatePicker.test.jsx -t \"phone calendar\"",
     "test:watch": "vitest",
     "lint": "eslint \"src/**/*.{js,jsx}\"",
     "lint:fix": "eslint \"src/**/*.{js,jsx}\" --fix",
