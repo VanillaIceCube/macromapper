@@ -3,6 +3,9 @@ import userEvent from '@testing-library/user-event';
 import App from './App';
 
 describe('App', () => {
+  // Route assertions should wait on navigation independently of the diary module import.
+  beforeAll(() => import('./pages/diary/DiaryPage'));
+
   beforeEach(() => {
     sessionStorage.clear();
     window.history.replaceState({}, '', '/');

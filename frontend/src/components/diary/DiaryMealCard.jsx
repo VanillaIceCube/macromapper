@@ -55,7 +55,6 @@ function MealActions({ meal, onEdit, onDelete }) {
         aria-expanded={Boolean(anchor)}
         aria-controls={anchor ? menuId : undefined}
         onClick={(event) => setAnchor(event.currentTarget)}
-        sx={{ position: 'relative', zIndex: 2 }}
       >
         <MoreHorizIcon />
       </ButtonBase>
@@ -176,13 +175,20 @@ export default function DiaryMealCard({
         borderRadius: 'var(--atlas-radius-surface)',
       }}
     >
-      <Box sx={{ position: 'relative', ...(compact && { px: 1.75, pb: 1.5 }) }}>
+      <Box sx={compact ? { px: 1.75, pb: 1.5 } : undefined}>
         <Box component="header">
-          <Stack direction="row" sx={{ alignItems: 'flex-end', justifyContent: 'space-between' }}>
+          <Stack
+            direction="row"
+            sx={{
+              alignItems: compact ? 'center' : 'flex-end',
+              justifyContent: 'space-between',
+              ...(compact && { minHeight: 44, mt: '-1px' }),
+            }}
+          >
             <Typography
               variant="overline"
               sx={{
-                mb: '4px',
+                mb: compact ? 0 : '4px',
                 color: 'var(--atlas-mineral-dark)',
                 fontSize: '0.6875rem',
                 fontWeight: 800,
@@ -195,23 +201,19 @@ export default function DiaryMealCard({
             <Stack
               direction="row"
               sx={{
-                '& button': {
-                  alignItems: compact ? 'flex-end' : 'center',
-                  justifyContent: 'flex-end',
-                  height: compact ? 44 : 26,
-                  minWidth: compact ? 44 : 32,
-                  pb: compact ? '3px' : 0,
-                  pr: compact ? 0.75 : 0,
+                ...(compact && { gap: '5px', mr: '-1px' }),
+                '& > button': {
+                  alignItems: 'center',
+                  justifyContent: compact ? 'center' : 'flex-end',
+                  height: compact ? 24 : 26,
+                  minWidth: compact ? 24 : 32,
+                  p: compact ? '2px' : 0,
                   color: 'var(--atlas-forest-dark)',
                   '&:hover': { color: 'var(--atlas-forest)' },
                   '&.Mui-focusVisible svg': {
                     outline: '2px solid currentColor',
                     outlineOffset: 2,
                   },
-                },
-                '& button[aria-controls^="meal-details-"]': {
-                  justifyContent: 'flex-start',
-                  pl: 0.75,
                 },
                 '& svg': { fontSize: 20 },
               }}
@@ -227,18 +229,6 @@ export default function DiaryMealCard({
                   aria-controls={compact ? detailsId : listId}
                   aria-expanded={compact ? expanded : allOpen}
                   onClick={toggleDetails}
-                  sx={
-                    compact && {
-                      position: 'static',
-                      '&::after': {
-                        content: '""',
-                        position: 'absolute',
-                        inset: 0,
-                        zIndex: 1,
-                        borderRadius: 'var(--atlas-radius-surface)',
-                      },
-                    }
-                  }
                 >
                   <ExpandMoreIcon
                     sx={{
@@ -262,7 +252,7 @@ export default function DiaryMealCard({
               fontWeight: 750,
               lineHeight: 1.2,
               overflowWrap: 'anywhere',
-              ...(compact && { fontSize: '1.1875rem' }),
+              ...(compact && { mt: '-6px', fontSize: '1.1875rem' }),
               ...(compact &&
                 !expanded && {
                   display: '-webkit-box',

@@ -27,15 +27,18 @@ Write new executable logic under `.github/` in **JavaScript**. If an app-only ch
 | [frontend/](../frontend/) | Vite's `index.html`, npm scripts and dependencies in `package.json` and `package-lock.json`, Vite/Vitest settings in `vite.config.mjs`, and ESLint and Prettier configuration. Browser build inputs are public. [Frontend guide](../frontend/README.md) |
 | [frontend/docker/](../frontend/docker/) | Frontend production and hot-reload Dockerfiles, matching Dockerfile-specific ignore files, and the Nginx configuration for the built SPA, deep links and API proxy. Build from the `frontend/` context. |
 | [frontend/public/](../frontend/public/) | Static files served as supplied, including `macromapper-mark.png` and the browser app's `manifest.json`. |
-| [frontend/src/](../frontend/src/) | Mount React in `index.jsx`, wire the theme, session shell, protected routes and lazy pages in `App.jsx`, keep the global stylesheet in `index.css` and Material UI tokens in `theme.js`. Edit the meal-description examples and selection behavior in `mealEstimateExamples.js`. |
+| [frontend/src/](../frontend/src/) | Mount React in `index.jsx`, wire the theme, session shell, protected routes and lazy pages in `App.jsx`, and define Material UI tokens and document defaults in `theme.js`. Edit the meal-description examples and selection behavior in `mealEstimateExamples.js`. |
 
 Give every application `.js` or `.jsx` module under `frontend/src/` a sibling `Name.test.js` or `Name.test.jsx`, including entry points and domain modules. The startup and component suites cover `src/theme.js`. Exercise `src/test-helpers/` through its callers. Neither needs a dedicated test. Test stylesheet behavior through the component that imports it. [Startup test](../frontend/src/index.test.jsx)
+
+Put shared styling and document defaults in the Material UI theme and `MuiCssBaseline`. For component-specific CSS, import a sibling `Name.module.css` with the component’s basename. Use Material UI props for small spacing adjustments.
 
 Within [components/](../frontend/src/components/), [pages/](../frontend/src/pages/), [hooks/](../frontend/src/hooks/) and [services/](../frontend/src/services/), place each module and test in one lowercase, hyphen-separated purpose folder. Use PascalCase `.jsx` for components/pages, `useName.js` for hooks, and `.js` for non-JSX logic. A new route also needs a lazy import and route in `App.jsx`.
 
 | Location under `frontend/src/` | What belongs here |
 | --- | --- |
-| [components/app-core/](../frontend/src/components/app-core/) | Shared shell pieces such as the header, drawer, auth form, notifications menu, route boundary and navigation bridge. Check the template and sister app when changing their shared behavior. |
+| [components/app-core/](../frontend/src/components/app-core/) | Shared controls include the header, drawer, auth form, notifications menu, route boundary, navigation bridge, [date picker](../frontend/src/components/app-core/Calendar.jsx), and [Settings dialog](../frontend/src/components/app-core/SettingsDialog.jsx). The diary and meal editor use the same picker with MacroMapper’s theme. Check the template and sister app when changing shared behavior. |
+| [components/app/](../frontend/src/components/app/) | [AppSettings](../frontend/src/components/app/AppSettings.jsx) loads account preferences and supplies the content of the Settings dialog. |
 | [components/diary/](../frontend/src/components/diary/) | Views of saved diary records, such as a meal card. |
 | [components/meal-editor/](../frontend/src/components/meal-editor/) | The manual and estimate review dialog, editable ingredient rows, catalog picker and search result cards. |
 | [components/nutrition/](../frontend/src/components/nutrition/) | `MealItemsSection` owns recipe navigation and the active calorie total. The editor and Meal Log share `MealFoodRow` and `NutritionSourceDetails`. `MacroBalance`, `MacroLegend`, `MacroCalorieBar` and `NutrientFooter` render charts and amounts using display labels and colors from `nutritionPresentation.js`. |

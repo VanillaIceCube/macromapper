@@ -29,7 +29,7 @@ test('opens on the displayed day and selects a local date with the keyboard', as
   await user.click(trigger);
   expect(screen.getByRole('gridcell', { selected: true })).toHaveTextContent('29');
   await user.keyboard('{ArrowLeft}{Enter}');
-  expect(onSelect).toHaveBeenCalledExactlyOnceWith(new Date(2028, 1, 28));
+  expect(onSelect).toHaveBeenCalledExactlyOnceWith('2028-02-28');
   expect(trigger).toHaveAttribute('aria-expanded', 'false');
 });
 
@@ -37,6 +37,9 @@ test('dismissing the phone calendar leaves the surrounding dialog and date uncha
   const user = userEvent.setup();
   const onSelect = vi.fn();
   const onClose = vi.fn();
+  if (!window.matchMedia) {
+    vi.stubGlobal('matchMedia', () => Object.assign(new EventTarget(), { matches: false }));
+  }
   renderWithProviders(
     <Dialog open onClose={onClose}>
       <DialogTitle>Edit date</DialogTitle>
@@ -48,7 +51,7 @@ test('dismissing the phone calendar leaves the surrounding dialog and date uncha
   });
   await user.click(trigger);
   const calendar = screen.getByRole('dialog', { name: 'Choose diary date' });
-  const backdrop = calendar.parentElement.querySelector('.MuiBackdrop-root');
+  const backdrop = calendar.parentElement;
   if (import.meta.env.MODE === 'phone') {
     const { commands, page } = await import('vitest/browser');
     await commands.tapBackdrop(page.elementLocator(backdrop));

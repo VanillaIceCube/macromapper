@@ -178,6 +178,33 @@ test('omits the daily share when the saved meal has no calorie total', () => {
   expect(screen.queryByText(/of daily calories/)).not.toBeInTheDocument();
 });
 
+test.runIf(import.meta.env.MODE === 'phone')(
+  'the phone meal card limits taps to each header button',
+  () => {
+    renderWithProviders(
+      <DiaryMealCard compact meal={meal} mealNumber={1} nutrients={{ calories: 200 }} />,
+    );
+    const menu = screen.getByRole('button', { name: 'More actions for Morning oats' });
+    const chevron = screen.getByRole('button', { name: /^Details for Morning oats/ });
+    const buttonAt = (x, y) => document.elementFromPoint(x, y)?.closest('button');
+
+    for (const button of [menu, chevron]) {
+      const box = button.getBoundingClientRect();
+      const icon = button.querySelector('svg').getBoundingClientRect();
+      expect([box.width, box.height]).toEqual([24, 24]);
+      expect(icon.left - box.left).toBeCloseTo(box.right - icon.right);
+      expect(icon.top - box.top).toBeCloseTo(box.bottom - icon.bottom);
+      expect(buttonAt(box.left + 1, box.top + box.height / 2)).toBe(button);
+    }
+
+    const left = menu.getBoundingClientRect();
+    const right = chevron.getBoundingClientRect();
+    expect(buttonAt((left.right + right.left) / 2, left.top + left.height / 2)).toBeNull();
+    const title = screen.getByRole('heading', { name: meal.name }).getBoundingClientRect();
+    expect(buttonAt(title.left + 4, title.top + title.height / 2)).toBeNull();
+  },
+);
+
 test('opens just the selected meal on a phone and keeps its details reachable by keyboard', async () => {
   const user = userEvent.setup();
   const onEdit = vi.fn();

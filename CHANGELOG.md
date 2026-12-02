@@ -4,8 +4,21 @@ All notable changes to this project are documented in this file.
 
 ## 2026-12-01
 
+### Added
+
+- A phone browser test checks that tapping outside the Calendar keeps the editor open and preserves its date.
+
+### Fixed
+
+- The meal editor flags invalid or incomplete dates and requires a valid date before saving a meal or applying an AI adjustment.
+- On phones, each Meal Log card aligns the meal number, three-dot menu, and chevron above the title. Both icons sit in their own 24 px buttons. Tap the chevron to open or close meal details.
+
 ### Changed
 
+- The Meal Diary shows Today beside the date controls on desktop and inside the calendar on phones.
+- Each notification has a separate action to mark it as read. Once read, its trash button deletes it from the panel.
+- Frontend component styles use colocated CSS modules that Vitest loads in jsdom. The theme owns document-wide styles, and application suites cover shared test helpers.
+- Settings uses the shared responsive dialog with MacroMapper’s theme. Account preferences load when the dialog opens.
 - Frontend tests check unread notification styling through the rendered menu. The diary date picker also has a phone touch regression test.
 - Meal Log gives saved meal titles the full card width. Open the ellipsis menu to edit or delete a meal. The adjacent chevron opens the food list on phones and toggles all visible food details on desktop. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 - Expanded foods and recipes share a left-edge highlight in the Meal Log and meal editor. In Edit Meal, tap the food header to expand its details. On phones, the ingredient shortcut sits immediately left of the chevron and opens the recipe.
@@ -18,10 +31,12 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- Clicking outside the meal date calendar keeps the meal editor and its draft open.
 - The breadcrumb menu for earlier recipes uses the app theme on desktop and mobile. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 
 ### Changed
 
+- The Meal Diary and meal editor use the shared `Calendar` component with MacroMapper’s mineral and cream colors. The month and year menus support keyboard navigation on desktop and a compact layout on phones.
 - Edit quantity, serving unit and calories inline in Map Your Meal and Edit meal. Open Details to edit an ingredient’s macro grams or inspect its sources. Each row has a trash button. Undo restores the last removal. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 - Meal Log keeps each food’s portion, calories and macro bar visible when its details are collapsed. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 

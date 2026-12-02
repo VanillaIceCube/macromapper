@@ -2,11 +2,20 @@ import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { playwright } from '@vitest/browser-playwright';
 
+const phoneTestFiles = [
+  'src/components/app-core/Calendar.test.jsx',
+  'src/components/diary/DiaryDatePicker.test.jsx',
+  'src/components/diary/DiaryMealCard.test.jsx',
+];
+
 export default defineConfig(({ mode }) => ({
   plugins: [react()],
   optimizeDeps:
     mode === 'phone'
-      ? { include: ['@testing-library/react', '@testing-library/user-event'] }
+      ? {
+          entries: phoneTestFiles,
+          include: ['@testing-library/react', '@testing-library/user-event'],
+        }
       : undefined,
   server: {
     host: process.env.HOST || 'localhost',
@@ -17,10 +26,7 @@ export default defineConfig(({ mode }) => ({
   },
   build: { outDir: 'dist', target: ['chrome117', 'edge121', 'firefox121', 'safari17'] },
   test: {
-    include:
-      mode === 'phone'
-        ? ['src/components/diary/DiaryDatePicker.test.jsx']
-        : ['src/**/*.test.{js,jsx}'],
+    include: mode === 'phone' ? phoneTestFiles : ['src/**/*.test.{js,jsx}'],
     clearMocks: true,
     environment: 'jsdom',
     css: { include: [/\.module\.css$/] },
@@ -37,7 +43,8 @@ export default defineConfig(({ mode }) => ({
         },
       },
     },
-    setupFiles: mode === 'phone' ? [] : ['@testing-library/jest-dom/vitest'],
+    // Browser Mode registers DOM matchers itself. Only jsdom needs jest-dom.
+    ...(mode !== 'phone' && { setupFiles: ['@testing-library/jest-dom/vitest'] }),
     testTimeout: 15_000,
     unstubEnvs: true,
     unstubGlobals: true,

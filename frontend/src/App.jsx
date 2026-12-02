@@ -7,6 +7,7 @@ import { BrowserRouter as Router, Navigate, Route, Routes, useMatch } from 'reac
 import AppHeader from './components/app-core/AppHeader';
 import AppNavigationDrawer from './components/app-core/AppNavigationDrawer';
 import SettingsDialog from './components/app-core/SettingsDialog';
+import AppSettings from './components/app/AppSettings';
 import AppSnackbar from './components/app-core/AppSnackbar';
 import AuthenticatedRoute from './components/app-core/AuthenticatedRoute';
 import NavigationBridge from './components/app-core/NavigationBridge';
@@ -47,7 +48,9 @@ function ApplicationSession({ showSnackbar }) {
           setSettingsOpen(true);
         }}
       />
-      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <SettingsDialog open={settingsOpen} onClose={() => setSettingsOpen(false)}>
+        {settingsOpen && <AppSettings />}
+      </SettingsDialog>
       <RouteContent>
         <Routes>
           {import.meta.env.VITE_MCP_ENABLED === '1' && (

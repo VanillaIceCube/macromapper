@@ -401,9 +401,9 @@ describe('DiaryPage', () => {
     await user.click(picker);
     const calendar = within(screen.getByRole('dialog', { name: 'Choose diary date' }));
     await user.click(calendar.getByRole('button', { name: /previous month/i }));
-    await user.click(calendar.getByRole('button', { name: 'Go to today' }));
+    await user.click(calendar.getByRole('button', { name: 'Today' }));
     expect(fetchDailyDiary).toHaveBeenLastCalledWith(original);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(picker).toHaveFocus();
     expect(nav.getAllByRole('button')).toHaveLength(3);
   });
@@ -418,7 +418,8 @@ describe('DiaryPage', () => {
     await user.click(trigger);
     const calendar = screen.getByRole('dialog', { name: 'Choose diary date' });
     expect(calendar).toBeVisible();
-    expect(within(calendar).queryByRole('button', { name: 'Go to today' })).not.toBeInTheDocument();
+    expect(within(calendar).queryByRole('button', { name: 'Today' })).not.toBeInTheDocument();
+    expect(within(calendar).queryByRole('button', { name: 'Clear date' })).not.toBeInTheDocument();
     await user.keyboard('{Escape}');
     expect(trigger).toHaveFocus();
     expect(trigger).toHaveTextContent('Today');
@@ -444,14 +445,16 @@ describe('DiaryPage', () => {
       await user.click(screen.getByRole('button', { name: 'next day' }));
       await user.click(trigger);
       const may = screen.getByRole('grid', { name: 'May 2026' });
-      expect(within(may).getByRole('button', { name: /May 1st, 2026, selected/ })).toBeVisible();
+      expect(
+        within(may).getByRole('gridcell', { name: 'Friday, May 1, 2026', selected: true }),
+      ).toBeVisible();
       await user.keyboard('{Escape}');
 
       await user.click(screen.getByRole('button', { name: 'return to today' }));
       await user.click(trigger);
       const april = screen.getByRole('grid', { name: 'April 2026' });
       expect(
-        within(april).getByRole('button', { name: /April 30th, 2026, selected/ }),
+        within(april).getByRole('gridcell', { name: 'Thursday, April 30, 2026', selected: true }),
       ).toBeVisible();
     } finally {
       vi.useRealTimers();
@@ -1166,7 +1169,10 @@ describe('DiaryPage', () => {
     ]);
   });
 
-  test('uses AI Adjustments to build and save a meal from no foods', async () => {
+  test('uses AI Adjustments to build and save a meal from no foods', async ({ onTestFinished }) => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 7, 16, 12));
+    onTestFinished(() => vi.useRealTimers());
     const user = userEvent.setup();
     fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
     createDraftAdjustment.mockResolvedValue({
@@ -1187,7 +1193,8 @@ describe('DiaryPage', () => {
       'Add a carne asada taco',
     );
     await user.click(within(dialog).getByRole('button', { name: 'Date & notes' }));
-    const entryDate = within(dialog).getByLabelText(/^Date/i, { selector: 'input' }).value;
+    await user.click(within(dialog).getByRole('button', { name: 'Open date calendar' }));
+    await user.click(screen.getByRole('gridcell', { name: 'Monday, August 17, 2026' }));
     await user.click(within(dialog).getByRole('button', { name: 'Apply adjustment' }));
 
     await waitFor(() =>
@@ -1199,7 +1206,7 @@ describe('DiaryPage', () => {
     expect(createDraftAdjustment).toHaveBeenCalledWith(
       expect.objectContaining({
         adjustment: 'Add a carne asada taco',
-        entry_date: entryDate,
+        entry_date: '2026-08-17',
         name: '',
         notes: '',
         items: [],
@@ -1780,6 +1787,53 @@ describe('DiaryPage', () => {
           ],
         }),
       ),
+    );
+  });
+
+  test('blocks an impossible meal date and saves the corrected date', async () => {
+    const user = userEvent.setup();
+    const savedMeal = { ...meal, entry_date: '2026-03-31' };
+    fetchDailyDiary.mockResolvedValue({
+      date: savedMeal.entry_date,
+      meals: [savedMeal],
+      totals: [],
+    });
+    updateMealFromDraft.mockResolvedValue({ ...savedMeal, entry_date: '2026-02-28' });
+    renderWithProviders(<DiaryPage />);
+
+    await chooseMealAction(user, savedMeal.name, 'Edit meal');
+    const dialog = within(await screen.findByRole('dialog', { name: /Edit meal/ }));
+    await user.click(dialog.getByRole('button', { name: 'Date & notes' }));
+    const date = within(dialog.getByRole('group', { name: 'Date' }));
+    await user.click(date.getByRole('spinbutton', { name: 'Month' }));
+    await user.paste('02');
+
+    expect(dialog.getByText('Enter a valid meal date.')).toBeVisible();
+    const save = dialog.getByRole('button', { name: 'Save changes' });
+    expect(save).toBeDisabled();
+    const dateToggle = dialog.getByRole('button', { name: 'Date & notes' });
+    await user.click(dateToggle);
+    expect(save).toBeDisabled();
+    await user.click(dateToggle);
+    expect(date.getByRole('spinbutton', { name: 'Month' })).toHaveTextContent('02');
+    expect(date.getByRole('spinbutton', { name: 'Day' })).toHaveTextContent('31');
+    await user.click(dialog.getByRole('button', { name: 'Adjust with AI' }));
+    await user.type(
+      dialog.getByRole('textbox', { name: 'Describe an AI adjustment' }),
+      'Add an apple',
+    );
+    expect(dialog.getByRole('button', { name: 'Apply adjustment' })).toBeDisabled();
+    await user.keyboard('{Control>}{Enter}{/Control}');
+    expect(adjustMeal).not.toHaveBeenCalled();
+    expect(updateMealFromDraft).not.toHaveBeenCalled();
+
+    await user.click(date.getByRole('spinbutton', { name: 'Day' }));
+    await user.paste('28');
+    expect(dialog.queryByText('Enter a valid meal date.')).not.toBeInTheDocument();
+    await user.click(save);
+    expect(updateMealFromDraft).toHaveBeenCalledExactlyOnceWith(
+      savedMeal.id,
+      expect.objectContaining({ entry_date: '2026-02-28' }),
     );
   });
 
