@@ -10,6 +10,7 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- The meal editor flags invalid or incomplete dates and requires a valid date before saving a meal or applying an AI adjustment.
 - On phones, each Meal Log card aligns the meal number, three-dot menu, and chevron above the title. Both icons sit in their own 24 px buttons. Tap the chevron to open or close meal details.
 
 ### Changed

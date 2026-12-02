@@ -172,6 +172,7 @@ export default function Calendar({
   label = 'Date',
   value,
   onChange,
+  onInvalidDate,
   disabled,
   required = false,
   actions = required ? ['today'] : ['today', 'clear'],
@@ -180,14 +181,23 @@ export default function Calendar({
   textFieldProps,
   anchorEl,
 }) {
+  const [invalidInput, setInvalidInput] = useState(null);
+
   return (
     <LocalizationProvider dateAdapter={AdapterDateFns}>
       <DatePicker
         label={label}
         format="P"
-        value={value ? parseISO(value) : null}
+        value={value ? parseISO(value) : invalidInput}
         onChange={(date, { validationError }) => {
-          if (!validationError) onChange(date ? format(date, 'yyyy-MM-dd') : null);
+          if (!validationError) {
+            setInvalidInput(null);
+            onChange(date ? format(date, 'yyyy-MM-dd') : null);
+          } else if (onInvalidDate) {
+            // Keep the typed sections editable while the form clears its last valid date.
+            setInvalidInput(date);
+            onInvalidDate();
+          }
         }}
         disabled={disabled}
         minDate={firstDate}

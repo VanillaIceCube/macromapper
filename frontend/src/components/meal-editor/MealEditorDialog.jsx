@@ -242,6 +242,10 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
 
   const applyAdjustment = async () => {
     if (!isCurrentSession()) return;
+    if (!entryDate) {
+      setDateNotesOpen(true);
+      return;
+    }
     const request = adjustment.trim();
     if (!request) {
       setAdjustmentFeedback({
@@ -515,13 +519,15 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
                       onClick={() => setDateNotesOpen((open) => !open)}
                     >
                       Date &amp; notes
-                      {entryDate && (
+                      {entryDate ? (
                         <time dateTime={entryDate} className="meal-editor-tool-date">
                           {new Date(`${entryDate}T12:00:00`).toLocaleDateString(undefined, {
                             month: 'short',
                             day: 'numeric',
                           })}
                         </time>
+                      ) : (
+                        <span className="meal-editor-tool-date">Date required</span>
                       )}
                     </Button>
                     <Button
@@ -535,9 +541,20 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
                     </Button>
                   </div>
                   <div id="meal-date-notes">
-                    <Collapse in={dateNotesOpen} unmountOnExit>
+                    <Collapse in={dateNotesOpen} mountOnEnter>
                       <Stack spacing={1.5} sx={{ pt: 0.75, pb: 1.5 }}>
-                        <Calendar label="Date" value={entryDate} onChange={setEntryDate} required />
+                        <Calendar
+                          label="Date"
+                          value={entryDate}
+                          onChange={setEntryDate}
+                          onInvalidDate={() => setEntryDate(null)}
+                          textFieldProps={
+                            !entryDate
+                              ? { error: true, helperText: 'Enter a valid meal date.' }
+                              : undefined
+                          }
+                          required
+                        />
                         <TextField
                           label="Notes (optional)"
                           value={notes}
@@ -585,7 +602,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
                             )
                           }
                           onClick={applyAdjustment}
-                          disabled={adjustmentBusy || !adjustment.trim()}
+                          disabled={adjustmentBusy || !adjustment.trim() || !entryDate}
                           sx={{ alignSelf: 'flex-start' }}
                         >
                           {adjustmentBusy ? 'Adjusting…' : 'Apply adjustment'}
@@ -652,7 +669,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
               variant="contained"
               startIcon={<CheckIcon />}
               onClick={save}
-              disabled={busy || !items.length}
+              disabled={busy || !items.length || !entryDate}
             >
               {saving ? 'Saving…' : meal ? 'Save changes' : 'Save meal'}
             </Button>

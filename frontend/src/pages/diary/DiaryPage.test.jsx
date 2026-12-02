@@ -1790,6 +1790,53 @@ describe('DiaryPage', () => {
     );
   });
 
+  test('blocks an impossible meal date and saves the corrected date', async () => {
+    const user = userEvent.setup();
+    const savedMeal = { ...meal, entry_date: '2026-03-31' };
+    fetchDailyDiary.mockResolvedValue({
+      date: savedMeal.entry_date,
+      meals: [savedMeal],
+      totals: [],
+    });
+    updateMealFromDraft.mockResolvedValue({ ...savedMeal, entry_date: '2026-02-28' });
+    renderWithProviders(<DiaryPage />);
+
+    await chooseMealAction(user, savedMeal.name, 'Edit meal');
+    const dialog = within(await screen.findByRole('dialog', { name: /Edit meal/ }));
+    await user.click(dialog.getByRole('button', { name: 'Date & notes' }));
+    const date = within(dialog.getByRole('group', { name: 'Date' }));
+    await user.click(date.getByRole('spinbutton', { name: 'Month' }));
+    await user.paste('02');
+
+    expect(dialog.getByText('Enter a valid meal date.')).toBeVisible();
+    const save = dialog.getByRole('button', { name: 'Save changes' });
+    expect(save).toBeDisabled();
+    const dateToggle = dialog.getByRole('button', { name: 'Date & notes' });
+    await user.click(dateToggle);
+    expect(save).toBeDisabled();
+    await user.click(dateToggle);
+    expect(date.getByRole('spinbutton', { name: 'Month' })).toHaveTextContent('02');
+    expect(date.getByRole('spinbutton', { name: 'Day' })).toHaveTextContent('31');
+    await user.click(dialog.getByRole('button', { name: 'Adjust with AI' }));
+    await user.type(
+      dialog.getByRole('textbox', { name: 'Describe an AI adjustment' }),
+      'Add an apple',
+    );
+    expect(dialog.getByRole('button', { name: 'Apply adjustment' })).toBeDisabled();
+    await user.keyboard('{Control>}{Enter}{/Control}');
+    expect(adjustMeal).not.toHaveBeenCalled();
+    expect(updateMealFromDraft).not.toHaveBeenCalled();
+
+    await user.click(date.getByRole('spinbutton', { name: 'Day' }));
+    await user.paste('28');
+    expect(dialog.queryByText('Enter a valid meal date.')).not.toBeInTheDocument();
+    await user.click(save);
+    expect(updateMealFromDraft).toHaveBeenCalledExactlyOnceWith(
+      savedMeal.id,
+      expect.objectContaining({ entry_date: '2026-02-28' }),
+    );
+  });
+
   test('edits a meal and replaces its component quantity', async () => {
     const user = userEvent.setup();
     fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [meal], totals: [] });
