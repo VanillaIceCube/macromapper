@@ -9,7 +9,7 @@ Start with the entry points below. The architecture guide covers folder ownershi
 | To change | Start here |
 | --- | --- |
 | Routes and layout | [App](src/App.jsx) |
-| Account settings | [Drawer](src/components/app-core/AppNavigationDrawer.jsx) and [Settings dialog](src/components/app-core/SettingsDialog.jsx). Opening the dialog loads preferences for the signed-in user. |
+| Account settings | The drawer opens the shared [Settings dialog](src/components/app-core/SettingsDialog.jsx). [AppSettings](src/components/app/AppSettings.jsx) loads the signed-in user's preferences. |
 | Header and notifications | [AppHeader](src/components/app-core/AppHeader.jsx), [NotificationsMenu](src/components/app-core/NotificationsMenu.jsx) |
 | Sign-in, registration, and password reset | [AuthForm](src/components/app-core/AuthForm.jsx) and [route pages](src/pages/authentication/) |
 | Shared colors, typography, and component styles | [Theme](src/theme.js) |
@@ -137,6 +137,8 @@ The client requires a JSON object before following a consent callback or confirm
 
 ## 🎨 Style guide
 
+Put shared styling and document defaults in the Material UI theme and `MuiCssBaseline`. For component-specific CSS, import a sibling `Name.module.css` with the component’s basename. Use Material UI props for small spacing adjustments. [Notification menu styles](src/components/app-core/NotificationsMenu.module.css)
+
 Use `--page-background` and `--page-text` for the document, and
 `--surface-background` and `--surface-text` for panels and controls. The app theme
 defines these colors. Keep sibling JSX sections in the order they appear on
@@ -148,13 +150,12 @@ screen so keyboard navigation follows the layout.
   layout primitives.
 - Use the centralized Material UI theme in `src/theme.js`. Its `MuiCssBaseline`
   overrides publish the existing CSS custom properties, including derived border,
-  contour and link-focus colors; do not duplicate palette values in `src/index.css`.
+  contour and link-focus colors used by component stylesheets.
   `App` and the shared test renderer install the app theme and `CssBaseline`.
 - Keep common MUI typography, input/focus behavior and app-bar chrome in the theme.
   Keep responsive geometry, contextual surfaces and menu frames in their owning
   components; diary and ingredient menus intentionally differ from header overlays.
-  The global stylesheet retains the explicit border-box reset, numeric formatting,
-  contour layout, native authentication-link behavior and reduced-motion rules.
+  `CssBaseline` provides the border-box reset, numeric formatting, contours, and reduced-motion rules. Authentication link styles live beside `AuthForm`.
 - Follow the Field Atlas direction: warm paper surfaces, ink structure, restrained
   cartographic details, and factual rather than clinical language.
 - Use Bone `#F6F1E7` for the canvas, Midnight ink `#17324D` for text and
@@ -171,7 +172,8 @@ screen so keyboard navigation follows the layout.
   `numeric-data` class.
 - Prefer one-pixel ink borders, 10–14 px radii, and surface shifts to elevation.
   Shadows should remain subtle and limited to floating menus or focus layers.
-- Preserve 44 px minimum interactive targets, visible keyboard focus, reduced
+- Use 44 px minimum interactive targets by default. The mobile Meal Log menu and
+  chevron each use a 24 px square. Preserve visible keyboard focus, reduced
   motion behavior, and WCAG 2.2 AA contrast.
 - Keep authenticated and public routes visually consistent with the shared
   application shell.
@@ -253,6 +255,10 @@ npm run format:check
 npm run build
 ```
 
+The phone calendar dismissal tests also run with `npm test`. To check calendar
+dismissal and Meal Log button hit areas in touch-enabled Chromium, install it once with
+`npx playwright install chromium` and run `npm run test:browser`.
+
 ## 🛠️ Maintenance
 
 Use `package.json` for supported dependency ranges and `package-lock.json` for installed versions. Keep shared React dependencies aligned across the three apps and product-specific packages in their owning app. [Package manifest](package.json) · [Lockfile](package-lock.json)
@@ -260,11 +266,11 @@ Use `package.json` for supported dependency ranges and `package-lock.json` for i
 The flat ESLint configuration uses Vitest globals, matching the configured test
 runner.
 
-The Meal Diary calendar opens from the date button between the arrows. On phones,
-Go to today sits below the calendar grid. On larger screens, the Today shortcut
-appears beside the arrows when another day is selected.
+The Meal Diary date button and the meal editor use the [shared date picker](src/components/app-core/Calendar.jsx). Choosing a day switches the diary immediately. The meal editor keeps the selected date in the draft until the meal is saved. When changing the diary controls, verify the open calendar stays in the viewport after selecting a date and returning to Today.
 
-Run `npm run test:browser` to check calendar dismissal with a touch-enabled Chromium viewport. Install the browser with `npx playwright install chromium` on a fresh machine. The test lives beside `DiaryDatePicker.jsx` and also runs in the jsdom suite.
+The Meal Diary calendar opens from the date button between the arrows. On phones,
+Today sits below the calendar grid. On larger screens, the Today shortcut
+appears beside the arrows when another day is selected.
 
 The scoped `minimatch` override applies to the lint toolchain. Inspect `npm ls minimatch glob --all` after a clean install and run lint, tests and the production build when changing it. [Shared override rationale](https://github.com/VanillaIceCube/fullstack-template/blob/main/frontend/README.md#minimatch-override)
 

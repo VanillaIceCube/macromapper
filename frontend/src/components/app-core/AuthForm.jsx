@@ -1,10 +1,11 @@
 import { Box, Button, Paper, Stack, Typography } from '@mui/material';
 import { visuallyHidden } from '@mui/utils';
 import { Link as RouterLink } from 'react-router';
+import styles from './AuthForm.module.css';
 
 export function AuthLink({ to, children }) {
   return (
-    <Box component={RouterLink} className="auth-link" to={to}>
+    <Box component={RouterLink} className={styles.link} to={to}>
       {children}
     </Box>
   );

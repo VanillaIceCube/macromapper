@@ -1,5 +1,7 @@
 .row:global(.MuiListItemButton-root) {
   align-items: flex-start;
+  min-width: 0;
+  overflow-wrap: anywhere;
   border-radius: var(--atlas-radius-surface);
 }
 
@@ -20,11 +22,14 @@
   color: var(--muted-text);
 }
 
-.clear:global(.MuiIconButton-root) {
+.action:global(.MuiIconButton-root) {
+  display: grid;
+  place-items: center;
   flex-shrink: 0;
   align-self: center;
-  width: 40px;
-  height: 40px;
-  margin-left: 8px;
+  width: 44px;
+  height: 44px;
+  margin-inline: 6px;
+  padding: 0;
   color: var(--surface-text);
 }
