@@ -29,12 +29,7 @@ Write new executable logic under `.github/` in **JavaScript**. If an app-only ch
 | [frontend/public/](../frontend/public/) | Static files served as supplied, including `macromapper-mark.png` and the browser app's `manifest.json`. |
 | [frontend/src/](../frontend/src/) | Mount React in `index.jsx`, wire the theme, session shell, protected routes and lazy pages in `App.jsx`, keep the global stylesheet in `index.css` and Material UI tokens in `theme.js`. Edit the meal-description examples and selection behavior in `mealEstimateExamples.js`. |
 
-For each new `.js` or `.jsx` implementation under `frontend/src/`, add its same-name **colocated test** by default. For example, [MealItemEditorRow.jsx](../frontend/src/components/meal-editor/MealItemEditorRow.jsx) and [MealItemEditorRow.test.jsx](../frontend/src/components/meal-editor/MealItemEditorRow.test.jsx) live together. Hooks and other plain JavaScript use `name.test.js`. Vitest discovers `src/**/*.test.{js,jsx}`. Domain entry points, the meal example selector and the shared test renderer all have sibling tests.
-
-Two existing modules get coverage through the contract they expose. For an exception like these, identify the test and the specific behavior it verifies. A new branch, transformation or interaction with its own failure case warrants a sibling test.
-
-- [theme.js](../frontend/src/theme.js) configures Material UI. The [startup test](../frontend/src/index.test.jsx) mounts the real application and checks CSS variables, fonts, body colors and focused-control styling.
-- [definitions.js](../frontend/src/domain/nutrition/definitions.js) supplies nutrient metadata and derives lists from it. The [nutrition API test](../frontend/src/domain/nutrition/index.test.js) checks units and macro membership. The [calculation test](../frontend/src/domain/nutrition/calculations.test.js) verifies the protein, carbohydrate and fat conversion factors through their calorie contributions.
+Give every application `.js` or `.jsx` module under `frontend/src/` a sibling `Name.test.js` or `Name.test.jsx`, including entry points and domain modules. The startup and component suites cover `src/theme.js`. Exercise `src/test-helpers/` through its callers. Neither needs a dedicated test. Test stylesheet behavior through the component that imports it. [Startup test](../frontend/src/index.test.jsx)
 
 Within [components/](../frontend/src/components/), [pages/](../frontend/src/pages/), [hooks/](../frontend/src/hooks/) and [services/](../frontend/src/services/), place each module and test in one lowercase, hyphen-separated purpose folder. Use PascalCase `.jsx` for components/pages, `useName.js` for hooks, and `.js` for non-JSX logic. A new route also needs a lazy import and route in `App.jsx`.
 
@@ -43,7 +38,7 @@ Within [components/](../frontend/src/components/), [pages/](../frontend/src/page
 | [components/app-core/](../frontend/src/components/app-core/) | Shared shell pieces such as the header, drawer, auth form, notifications menu, route boundary and navigation bridge. Check the template and sister app when changing their shared behavior. |
 | [components/diary/](../frontend/src/components/diary/) | Views of saved diary records, such as a meal card. |
 | [components/meal-editor/](../frontend/src/components/meal-editor/) | The manual and estimate review dialog, editable ingredient rows, catalog picker and search result cards. |
-| [components/nutrition/](../frontend/src/components/nutrition/) | Nutrition cards, charts, summaries, and their display labels, colors and provenance text in `nutritionPresentation.js`. |
+| [components/nutrition/](../frontend/src/components/nutrition/) | `MealItemsSection` owns recipe navigation and the active calorie total. The editor and Meal Log share `MealFoodRow` and `NutritionSourceDetails`. `MacroBalance`, `MacroLegend`, `MacroCalorieBar` and `NutrientFooter` render charts and amounts using display labels and colors from `nutritionPresentation.js`. |
 | [pages/authentication/](../frontend/src/pages/authentication/) | Login, registration and password recovery/reset screens, including form submission and navigation. |
 | [pages/connections/](../frontend/src/pages/connections/) | Signed-in OAuth consent, action approval and connected-app screens. |
 | [pages/diary/](../frontend/src/pages/diary/) | Dated diary route, meal loading, daily totals and opening the editor for a new or existing entry. |
@@ -58,11 +53,11 @@ Within [components/](../frontend/src/components/), [pages/](../frontend/src/page
 | [services/notifications/](../frontend/src/services/notifications/) | Requests to fetch notifications, update read state and clear records. |
 | [domain/](../frontend/src/domain/) | Pure JavaScript independent of React and MUI. Export operations through the owning package's `index.js`. UI consumers import from that package entry point. |
 | [domain/meal-item/](../frontend/src/domain/meal-item/) | Catalog, proposal and diary adapters in `adapters.js`, portion changes in `portions.js`, and ingredient-tree edits in `tree.js`. |
-| [domain/nutrition/](../frontend/src/domain/nutrition/) | Nutrient fields and units in `definitions.js`. Nutrient totals, macro conversion and calorie contributions in `calculations.js`. |
+| [domain/nutrition/](../frontend/src/domain/nutrition/) | Nutrient fields and units in `definitions.js`. `calculations.js` owns snapshot and draft totals, macro calorie conversion, and the bar scale relative to the largest displayed item. Draft ingredient shares include the parent portions eaten. |
 | [utils/](../frontend/src/utils/) | Shared display formatting, such as `nutritionFormatting.js` for nutrient amounts. |
 | [test-helpers/](../frontend/src/test-helpers/) | Reusable test-only rendering with theme and router providers in `utils.jsx`. Keep feature assertions with the feature. |
 
-For example, change a food's permitted serving options in `backend/apps/foods/portions.py` and cover them in `backend/apps/foods/tests/test_serving_options.py`. If selecting the option changes the editor's calculations, update `frontend/src/domain/meal-item/portions.js` and its sibling test. Changes to the control the user operates belong with `MealItemEditorRow.jsx`.
+For example, change a food's permitted serving options in `backend/apps/foods/portions.py` and cover them in `backend/apps/foods/tests/test_serving_options.py`. If selecting the option changes the editor's calculations, update `frontend/src/domain/meal-item/portions.js` and its sibling test. Changes to the control the user operates belong with `MealItemEditorList.jsx`.
 
 <a id="backend"></a>
 <a id="django-backend"></a>

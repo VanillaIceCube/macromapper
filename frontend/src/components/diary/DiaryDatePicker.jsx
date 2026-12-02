@@ -1,13 +1,18 @@
 import { DayPicker } from '@daypicker/react';
 import '@daypicker/react/style.css';
 import CalendarMonthOutlinedIcon from '@mui/icons-material/CalendarMonthOutlined';
-import { Button, Popover } from '@mui/material';
+import { Box, Button, Popover } from '@mui/material';
 import { useState } from 'react';
 
-export default function DiaryDatePicker({ controlRef, date, label, onSelect }) {
+export default function DiaryDatePicker({ controlRef, date, label, onSelect, showTodayShortcut }) {
   const [visibleMonth, setVisibleMonth] = useState(null);
   const open = visibleMonth !== null;
   const selected = new Date(`${date}T12:00:00`);
+
+  const selectDay = (day) => {
+    onSelect(day);
+    setVisibleMonth(null);
+  };
 
   return (
     <>
@@ -19,14 +24,17 @@ export default function DiaryDatePicker({ controlRef, date, label, onSelect }) {
         startIcon={<CalendarMonthOutlinedIcon />}
         onClick={() => setVisibleMonth(selected)}
         sx={{
-          minWidth: { xs: 126, sm: 142 },
-          minHeight: 40,
+          minWidth: { xs: 44, sm: 142 },
+          minHeight: { xs: 44, sm: 40 },
           px: 1.25,
+          '& .MuiButton-startIcon': { ml: { xs: 0, sm: -0.5 }, mr: { xs: 0, sm: 1 } },
           color: 'var(--surface-text)',
           fontWeight: 800,
         }}
       >
-        {label}
+        <Box component="span" sx={{ display: { xs: 'none', sm: 'inline' } }}>
+          {label}
+        </Box>
       </Button>
       <Popover
         open={open}
@@ -105,11 +113,19 @@ export default function DiaryDatePicker({ controlRef, date, label, onSelect }) {
           month={visibleMonth ?? selected}
           onMonthChange={setVisibleMonth}
           selected={selected}
-          onSelect={(day) => {
-            onSelect(day);
-            setVisibleMonth(null);
-          }}
+          onSelect={selectDay}
         />
+        {showTodayShortcut && (
+          <Box sx={{ mt: 0.75, pt: 0.5, borderTop: '1px solid var(--atlas-border)' }}>
+            <Button
+              fullWidth
+              onClick={() => selectDay(new Date())}
+              sx={{ minHeight: 44, color: 'var(--atlas-mineral-dark)' }}
+            >
+              Go to today
+            </Button>
+          </Box>
+        )}
       </Popover>
     </>
   );

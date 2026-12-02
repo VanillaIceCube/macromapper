@@ -1,0 +1,30 @@
+.row:global(.MuiListItemButton-root) {
+  align-items: flex-start;
+  border-radius: var(--atlas-radius-surface);
+}
+
+.row[data-unread] {
+  background-color: var(--atlas-mineral-soft);
+}
+
+.row :global(.MuiListItemText-primary) {
+  color: var(--surface-text);
+  font-weight: 500;
+}
+
+.row[data-unread] :global(.MuiListItemText-primary) {
+  font-weight: bold;
+}
+
+.row :global(.MuiListItemText-secondary) {
+  color: var(--muted-text);
+}
+
+.clear:global(.MuiIconButton-root) {
+  flex-shrink: 0;
+  align-self: center;
+  width: 40px;
+  height: 40px;
+  margin-left: 8px;
+  color: var(--surface-text);
+}

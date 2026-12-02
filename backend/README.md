@@ -153,6 +153,11 @@ user's entries.
 - `GET /api/meals/daily/?date=YYYY-MM-DD`
   - Returns the day's meals and summed saved nutrient values.
 
+Saved meals include the accepted proposal’s generator and provider in the read-only
+`estimate_source` field, alongside its nullable `confidence_score`. A directly
+logged meal has a null `estimate_source`. Each food has its own provenance,
+confidence, provider and source links.
+
 Create requests provide `entry_date`, optional `name` and `notes`, and
 `item_inputs`. A new diary entry or draft with a blank or omitted name gets a
 local name such as `Meal-00` or `Meal-01`. The number starts at the owner's meal

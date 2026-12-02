@@ -3,7 +3,7 @@ import useSession, { useSessionGuard } from './hooks/authentication/useSession';
 import RouteContent from './components/app-core/RouteContent';
 import { CssBaseline, ThemeProvider } from '@mui/material';
 import { lazy, useCallback, useState } from 'react';
-import { BrowserRouter as Router, Navigate, Route, Routes } from 'react-router';
+import { BrowserRouter as Router, Navigate, Route, Routes, useMatch } from 'react-router';
 import AppHeader from './components/app-core/AppHeader';
 import AppNavigationDrawer from './components/app-core/AppNavigationDrawer';
 import SettingsDialog from './components/app-core/SettingsDialog';
@@ -24,6 +24,7 @@ const OAuthConsent = lazy(() =>
 
 function ApplicationSession({ showSnackbar }) {
   const isCurrentSession = useSessionGuard();
+  const connectionsRoute = useMatch('/connections/*');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -34,7 +35,10 @@ function ApplicationSession({ showSnackbar }) {
   return (
     <>
       <NavigationBridge />
-      <AppHeader title="MacroMapper" setDrawerOpen={setDrawerOpen} />
+      <AppHeader
+        title={connectionsRoute ? 'Connected Apps' : 'Meal Diary'}
+        setDrawerOpen={setDrawerOpen}
+      />
       <AppNavigationDrawer
         open={drawerOpen}
         setOpen={setDrawerOpen}

@@ -2,6 +2,29 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-01
+
+### Changed
+
+- Frontend tests check unread notification styling through the rendered menu. The diary date picker also has a phone touch regression test.
+- Meal Log gives saved meal titles the full card width. Open the ellipsis menu to edit or delete a meal. The adjacent chevron opens the food list on phones and toggles all visible food details on desktop. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+- Expanded foods and recipes share a left-edge highlight in the Meal Log and meal editor. In Edit Meal, tap the food header to expand its details. On phones, the ingredient shortcut sits immediately left of the chevron and opens the recipe.
+
+## 2026-11-30
+
+### Added
+
+- Select a food’s ingredient count to open its recipe. The breadcrumb shows the active recipe’s calories and takes you back to the meal or a parent recipe. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+
+### Fixed
+
+- The breadcrumb menu for earlier recipes uses the app theme on desktop and mobile. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+
+### Changed
+
+- Edit quantity, serving unit and calories inline in Map Your Meal and Edit meal. Open Details to edit an ingredient’s macro grams or inspect its sources. Each row has a trash button. Undo restores the last removal. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+- Meal Log keeps each food’s portion, calories and macro bar visible when its details are collapsed. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+
 ## 2026-11-29
 
 ### Added
@@ -13,6 +36,18 @@ All notable changes to this project are documented in this file.
 
 - Right-align the Meal Diary calendar with its date control. Center the month and year between the navigation arrows and show adjacent-month dates in a muted color to complete each week. [#255](https://github.com/VanillaIceCube/macromapper/issues/255)
 - Show account Settings in the navigation drawer only while signed in.
+- Align the wordmark with the compass in the header and drawer, and line up the header controls with the diary card. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+
+### Changed
+
+- Daily Summary shows the Macro Balance arc and every meal’s calorie total, daily share and macro mix. Bars scale to the highest-calorie meal, with slim rows on phones. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+- Meal Log keeps fiber, sodium, sugar and cholesterol beneath each saved meal’s arc. On phones, expand a meal to see its foods or use the edit and delete controls beside its name. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+- Map Your Meal shows the catalog beside the draft on desktop and in Find food and Your meal tabs on phones. Portion edits update the chart and totals. Saved meals show their provenance and confidence. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+- The header and sidebar use “Meal Diary.” On phones, Go to today is in the calendar so the date arrows stay in place. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
+
+### Removed
+
+- Remove the diary and drawer taglines, introductory sign-in copy and visible Login heading. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 
 ## 2026-11-28
 

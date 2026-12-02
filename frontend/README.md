@@ -14,7 +14,9 @@ Start with the entry points below. The architecture guide covers folder ownershi
 | Sign-in, registration, and password reset | [AuthForm](src/components/app-core/AuthForm.jsx) and [route pages](src/pages/authentication/) |
 | Shared colors, typography, and component styles | [Theme](src/theme.js) |
 | Diary and daily totals | [DiaryPage](src/pages/diary/DiaryPage.jsx) and [saved meal cards](src/components/diary/DiaryMealCard.jsx) |
+| Macro Balance and calorie comparisons | [Shared arc](src/components/nutrition/MacroBalance.jsx), [macro legend](src/components/nutrition/MacroLegend.jsx), and [stacked calorie bar](src/components/nutrition/MacroCalorieBar.jsx) |
 | Meal drafts, estimates, and saving | [MealEditorDialog](src/components/meal-editor/MealEditorDialog.jsx) |
+| Food rows in the editor and Meal Log | [Shared food row](src/components/nutrition/MealFoodRow.jsx), [editable portions](src/components/meal-editor/MealItemEditorList.jsx), and [saved meal cards](src/components/diary/DiaryMealCard.jsx) |
 | Food search, filters, and pagination | [FoodCatalogPicker](src/components/meal-editor/FoodCatalogPicker.jsx) and [food result cards](src/components/meal-editor/CatalogFoodCard.jsx) |
 
 <a id="-domain-architecture"></a>
@@ -84,7 +86,12 @@ the displayed amount while preserving the consumed weight. Foods without natural
 size definitions keep their declared serving and available weight/volume options.
 Selected portions survive proposal review and saved-meal editing alongside the
 historical nutrition snapshot.
-Composite ingredient rows show the amounts for one full portion. The parent
+Edit quantity, serving unit and calories on the food row. The ingredient count
+opens a recipe, and the **Meal items** breadcrumb returns to its parent or the
+whole meal. Details shows sources and lets you edit a leaf ingredient’s macro
+grams for the amount eaten. Use Undo to restore a removed item.
+
+Meal Log shows the portion eaten. The editor shows ingredients for one full recipe. The parent
 count records the fraction eaten, and scales the composite total once; it does
 not rewrite recipe ingredients or separately added foods. AI hierarchy corrections
 replace the displayed tree with the validated response, keeping ingredient
@@ -93,10 +100,11 @@ The same Map Your Meal editor and full set of nutrition, portion, catalog, and
 nested-component controls are used for AI-reviewed meals, manual mapping, and
 editing existing diary entries. Existing meals save back to the same entry
 rather than creating a duplicate.
-Add from the Catalog combines text search with personal/shared scope, provider,
-and provenance filters. Active filters can be cleared individually or reset,
-results retain serving/source/nutrition details, and adding a result leaves the
-builder open with an explicit confirmation.
+The desktop editor shows the catalog beside the draft. On phones, **Find food**
+and **Your meal** share a draft and a save action. Filter the catalog by scope,
+type, provider or provenance. Select a food’s name to inspect its nutrition and
+sources, or use the plus or check to add or remove it. Portion edits update the
+chart and totals. Each saved meal shows its provenance and confidence.
 Official/verified, catalog-estimate, AI-estimate, and **AI estimate — adjusted
 by you** labels always accompany their sources and confidence rather than
 relying on color alone. Initial AI definitions are reusable shared catalog
@@ -213,6 +221,7 @@ or medical interpretation.
   semantic calorie, protein, carbohydrate, and fat tokens; keep secondary
   nutrients on neutral paper surfaces. Calories use Midnight ink as a neutral
   total and must not reuse a macro color.
+- Give every saved meal its own row in Calories by meal. Sort by calories, scale bars to the largest meal, and show each meal’s share of the day’s recorded calories.
 - In component-calorie comparisons, use thicker horizontal bars whose total
   length represents component calories and whose stacked Forest, dark Mineral,
   and Persimmon segments represent calories from protein, carbohydrates, and
@@ -222,6 +231,7 @@ or medical interpretation.
   estimates.
 - Call saved records “meal items” in the interface. Reserve component language
   for the optional ingredient breakdown within a composite food.
+- Show the active meal or recipe’s calories beside the Meal items breadcrumb. Keep the overall split in Macro Balance and a macro bar under each food. Respect reduced motion when changing recipe levels.
 
 Diary reads ignore obsolete responses after the date changes or the page unmounts.
 Network failures release loading, save and estimation controls, retain draft input,
@@ -250,16 +260,16 @@ Use `package.json` for supported dependency ranges and `package-lock.json` for i
 The flat ESLint configuration uses Vitest globals, matching the configured test
 runner.
 
-The Meal Diary calendar opens from the visible date button. When changing the
-date controls, verify the open calendar stays in the viewport after selecting a
-date and returning to Today.
+The Meal Diary calendar opens from the date button between the arrows. On phones,
+Go to today sits below the calendar grid. On larger screens, the Today shortcut
+appears beside the arrows when another day is selected.
+
+Run `npm run test:browser` to check calendar dismissal with a touch-enabled Chromium viewport. Install the browser with `npx playwright install chromium` on a fresh machine. The test lives beside `DiaryDatePicker.jsx` and also runs in the jsdom suite.
 
 The scoped `minimatch` override applies to the lint toolchain. Inspect `npm ls minimatch glob --all` after a clean install and run lint, tests and the production build when changing it. [Shared override rationale](https://github.com/VanillaIceCube/fullstack-template/blob/main/frontend/README.md#minimatch-override)
 
 Keep Material UI and icons on compatible versions and regenerate the lockfile
-together. Prefer `sx` and `slotProps`; preserve accessible control labels. For
-jsdom CSS assertions, check computed transition/animation longhands; inspect
-responsive geometry in a browser. Follow the Node range in `package.json`,
+together. Prefer `sx` and `slotProps`; preserve accessible control labels. Vitest loads sibling `.module.css` files in jsdom. Assert computed styles in the component suite and verify responsive geometry in a browser. Follow the Node range in `package.json`,
 and verify clean installs, strict lint, formatting, tests and production builds.
 See [Docker dependency maintenance](../deploy/README.md#development-dependency-reproducibility).
 

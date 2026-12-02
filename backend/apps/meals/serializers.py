@@ -234,7 +234,15 @@ class MealItemInputSerializer(FoodItemReferenceSerializer):
     order = serializers.IntegerField(min_value=0, max_value=32767)
 
 
+class MealEstimateSourceSerializer(serializers.Serializer):
+    generator = serializers.CharField()
+    provider_name = serializers.CharField()
+
+
 class MealEntrySerializer(serializers.ModelSerializer):
+    estimate_source = MealEstimateSourceSerializer(
+        source="accepted_proposal", read_only=True, allow_null=True
+    )
     confidence_score = serializers.DecimalField(
         source="accepted_proposal.confidence_score",
         max_digits=4,
@@ -253,6 +261,7 @@ class MealEntrySerializer(serializers.ModelSerializer):
             "entry_date",
             "name",
             "notes",
+            "estimate_source",
             "confidence_score",
             "items",
             "item_inputs",

@@ -30,9 +30,12 @@ describe('App', () => {
   test('shows the protected application shell and meal diary to signed-in users at /', async () => {
     sessionStorage.setItem('accessToken', 'token');
     render(<App />);
+    await act(() => vi.dynamicImportSettled());
 
-    expect(await screen.findByText('MacroMapper')).toBeInTheDocument();
-    expect(await screen.findByRole('heading', { name: 'Meal Log', level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Daily Summary' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Meal Diary', level: 1 }),
+    ).toBeInTheDocument();
     expect(screen.getByLabelText('notifications')).toBeInTheDocument();
     expect(screen.getByLabelText('user profile')).toBeInTheDocument();
     expect(screen.getByLabelText('menu')).toBeInTheDocument();
@@ -60,7 +63,9 @@ describe('App', () => {
     window.history.replaceState({}, '', '/not-a-macromapper-route');
     render(<App />);
 
-    expect(await screen.findByRole('heading', { name: 'Meal Log', level: 1 })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Meal Diary', level: 1 }),
+    ).toBeInTheDocument();
     expect(window.location.pathname).toBe('/');
   });
 });

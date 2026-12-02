@@ -110,7 +110,6 @@ const appTheme = createTheme({
           '--cholesterol-color': themeTokens.cholesterol,
         },
         body: {
-          minWidth: 320,
           backgroundColor: themeTokens.pageBackground,
           color: themeTokens.surfaceText,
         },

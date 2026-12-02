@@ -1,136 +1,124 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../test-helpers/utils';
 import CalorieContributionChart from './CalorieContributionChart';
 
 describe('CalorieContributionChart', () => {
-  test('renders, summarizes, and explains a reusable calories-by-x chart on hover only for Other (...)', async () => {
-    const user = userEvent.setup();
-    const contributions = [600, 500, 400, 300, 100, 200].map((calories, index) => ({
-      key: `meal-${index}`,
-      name: `Meal ${index}`,
-      calories,
-      protein: calories / 4,
-      carbohydrates: null,
-      fat: null,
-    }));
+  test('scales slim bars to the largest meal and labels each with its share of the day', () => {
     renderWithProviders(
       <CalorieContributionChart
-        contributions={contributions}
-        title="Calories by meal"
-        chartAriaLabel="Meal calorie chart"
-        emptyText="No meals."
-        variant="dashboard"
-        otherKey="other-meals"
-        otherLabel={(count) => `Other meals (${count})`}
+        slim
+        contributions={[
+          {
+            key: 'bowl',
+            name: 'Grain bowl',
+            calories: 720,
+            protein: 35,
+            carbohydrates: 89,
+            fat: 23,
+          },
+          { key: 'rice', name: 'Rice', calories: 485, protein: 0, carbohydrates: 80, fat: null },
+          { key: 'fruit', name: 'Fruit', calories: 234 },
+          { key: 'tea', name: 'Tea', calories: 1 },
+        ]}
       />,
     );
 
-    const figure = screen.getByRole('figure', { name: 'Calories by meal' });
-    expect(within(figure).getByText('Other meals (2)')).toBeInTheDocument();
-    expect(within(figure).getAllByLabelText(/\(\d+ percent\)$/)).toHaveLength(5);
-    expect(
-      within(figure).getByRole('img', {
-        name: 'Meal 0 macro calorie stack: protein 600 kilocalories',
-      }),
-    ).toBeVisible();
+    const [bowl, rice, , tea] = screen.getAllByRole('listitem').map((row) => within(row));
+    expect(bowl.getByText('720 kcal')).toBeVisible();
+    expect(bowl.getByText('50%')).toBeVisible();
+    const track = bowl.getByRole('img', { name: /protein 140 kcal, carbs 356 kcal, fat 207 kcal/ });
+    expect(track).toHaveStyle({ height: '5px' });
+    expect(track.firstElementChild).toHaveStyle({ width: '100%' });
+    expect(tea.getByText('<1%')).toBeVisible();
+    const teaFill = tea.getByRole('img').firstElementChild;
+    expect(parseFloat(getComputedStyle(teaFill).width)).toBeCloseTo(100 / 720);
 
-    // Normal meal-item bar should NOT display a tooltip
-    const normalItemBar = within(figure).getByLabelText('Meal 0 600 kilocalories (29 percent)');
-    await user.hover(normalItemBar);
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
-
-    // Hovering Other (...) bar should NOT show a tooltip
-    const otherBar = within(figure).getByRole('img', {
-      name: 'Other meals (2) macro calorie stack: protein 300 kilocalories',
-    });
-    await user.hover(otherBar);
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
-
-    // Hovering directly over the Other (...) text label displays a tooltip listing grouped items descending by calories
-    const otherLabel = within(figure).getByText('Other meals (2)');
-    await user.hover(otherLabel);
-
-    const tooltip = await screen.findByRole('tooltip');
-    expect(within(tooltip).getByText('Meal 5')).toBeInTheDocument();
-    expect(within(tooltip).getByText('200 kcal')).toBeInTheDocument();
-    expect(within(tooltip).getByText('Meal 4')).toBeInTheDocument();
-    expect(within(tooltip).getByText('100 kcal')).toBeInTheDocument();
-
-    // Moving off Other (...) dismisses tooltip
-    await user.unhover(otherLabel);
-    await waitFor(() => {
-      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
-    });
+    expect(rice.getByText('34%')).toBeVisible();
+    const riceFill = rice.getByRole('img').firstElementChild;
+    expect(parseFloat(getComputedStyle(riceFill).width)).toBeCloseTo((485 / 720) * 100);
   });
 
-  test('does not show tooltips when no items are grouped into Other', async () => {
-    const user = userEvent.setup();
-    const contributions = [600, 500, 400].map((calories, index) => ({
-      key: `meal-${index}`,
-      name: `Meal ${index}`,
-      calories,
-      protein: calories / 4,
-    }));
+  test.each([
+    [100, '100%', '50%'],
+    [0, '0%', '0%'],
+  ])('handles equal %i kcal meals on the slim bar scale', (calories, expectedWidth, share) => {
     renderWithProviders(
       <CalorieContributionChart
-        contributions={contributions}
-        title="Calories by meal"
-        chartAriaLabel="Meal calorie chart"
-        emptyText="No meals."
-        variant="dashboard"
-        otherKey="other-meals"
-        otherLabel={(count) => `Other meals (${count})`}
+        slim
+        contributions={['Breakfast', 'Lunch'].map((name) => ({ key: name, name, calories }))}
       />,
     );
-
-    const figure = screen.getByRole('figure', { name: 'Calories by meal' });
-    const normalItemBar = within(figure).getByLabelText('Meal 0 600 kilocalories (40 percent)');
-    await user.hover(normalItemBar);
-    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+    for (const item of screen.getAllByRole('listitem')) {
+      const row = within(item);
+      expect(row.getByText(share)).toBeVisible();
+      expect(row.getByRole('img').firstElementChild).toHaveStyle({
+        width: expectedWidth,
+      });
+    }
   });
 
-  test('handles componentNames fallback when groupedItems is not provided', async () => {
+  test.each([
+    ['desktop', false],
+    ['phone', true],
+  ])('shows every saved meal on %s, including meals with the same name', async (_layout, slim) => {
     const user = userEvent.setup();
-    const contributions = [
-      { key: 'item-1', name: 'Item 1', calories: 500 },
-      {
-        key: 'other-items',
-        name: 'Other (2)',
-        isOther: true,
-        componentNames: ['Fallback Item A', 'Fallback Item B'],
-        calories: 200,
-      },
+    const meals = [
+      ['Late snack', 50],
+      ['Breakfast', 600],
+      ['Lunch', 450],
+      ['Snack', 100],
+      ['Dinner', 500],
+      ['Snack', 200],
+      ['Supper', 300],
     ];
     renderWithProviders(
       <CalorieContributionChart
-        contributions={contributions}
-        title="Calories by Meal Item"
-        chartAriaLabel="Meal item calorie chart"
-        otherKey="other-items"
+        slim={slim}
+        contributions={meals.map(([name, calories], key) => ({
+          key,
+          name,
+          calories,
+          protein: calories / 4,
+        }))}
       />,
     );
 
-    const figure = screen.getByRole('figure', { name: 'Calories by Meal Item' });
-    const otherLabel = within(figure).getByText('Other (2)');
-    await user.hover(otherLabel);
+    const chart = screen.getByRole(slim ? 'list' : 'table', { name: 'Meal calorie chart' });
+    const rows = slim
+      ? within(chart).getAllByRole('listitem')
+      : within(chart).getAllByRole('row').slice(1);
+    expect(rows).toHaveLength(meals.length);
+    const expected = [meals[1], meals[4], meals[2], meals[6], meals[5], meals[3], meals[0]];
+    rows.forEach((row, i) => {
+      const [name, calories] = expected[i];
+      expect(within(row).getByText(name)).toBeVisible();
+      expect(within(row).getByText(`${calories} kcal`)).toBeVisible();
+    });
 
-    const tooltip = await screen.findByRole('tooltip');
-    expect(within(tooltip).getByText('Fallback Item A')).toBeInTheDocument();
-    expect(within(tooltip).getByText('Fallback Item B')).toBeInTheDocument();
-    expect(within(tooltip).queryByText(/kcal/)).not.toBeInTheDocument();
+    const largest = within(rows[0]);
+    const unit = slim ? 'kcal' : 'kilocalories';
+    const bar = largest.getByRole('img', {
+      name: `Breakfast macro calorie stack: protein 600 ${unit}`,
+    });
+    expect(bar.firstElementChild).toHaveStyle({ width: '100%' });
+    expect(largest.getByText('27%')).toBeVisible();
+    const smallest = within(rows.at(-1));
+    expect(smallest.getByText('2%')).toBeVisible();
+    expect(
+      parseFloat(getComputedStyle(smallest.getByRole('img').firstElementChild).width),
+    ).toBeCloseTo((100 * 50) / 600);
+    await user.click(smallest.getByRole('img'));
+    expect(chart.querySelector('details, button, [aria-expanded]')).toBeNull();
+    expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
-  test('renders empty state safely when contributions are empty or zero', () => {
-    renderWithProviders(
-      <CalorieContributionChart
-        contributions={[]}
-        title="Calories by Meal Item"
-        emptyText="No calorie contribution data."
-      />,
-    );
+  test('shows the empty state when there are no meals', () => {
+    renderWithProviders(<CalorieContributionChart contributions={[]} />);
 
-    const figure = screen.getByRole('figure', { name: 'Calories by Meal Item' });
-    expect(within(figure).getByText('No calorie contribution data.')).toBeInTheDocument();
+    const figure = screen.getByRole('figure', { name: 'Calories by meal' });
+    expect(
+      within(figure).getByText('Add a meal to see its calorie contribution.'),
+    ).toBeInTheDocument();
   });
 });

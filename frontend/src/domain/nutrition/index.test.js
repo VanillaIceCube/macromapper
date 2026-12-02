@@ -3,6 +3,7 @@ import {
   NUTRIENT_FIELDS,
   mealNutrientValues,
   nutrientArrayToValues,
+  savedNutrientValues,
 } from './index';
 
 test('exposes nutrient units and meal totals through the public nutrition API', () => {
@@ -19,4 +20,14 @@ test('exposes nutrient units and meal totals through the public nutrition API', 
   expect(NUTRIENT_FIELDS.find((field) => field.key === 'calories')?.unit).toBe('kcal');
   expect(NUTRIENT_FIELDS.find((field) => field.key === 'sodium')?.unit).toBe('mg');
   expect(MACRO_CALORIE_FIELDS.map(({ key }) => key)).toEqual(['protein', 'carbohydrates', 'fat']);
+});
+
+test('distinguishes a saved zero from an unavailable nutrient', () => {
+  const values = savedNutrientValues([
+    { key: 'calories', amount: '0' },
+    { key: 'protein', amount: null },
+    { key: 'sugar', amount: '' },
+  ]);
+  expect(values).toEqual({ calories: 0, protein: null, sugar: null });
+  expect(values.fiber).toBeUndefined();
 });
