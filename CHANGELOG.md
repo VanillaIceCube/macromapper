@@ -8,6 +8,10 @@ All notable changes to this project are documented in this file.
 
 - A phone browser test checks that tapping outside the Calendar keeps the editor open and preserves its date.
 
+### Fixed
+
+- On phones, each Meal Log card aligns the meal number, three-dot menu, and chevron above the title. Both icons sit in their own 24 px buttons. Tap the chevron to open or close meal details.
+
 ### Changed
 
 - The Meal Diary shows Today beside the date controls on desktop and inside the calendar on phones.

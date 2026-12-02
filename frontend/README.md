@@ -172,7 +172,8 @@ screen so keyboard navigation follows the layout.
   `numeric-data` class.
 - Prefer one-pixel ink borders, 10–14 px radii, and surface shifts to elevation.
   Shadows should remain subtle and limited to floating menus or focus layers.
-- Preserve 44 px minimum interactive targets, visible keyboard focus, reduced
+- Use 44 px minimum interactive targets by default. The mobile Meal Log menu and
+  chevron each use a 24 px square. Preserve visible keyboard focus, reduced
   motion behavior, and WCAG 2.2 AA contrast.
 - Keep authenticated and public routes visually consistent with the shared
   application shell.
@@ -254,8 +255,8 @@ npm run format:check
 npm run build
 ```
 
-The phone dismissal regressions live beside `Calendar.jsx` and `DiaryDatePicker.jsx` and run with `npm test`.
-To run both cases in touch-enabled Chromium, install it once with
+The phone calendar dismissal tests also run with `npm test`. To check calendar
+dismissal and Meal Log button hit areas in touch-enabled Chromium, install it once with
 `npx playwright install chromium` and run `npm run test:browser`.
 
 ## 🛠️ Maintenance
