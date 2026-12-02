@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Frontend tests check unread notification styling through the rendered menu. The diary date picker also has a phone touch regression test.
 - Meal Log gives saved meal titles the full card width. Open the ellipsis menu to edit or delete a meal. The adjacent chevron opens the food list on phones and toggles all visible food details on desktop. [#519](https://github.com/VanillaIceCube/macromapper/issues/519)
 - Expanded foods and recipes share a left-edge highlight in the Meal Log and meal editor. In Edit Meal, tap the food header to expand its details. On phones, the ingredient shortcut sits immediately left of the chevron and opens the recipe.
 

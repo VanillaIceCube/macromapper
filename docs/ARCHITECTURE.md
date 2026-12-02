@@ -29,12 +29,7 @@ Write new executable logic under `.github/` in **JavaScript**. If an app-only ch
 | [frontend/public/](../frontend/public/) | Static files served as supplied, including `macromapper-mark.png` and the browser app's `manifest.json`. |
 | [frontend/src/](../frontend/src/) | Mount React in `index.jsx`, wire the theme, session shell, protected routes and lazy pages in `App.jsx`, keep the global stylesheet in `index.css` and Material UI tokens in `theme.js`. Edit the meal-description examples and selection behavior in `mealEstimateExamples.js`. |
 
-For each new `.js` or `.jsx` implementation under `frontend/src/`, add its same-name **colocated test** by default. For example, [MealItemEditorList.jsx](../frontend/src/components/meal-editor/MealItemEditorList.jsx) and [MealItemEditorList.test.jsx](../frontend/src/components/meal-editor/MealItemEditorList.test.jsx) live together. Hooks and other plain JavaScript use `name.test.js`. Vitest discovers `src/**/*.test.{js,jsx}`. Domain entry points, the meal example selector and the shared test renderer all have sibling tests.
-
-Two existing modules get coverage through the contract they expose. For an exception like these, identify the test and the specific behavior it verifies. A new branch, transformation or interaction with its own failure case warrants a sibling test.
-
-- [theme.js](../frontend/src/theme.js) configures Material UI. The [startup test](../frontend/src/index.test.jsx) mounts the real application and checks CSS variables, fonts, body colors and focused-control styling.
-- [definitions.js](../frontend/src/domain/nutrition/definitions.js) supplies nutrient metadata and derives lists from it. The [nutrition API test](../frontend/src/domain/nutrition/index.test.js) checks units and macro membership. The [calculation test](../frontend/src/domain/nutrition/calculations.test.js) verifies the protein, carbohydrate and fat conversion factors through their calorie contributions.
+Give every application `.js` or `.jsx` module under `frontend/src/` a sibling `Name.test.js` or `Name.test.jsx`, including entry points and domain modules. The startup and component suites cover `src/theme.js`. Exercise `src/test-helpers/` through its callers. Neither needs a dedicated test. Test stylesheet behavior through the component that imports it. [Startup test](../frontend/src/index.test.jsx)
 
 Within [components/](../frontend/src/components/), [pages/](../frontend/src/pages/), [hooks/](../frontend/src/hooks/) and [services/](../frontend/src/services/), place each module and test in one lowercase, hyphen-separated purpose folder. Use PascalCase `.jsx` for components/pages, `useName.js` for hooks, and `.js` for non-JSX logic. A new route also needs a lazy import and route in `App.jsx`.
 

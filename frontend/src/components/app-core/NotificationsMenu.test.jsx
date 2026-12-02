@@ -64,7 +64,7 @@ describe('NotificationsMenu', () => {
     await waitFor(() => expect(fetchNotifications).toHaveBeenCalled());
     await user.click(screen.getByLabelText('notifications'));
 
-    expect(screen.getByText('Welcome to MacroMapper')).toBeInTheDocument();
+    expect(getComputedStyle(screen.getByText('Welcome to MacroMapper')).fontWeight).toBe('700');
     expect(screen.getByText('Your private workspace is ready.')).toBeInTheDocument();
     await user.click(screen.getByText('Mark all read'));
     expect(markAllNotificationsRead).toHaveBeenCalledWith();
