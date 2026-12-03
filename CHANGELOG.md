@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-02
+
+### Added
+
+- The README includes the meal-mapping demo and illustrated examples of restaurant estimates, nutrition sources, and mobile meal building.
+
 ## 2026-12-01
 
 ### Added
