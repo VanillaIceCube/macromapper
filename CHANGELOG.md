@@ -10,6 +10,7 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- Bottom notifications center the message, status icon, and close button. Long usernames wrap on narrow screens.
 - Updated the frontend lint tools’ locked minimatch dependency to 11.0.10 to address the open pattern-matching advisories.
 
 ## 2026-12-01
