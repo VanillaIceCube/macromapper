@@ -8,6 +8,10 @@ All notable changes to this project are documented in this file.
 
 - The README includes the meal-mapping demo and illustrated examples of restaurant estimates, nutrition sources, and mobile meal building.
 
+### Fixed
+
+- Updated the frontend lint tools’ locked minimatch dependency to 11.0.10 to address the open pattern-matching advisories.
+
 ## 2026-12-01
 
 ### Added
