@@ -20,7 +20,7 @@ import NotificationsMenu from './NotificationsMenu';
 
 const AUTH_PATHS = ['/login', '/register', '/forgot-password', '/reset-password'];
 
-export default function AppHeader({ title, setDrawerOpen }) {
+export default function AppHeader({ title, titleComponent = 'h1', setDrawerOpen }) {
   const location = useLocation();
   const [profileAnchorEl, setProfileAnchorEl] = useState(null);
   const session = useSession();
@@ -62,7 +62,7 @@ export default function AppHeader({ title, setDrawerOpen }) {
             />
             <Typography
               variant="h5"
-              component="h1"
+              component={titleComponent}
               noWrap
               sx={{
                 color: 'var(--surface-text)',

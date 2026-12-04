@@ -1,8 +1,9 @@
 import { startSession } from '../../services/authentication/sessionState';
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, useLocation } from 'react-router';
 import { renderWithProviders } from '../../test-helpers/utils';
+import appTheme from '../../theme';
 import AuthenticatedRoute from '../../components/app-core/AuthenticatedRoute';
 import ConnectedApps, { OAuthConsent } from './Connections';
 import Login from '../authentication/Login';
@@ -147,10 +148,32 @@ test('failed approval displays the server error without following a callback', a
 
 test('Connected Apps lists and revokes an application', async () => {
   renderFlow('/connections');
-  await userEvent.click(await screen.findByRole('button', { name: 'Revoke ChatGPT' }));
+  const main = within(screen.getByRole('main'));
+  const heading = main.getByRole('heading', { level: 1, name: 'Connected Apps' });
+  expect(heading).toHaveStyle({ color: appTheme.palette.text.primary });
+  await userEvent.click(await main.findByRole('button', { name: 'Revoke ChatGPT' }));
   expect(await screen.findByText('No connected apps.')).toBeInTheDocument();
   expect(connections.revokeConnection).toHaveBeenCalledWith(1);
 });
+
+test.runIf(import.meta.env.MODE === 'phone')(
+  'phone connections keep Revoke in view beside a long client ID',
+  async () => {
+    const clientId = 'client-' + 'a'.repeat(190);
+    connections.loadConnections.mockResolvedValue({
+      applications: [{ id: 7, name: 'Calendar integration', client_id: clientId }],
+    });
+    renderFlow('/connections');
+    const identifier = await screen.findByText(clientId);
+    const revoke = screen.getByRole('button', { name: 'Revoke Calendar integration' });
+    expect(identifier.scrollWidth).toBeLessThanOrEqual(identifier.clientWidth);
+    expect(revoke.getBoundingClientRect().right).toBeLessThanOrEqual(
+      document.documentElement.clientWidth,
+    );
+    await userEvent.click(revoke);
+    expect(connections.revokeConnection).toHaveBeenCalledWith(7);
+  },
+);
 
 test('Connected Apps can revoke a pending-only authorization before token exchange', async () => {
   connections.loadConnections.mockResolvedValue({

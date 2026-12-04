@@ -2,6 +2,16 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-03
+
+### Fixed
+
+- Connection and approval headings use the app’s dark text color and identify the main content. Long client IDs wrap so Revoke stays visible on phones.
+
+### Changed
+
+- The Meal Diary drawer link can open in another tab and identifies both diary routes as current. Unread notifications include an “Unread” label beside the title.
+
 ## 2026-12-02
 
 ### Added

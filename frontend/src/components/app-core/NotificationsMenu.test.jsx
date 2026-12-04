@@ -65,12 +65,16 @@ describe('NotificationsMenu', () => {
     await user.click(bell);
 
     const mark = await screen.findByRole('button', { name: 'Mark as read: Print proofs' });
+    const row = screen.getByRole('button', { name: /^Unread · Print proofs/ });
+    expect(row).toBeVisible();
     expect(bell).toHaveAttribute('aria-expanded', 'true');
     await user.click(mark);
     expect(await screen.findByText('Could not update that notification.')).toBeVisible();
+    expect(row).toHaveAccessibleName(/^Unread · Print proofs/);
     expect(screen.queryByRole('button', { name: /^Delete notification:/ })).not.toBeInTheDocument();
     await user.click(mark);
     const trash = await screen.findByRole('button', { name: 'Delete notification: Print proofs' });
+    expect(row).toHaveAccessibleName(/^Print proofs/);
     expect(markNotificationRead).toHaveBeenCalledWith(7);
     expect(clearNotification).not.toHaveBeenCalled();
     await user.click(trash);
@@ -97,7 +101,9 @@ describe('NotificationsMenu', () => {
     await waitFor(() => expect(fetchNotifications).toHaveBeenCalled());
     await user.click(screen.getByLabelText('notifications'));
 
-    expect(getComputedStyle(screen.getByText('Welcome to MacroMapper')).fontWeight).toBe('700');
+    expect(getComputedStyle(screen.getByText('Unread · Welcome to MacroMapper')).fontWeight).toBe(
+      '700',
+    );
     expect(screen.getByText('Your private workspace is ready.')).toBeInTheDocument();
     await user.click(screen.getByText('Mark all read'));
     expect(markAllNotificationsRead).toHaveBeenCalledWith();
@@ -163,10 +169,10 @@ describe('NotificationsMenu', () => {
       );
       renderWithProviders(<NotificationsMenu />);
       await userEvent.click(screen.getByLabelText('notifications'));
-      await userEvent.click(await screen.findByText('Parity notice'));
+      await userEvent.click(await screen.findByText('Unread · Parity notice'));
       expect(await screen.findByText('Could not update that notification.')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Mark all read' })).toBeEnabled();
-      expect(screen.getByText('Parity notice')).toBeInTheDocument();
+      expect(screen.getByText('Unread · Parity notice')).toBeInTheDocument();
     },
   );
   test('blocks item and bulk actions through mark-read response parsing', async () => {
@@ -188,7 +194,7 @@ describe('NotificationsMenu', () => {
     });
     renderWithProviders(<NotificationsMenu />);
     await userEvent.click(screen.getByLabelText('notifications'));
-    await userEvent.click(await screen.findByText('Parity notice'));
+    await userEvent.click(await screen.findByText('Unread · Parity notice'));
     expect(screen.getByRole('button', { name: /^Mark as read:/ })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Mark all read' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: /^Mark as read:/ }));

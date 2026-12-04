@@ -150,7 +150,12 @@ export default function NotificationsMenu() {
                     className={styles.row}
                     data-unread={!notification.is_read || undefined}
                   >
-                    <ListItemText primary={notification.title} secondary={notification.message} />
+                    <ListItemText
+                      primary={
+                        notification.is_read ? notification.title : `Unread · ${notification.title}`
+                      }
+                      secondary={notification.message}
+                    />
                   </ListItemButton>
                   <Tooltip title={notification.is_read ? 'Delete notification' : 'Mark as read'}>
                     <IconButton
