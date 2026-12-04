@@ -6,6 +6,7 @@ const phoneTestFiles = [
   'src/components/app-core/Calendar.test.jsx',
   'src/components/diary/DiaryDatePicker.test.jsx',
   'src/components/diary/DiaryMealCard.test.jsx',
+  'src/pages/connections/Connections.test.jsx',
 ];
 
 export default defineConfig(({ mode }) => ({

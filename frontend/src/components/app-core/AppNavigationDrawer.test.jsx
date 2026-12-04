@@ -39,13 +39,31 @@ describe('AppNavigationDrawer', () => {
     expect(screen.getByAltText('')).toHaveAttribute('src', `${base}macromapper-mark.png`);
   });
 
-  test('renders MacroMapper navigation', () => {
-    renderWithProviders(<AppNavigationDrawer open setOpen={vi.fn()} />);
+  test.each(['/', '/diary', '/diary/'])(
+    'marks Meal Diary as the current link on %s',
+    (pathname) => {
+      renderWithProviders(<AppNavigationDrawer open setOpen={vi.fn()} />, {
+        routeEntries: [pathname],
+      });
 
-    expect(screen.getByText('MacroMapper')).toBeInTheDocument();
-    expect(screen.queryByText('Home')).not.toBeInTheDocument();
-    expect(screen.getByText('Meal Diary')).toBeInTheDocument();
-    expect(screen.queryByText(/Workspace/)).not.toBeInTheDocument();
+      expect(screen.getByText('MacroMapper')).toBeInTheDocument();
+      expect(screen.queryByText('Home')).not.toBeInTheDocument();
+      const diary = screen.getByRole('link', { name: 'Meal Diary', current: 'page' });
+      expect(diary).toHaveAttribute('href', '/diary');
+      expect(screen.queryByText(/Workspace/)).not.toBeInTheDocument();
+    },
+  );
+
+  test('following the diary link selects its route and closes the drawer', async () => {
+    const setOpen = vi.fn();
+    renderWithProviders(<AppNavigationDrawer open setOpen={setOpen} />, {
+      routeEntries: ['/connections'],
+    });
+    const diary = screen.getByRole('link', { name: 'Meal Diary' });
+    expect(diary).not.toHaveAttribute('aria-current');
+    await userEvent.click(diary);
+    expect(setOpen).toHaveBeenCalledWith(false);
+    expect(diary).toHaveAttribute('aria-current', 'page');
   });
 
   test('closes from the close control', async () => {

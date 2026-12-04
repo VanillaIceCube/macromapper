@@ -256,7 +256,7 @@ npm run build
 ```
 
 The phone calendar dismissal tests also run with `npm test`. To check calendar
-dismissal and Meal Log button hit areas in touch-enabled Chromium, install it once with
+dismissal, Meal Log button hit areas, and long client IDs on Connected Apps in touch-enabled Chromium, install it once with
 `npx playwright install chromium` and run `npm run test:browser`.
 
 ## 🛠️ Maintenance
