@@ -262,7 +262,12 @@ describe('real session route lifecycle', () => {
     expect(new URLSearchParams(window.location.search).get('next')).toBe(pending);
     await user.type(screen.getByLabelText('Password', { exact: true }), 'password123');
     await user.click(screen.getByRole('button', { name: 'Login' }));
-    expect(await screen.findByText('Connect this application')).toBeVisible();
+    const heading = await screen.findByRole('heading', {
+      level: 1,
+      name: 'Connect this application',
+    });
+    expect(screen.getByRole('main')).toContainElement(heading);
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
     expect(`${window.location.pathname}${window.location.search}`).toBe(pending);
     expect(await screen.findByText('Signed in as Reader')).toBeVisible();
   });

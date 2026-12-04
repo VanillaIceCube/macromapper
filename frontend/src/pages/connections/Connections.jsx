@@ -14,11 +14,21 @@ import {
 
 function ConnectionSurface({ title, children }) {
   return (
-    <Stack spacing={2} sx={{ p: 3, mx: 'auto', maxWidth: 560, mt: 8 }}>
-      <Typography variant="h4" sx={{ color: 'white', fontWeight: 'bold' }}>
+    <Stack
+      component="main"
+      spacing={2}
+      sx={{
+        p: { xs: 2, sm: 3 },
+        mx: 'auto',
+        maxWidth: 560,
+        mt: { xs: 3, sm: 8 },
+        overflowWrap: 'anywhere',
+      }}
+    >
+      <Typography component="h1" variant="h4" sx={{ color: 'text.primary', fontWeight: 'bold' }}>
         {title}
       </Typography>
-      <Paper sx={{ p: 3, background: 'var(--surface-background)' }}>
+      <Paper sx={{ p: { xs: 2, sm: 3 }, background: 'var(--surface-background)' }}>
         <Stack spacing={2}>{children}</Stack>
       </Paper>
     </Stack>
@@ -289,19 +299,13 @@ export default function ConnectedApps() {
       {!applications && !error && <Typography role="status">Loading connected apps…</Typography>}
       {applications?.length === 0 && <Typography>No connected apps.</Typography>}
       {applications?.map((app) => (
-        <Stack
-          key={app.id}
-          direction="row"
-          sx={{
-            alignItems: 'center',
-            justifyContent: 'space-between',
-          }}
-        >
-          <Box>
+        <Stack key={app.id} direction="row" sx={{ alignItems: 'center', gap: 1 }}>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography sx={{ fontWeight: 'bold' }}>{app.name}</Typography>
             <Typography variant="body2">{app.client_id}</Typography>
           </Box>
           <Button
+            sx={{ flexShrink: 0 }}
             disabled={revoking !== null}
             onClick={() => revoke(app.id)}
             aria-label={`Revoke ${app.name}`}

@@ -13,14 +13,13 @@ import {
   Stack,
   Typography,
 } from '@mui/material';
-import { useLocation, useNavigate } from 'react-router';
+import { Link, matchPath, useLocation } from 'react-router';
 import useSession from '../../hooks/authentication/useSession';
 
 export default function AppNavigationDrawer({ open, setOpen, onOpenSettings }) {
-  const navigate = useNavigate();
   const { accessToken } = useSession();
-  const location = useLocation();
-  const isDiary = location.pathname === '/' || location.pathname === '/diary';
+  const { pathname } = useLocation();
+  const isDiary = pathname === '/' || Boolean(matchPath('/diary', pathname));
 
   const navigationItemStyles = (active) => ({
     color: active ? 'var(--atlas-forest-dark)' : 'var(--surface-text)',
@@ -29,11 +28,6 @@ export default function AppNavigationDrawer({ open, setOpen, onOpenSettings }) {
     border: active ? '1px solid rgba(46, 107, 79, 0.2)' : '1px solid transparent',
     '&:hover': { bgcolor: active ? 'var(--atlas-forest-soft)' : 'var(--atlas-mineral-soft)' },
   });
-
-  const goDiary = () => {
-    setOpen(false);
-    navigate('/diary');
-  };
 
   return (
     <Drawer
@@ -58,7 +52,8 @@ export default function AppNavigationDrawer({ open, setOpen, onOpenSettings }) {
           display: 'flex',
           flexDirection: 'column',
         }}
-        role="navigation"
+        component="nav"
+        aria-label="Main navigation"
       >
         <Box sx={{ flex: 1, overflowY: 'auto' }}>
           <Stack
@@ -103,7 +98,14 @@ export default function AppNavigationDrawer({ open, setOpen, onOpenSettings }) {
           </Stack>
           <Divider sx={{ mx: 2 }} />
           <List sx={{ px: 1.5, pt: 2 }}>
-            <ListItemButton onClick={goDiary} selected={isDiary} sx={navigationItemStyles(isDiary)}>
+            <ListItemButton
+              component={Link}
+              to="/diary"
+              onClick={() => setOpen(false)}
+              selected={isDiary}
+              aria-current={isDiary ? 'page' : undefined}
+              sx={navigationItemStyles(isDiary)}
+            >
               <ListItemIcon
                 sx={{
                   color: isDiary ? 'var(--atlas-forest)' : 'var(--muted-text)',

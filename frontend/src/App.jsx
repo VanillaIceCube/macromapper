@@ -38,6 +38,7 @@ function ApplicationSession({ showSnackbar }) {
       <NavigationBridge />
       <AppHeader
         title={connectionsRoute ? 'Connected Apps' : 'Meal Diary'}
+        titleComponent={connectionsRoute ? 'span' : 'h1'}
         setDrawerOpen={setDrawerOpen}
       />
       <AppNavigationDrawer
