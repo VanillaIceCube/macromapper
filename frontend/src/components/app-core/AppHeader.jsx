@@ -1,4 +1,4 @@
-import { McpAvailabilityContext } from './ConnectionRoute';
+import { McpAvailabilityContext } from './McpAvailability';
 import useSession from '../../hooks/authentication/useSession';
 import AccountCircle from '@mui/icons-material/AccountCircle';
 import MenuIcon from '@mui/icons-material/Menu';

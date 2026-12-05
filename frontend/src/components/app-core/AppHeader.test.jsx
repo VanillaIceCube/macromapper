@@ -1,4 +1,4 @@
-import { McpAvailabilityContext } from './ConnectionRoute';
+import { McpAvailabilityContext } from './McpAvailability';
 vi.mock('@mui/material', async () => await vi.importActual('@mui/material'));
 import { Route, Routes } from 'react-router';
 import { screen, waitFor } from '@testing-library/react';
