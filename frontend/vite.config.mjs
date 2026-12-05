@@ -4,7 +4,7 @@ import { playwright } from '@vitest/browser-playwright';
 
 const phoneTestFiles = [
   'src/components/app-core/Calendar.test.jsx',
-  'src/components/app-core/FeedbackDialog.browser.jsx',
+  'src/components/app-core/FeedbackEntry.test.jsx',
   'src/components/diary/DiaryDatePicker.test.jsx',
   'src/components/diary/DiaryMealCard.test.jsx',
   'src/pages/connections/Connections.test.jsx',
