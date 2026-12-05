@@ -24,6 +24,7 @@ Write code that a human maintainer can read, debug, and own. A reviewer should b
 
 - Solve the requested problem at its source. Build for the inputs and callers the project supports today. Leave speculative options, extension points, and unrelated cleanup out of the diff.
 - Keep one implementation of each business rule. Before consolidating paths, trace their callers, permissions, side effects, and failure behavior. Preserve meaningful differences between the sister apps.
+- Trace environment variables through examples, builds, deployment, and runtime readers. Reuse the existing setting and its default for the same decision. Have the UI read backend-owned feature availability from the API. Verify that documented overrides take effect and keep separate switches only when operators need independent control.
 - Remove dead code, unused imports, stale configuration, and obsolete fallbacks that the change exposes. Check references, including registrations and configuration-driven callers, before deleting. Flag uncertain deletions for human review.
 - Validate inputs where they enter the system. Handle failures where recovery is possible and make unexpected failures visible. Preserve authorization, data integrity, concurrency controls, and error details callers rely on.
 
