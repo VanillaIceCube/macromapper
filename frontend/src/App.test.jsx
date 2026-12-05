@@ -84,14 +84,20 @@ describe('real session route lifecycle', () => {
     username: 'Reader',
     email: 'reader@example.com',
   };
+  let mcpEnabled;
   beforeEach(() => {
     sessionStorage.clear();
     localStorage.clear();
-    vi.stubEnv('VITE_MCP_ENABLED', '1');
+    mcpEnabled = true;
     window.history.replaceState({}, '', '/login');
     vi.stubGlobal(
       'fetch',
       vi.fn((url) => {
+        if (url.endsWith('/.well-known/oauth-protected-resource/mcp')) {
+          return Promise.resolve(
+            mcpEnabled ? reply({ resource: 'http://localhost:8000/mcp' }) : reply({}, 404),
+          );
+        }
         if (url.includes('/auth/login/') || url.includes('/auth/register/'))
           return Promise.resolve(reply(credentials));
         if (url.includes('/auth/mcp/authorize/'))
@@ -110,7 +116,6 @@ describe('real session route lifecycle', () => {
     );
   });
   afterEach(() => {
-    vi.unstubAllEnvs();
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
@@ -240,8 +245,31 @@ describe('real session route lifecycle', () => {
     expect(await screen.findByText('Your session expired. Please log in again.')).toBeVisible();
   });
 
+  test('keeps a consent link in place while discovery is pending or unavailable', async () => {
+    const pending = Promise.withResolvers();
+    const defaultFetch = fetch.getMockImplementation();
+    fetch.mockImplementation((url, options) =>
+      url.endsWith('/.well-known/oauth-protected-resource/mcp')
+        ? pending.promise
+        : defaultFetch(url, options),
+    );
+    const path = '/connections/authorize?state=keep%26this';
+    window.history.replaceState({}, '', path);
+    render(<SessionApp />);
+    expect(await screen.findByText('Loading connections…')).toBeVisible();
+    expect(window.location.pathname + window.location.search).toBe(path);
+    expect(fetch).toHaveBeenCalledWith(
+      expect.stringContaining('/.well-known/oauth-protected-resource/mcp'),
+      expect.objectContaining({ credentials: 'omit', headers: { Accept: 'application/json' } }),
+    );
+    await act(() => pending.resolve(reply({}, 503)));
+    expect(await screen.findByRole('button', { name: 'Reload page' })).toBeVisible();
+    expect(window.location.pathname + window.location.search).toBe(path);
+    expect(fetch.mock.calls.some(([url]) => url.includes('/auth/mcp/'))).toBe(false);
+  });
+
   test('disabled MCP redirects old connection links without fetching consent', async () => {
-    vi.stubEnv('VITE_MCP_ENABLED', '0');
+    mcpEnabled = false;
     window.history.replaceState({}, '', '/connections/authorize?client_id=reader');
     render(<SessionApp />);
     expect(await screen.findByRole('heading', { name: 'Login' })).toBeVisible();
