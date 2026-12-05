@@ -19,11 +19,12 @@
       "interface": {
         "displayName": "MacroMapper",
         "shortDescription": "Review meals and nutrition",
-        "longDescription": "Read your MacroMapper meals, food catalog, proposals, and notifications. This package requests read-only access using your existing MacroMapper account and explicit OAuth consent. Nutrition information is not medical or prescriptive dietary advice.",
+        "longDescription": "Read your MacroMapper meals, food catalog, proposals, and notifications. With your feedback permission, you can also post a public GitHub issue. Connecting requires your MacroMapper account and explicit OAuth consent. Nutrition information is not medical or prescriptive dietary advice.",
         "developerName": "Jude Andrew Alaba",
         "category": "Productivity",
         "capabilities": [
-          "Read"
+          "Read",
+          "Write"
         ],
         "websiteURL": "https://macromapper.judeandrewalaba.com",
         "supportURL": "https://github.com/VanillaIceCube/macromapper/issues",

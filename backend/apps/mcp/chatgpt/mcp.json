@@ -16,7 +16,8 @@
             "authorizationUrl": "https://macromapper.judeandrewalaba.com/auth/mcp/authorize/",
             "tokenUrl": "https://macromapper.judeandrewalaba.com/auth/mcp/token/",
             "baseScopes": [
-              "macromapper:read"
+              "macromapper:read",
+              "macromapper:feedback"
             ]
           }
         }
