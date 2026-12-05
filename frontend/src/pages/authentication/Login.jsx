@@ -39,10 +39,7 @@ export default function Login({ showSnackbar }) {
       acceptedResponse = true;
       startSession(data);
       showSnackbar('success', `Welcome ${data.username || email.split('@')[0] || 'there'}!`);
-      const next =
-        import.meta.env.VITE_MCP_ENABLED === '1'
-          ? connectionReturnTo(new URLSearchParams(location.search).get('next'))
-          : null;
+      const next = connectionReturnTo(new URLSearchParams(location.search).get('next'));
       navigate(next || '/');
     } catch (error) {
       // A session storage failure can also advance the session version.
