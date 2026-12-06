@@ -16,7 +16,8 @@
   },
   "database": {
     "filename": "db.sqlite3",
-    "target": "/backend/db.sqlite3"
+    "directory": "sqlite",
+    "target": "/data/db.sqlite3"
   },
   "egress": "macromapper_default",
   "backend_networks": [
@@ -28,7 +29,9 @@
     "macromapper_default"
   ],
   "backend_addresses": {},
-  "backend_required_env": ["DJANGO_TRUSTED_PROXY_IPS=172.20.0.3"],
+  "backend_required_env": [
+    "DJANGO_TRUSTED_PROXY_IPS=172.20.0.3"
+  ],
   "frontend_port_bindings": [
     []
   ],
@@ -75,18 +78,27 @@
       "DJANGO_EMAIL_HOST_USER": "resend",
       "DJANGO_EMAIL_TIMEOUT": "10",
       "OPENAI_MEAL_ESTIMATION_MODEL": "gpt-5.6-luna",
-      "OPENAI_MEAL_ESTIMATION_TIMEOUT": "110"
+      "OPENAI_MEAL_ESTIMATION_TIMEOUT": "110",
+      "DJANGO_FEEDBACK_PUBLIC_ENABLED": "0",
+      "DJANGO_FEEDBACK_APP_VERSION": "",
+      "CLERK_KENT_APP_ID": "",
+      "CLERK_KENT_PRIVATE_KEY_JSON": "",
+      "FEEDBACK_TRIAGE_ENABLED": "0",
+      "FEEDBACK_TRIAGE_MODEL": "",
+      "FEEDBACK_SEARCH_REPOS": "",
+      "CLERK_KENT_OPENAI_API_KEY": ""
     },
     "fixed": {
       "DJANGO_DEBUG": "0",
       "DJANGO_MCP_ENABLED": "1",
-      "DJANGO_SQLITE_PATH": "/backend/db.sqlite3",
+      "DJANGO_SQLITE_PATH": "/data/db.sqlite3",
       "DJANGO_ALLOWED_HOSTS": "macromapper.judeandrewalaba.com",
       "DJANGO_CORS_ALLOWED_ORIGINS": "https://macromapper.judeandrewalaba.com",
       "DJANGO_CSRF_TRUSTED_ORIGINS": "https://macromapper.judeandrewalaba.com",
       "DJANGO_FRONTEND_BASE_URL": "https://macromapper.judeandrewalaba.com",
       "DJANGO_MCP_BASE_URL": "https://macromapper.judeandrewalaba.com",
-      "DJANGO_TRUSTED_PROXY_IPS": "172.20.0.3"
+      "DJANGO_TRUSTED_PROXY_IPS": "172.20.0.3",
+      "DJANGO_FEEDBACK_REPOSITORY": "VanillaIceCube/macromapper"
     }
   },
   "readiness": {
@@ -134,7 +146,15 @@
     "extra_env": {
       "MACROMAPPER_OPENAI_API_KEY": "${{ secrets.MACROMAPPER_OPENAI_API_KEY }}",
       "OPENAI_MEAL_ESTIMATION_MODEL": "${{ vars.OPENAI_MEAL_ESTIMATION_MODEL }}",
-      "OPENAI_MEAL_ESTIMATION_TIMEOUT": "${{ vars.OPENAI_MEAL_ESTIMATION_TIMEOUT }}"
+      "OPENAI_MEAL_ESTIMATION_TIMEOUT": "${{ vars.OPENAI_MEAL_ESTIMATION_TIMEOUT }}",
+      "DJANGO_FEEDBACK_PUBLIC_ENABLED": "${{ vars.DJANGO_FEEDBACK_PUBLIC_ENABLED }}",
+      "DJANGO_FEEDBACK_APP_VERSION": "${{ vars.DJANGO_FEEDBACK_APP_VERSION || github.sha }}",
+      "CLERK_KENT_APP_ID": "${{ vars.CLERK_KENT_APP_ID }}",
+      "CLERK_KENT_PRIVATE_KEY_JSON": "${{ vars.DJANGO_FEEDBACK_PUBLIC_ENABLED == '1' && toJSON(secrets.CLERK_KENT_PRIVATE_KEY) || '' }}",
+      "FEEDBACK_TRIAGE_ENABLED": "${{ vars.FEEDBACK_TRIAGE_ENABLED }}",
+      "FEEDBACK_TRIAGE_MODEL": "${{ vars.FEEDBACK_TRIAGE_MODEL }}",
+      "FEEDBACK_SEARCH_REPOS": "${{ vars.FEEDBACK_SEARCH_REPOS }}",
+      "CLERK_KENT_OPENAI_API_KEY": "${{ vars.FEEDBACK_TRIAGE_ENABLED == '1' && secrets.CLERK_KENT_OPENAI_API_KEY || '' }}"
     }
   }
 }

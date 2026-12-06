@@ -184,11 +184,13 @@ flowchart TD
     promote["Owner promotes reviewed source to env-prod"] --> build["Verify the shared pin, build images and record digests"]
     build --> upload["Verify the SSH host key and upload the private bundle"]
     upload --> preflight["Validate the bundle, host and networks, then pull images by digest"]
-    preflight --> backup["Stop this app and back up its database and existing containers"]
+    preflight --> backup["Stop the worker and web services, then verify the database and container backup"]
     backup --> migrate["Run Django deployment checks and migrations"]
     migrate --> start{"Do both services start and pass network and readiness checks?"}
-    start -->|Yes| accept["Accept the release"]
-    start -->|No| stop["Stop both app services and fail the release"]
+    start -->|Yes| worker{"Does the enabled host worker start, or is triage disabled?"}
+    worker -->|Yes| accept["Accept the release"]
+    worker -->|No| stop
+    start -->|No| stop["Disarm the worker, stop both web services and fail the release"]
 ```
 
 The launcher checks the backend directly and exercises the public routes. A failed startup or exhausted readiness check takes this app offline. The gateway and other apps continue serving.
@@ -197,7 +199,7 @@ The launcher checks the backend directly and exercises the public routes. A fail
 
 Before creating or changing production directories, lock files, or shared networks, get approval from the operator responsible for that host.
 
-Provision the app’s private `DEPLOY_PATH` and `incoming/` directory, owned by the deployment identity with mode 0700. Supply the existing, nonempty SQLite file at `$DEPLOY_PATH/db.sqlite3`. Preserve its ownership and mode. Provision `/var/lib/jude-deploy-locks` (0700) with private `maintenance.lock` and `macromapper.lock` files (0600). The shared gateway and the external networks declared in the Compose file must exist. An app’s first launch can attach its own services to those networks.
+Provision the app’s private `DEPLOY_PATH` and `incoming/` directory, owned by the deployment identity with mode 0700. For a first deployment, supply the existing nonempty database at `$DEPLOY_PATH/db.sqlite3`. Subsequent releases use the adopted `sqlite/db.sqlite3`. Preserve its ownership and mode. Provision `/var/lib/jude-deploy-locks` (0700) with private `maintenance.lock` and `macromapper.lock` files (0600). The shared gateway and the external networks declared in the Compose file must exist. An app’s first launch can attach its own services to those networks.
 
 The workflow executes this command on the host with its unique incoming bundle.
 
@@ -222,7 +224,7 @@ Gateway preflight requires every app route network and rejects unknown attachmen
 | Optional SMTP variables | `DJANGO_EMAIL_HOST` (`smtp.resend.com`), `DJANGO_EMAIL_PORT` (`587`), `DJANGO_EMAIL_USE_TLS` (enabled) and `DJANGO_EMAIL_HOST_USER` (`resend`). |
 | Email timeout | `DJANGO_EMAIL_TIMEOUT` defaults to 10 seconds for both SMTP and the Resend API. |
 
-Production disables debug, sets explicit hosts and origins, mounts SQLite at `/backend/db.sqlite3` and builds the frontend with an empty `VITE_API_BASE_URL` for same-origin requests. Serve `/`, `/auth/`, `/admin/` and `/api/` at the domain root. The bundle builder rejects overrides of fixed settings. Keep the release bundle private. Its raw env file preserves dollar signs, hashes and quotes in single-line values.
+Production disables debug, sets explicit hosts and origins, mounts the private SQLite directory at `/data` and builds the frontend with an empty `VITE_API_BASE_URL` for same-origin requests. Serve `/`, `/auth/`, `/admin/` and `/api/` at the domain root. The bundle builder rejects overrides of fixed settings. Keep the release bundle private. Its raw env file preserves dollar signs, hashes and quotes in single-line values.
 
 `macromapper.judeandrewalaba.com` uses `macromapper-backend` and `macromapper-frontend` on `macromapper-ingress` and `macromapper_default`. The trusted gateway peer is `172.20.0.3`.
 
@@ -233,6 +235,12 @@ During release verification, run a delayed estimate alongside an authenticated A
 ### Production MCP
 
 The production MCP profile uses MacroMapper’s issuer. Check that authorization-server and protected-resource discovery return JSON with the exact app-origin issuer and `/mcp` resource. An unauthenticated MCP request must return 401 with the app’s resource metadata challenge. Client registration, owner consent, and plugin installation are separate from a launch. See the [app MCP guide](../backend/apps/mcp/README.md).
+
+### Production feedback worker
+
+The first release with directory-backed SQLite moves the existing database to `$DEPLOY_PATH/sqlite/db.sqlite3` after stopping writers and verifying its backup. Production settings point Django to `/data/db.sqlite3` inside the web container. The host worker opens the same directory and journals.
+
+Before enabling triage, provision the deployment identity’s systemd user manager with login linger and access to the locked Python dependencies. The launcher prepares a host virtual environment from the reviewed backend image, stops the previous worker before backup, and starts the selected version after the web readiness checks pass. The service, its active release and its prepared environment must survive host restarts. [Feedback configuration](../docs/FEEDBACK.md#automatic-triage)
 
 ## 🧪 Verification and recovery
 

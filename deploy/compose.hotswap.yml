@@ -11,8 +11,6 @@ services:
       - uv
       - run
       - --locked
-      - python
-      - docker/with_feedback_worker.py
       - uvicorn
       - config.asgi:application
       - --host

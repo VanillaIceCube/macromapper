@@ -13,10 +13,10 @@ services:
         format: raw
     volumes:
       - type: bind
-        source: ${APP_DB_PATH:?Set the absolute existing SQLite file}
-        target: /backend/db.sqlite3
+        source: ${APP_DB_PATH:?Set the private SQLite directory}
+        target: /data
         bind:
-          # Require the existing SQLite file; never create a directory in its place.
+          # The host worker and web process share SQLite journals in this directory.
           create_host_path: false
     networks:
       ingress:
