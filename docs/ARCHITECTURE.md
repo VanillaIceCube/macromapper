@@ -46,6 +46,7 @@ Within [components/](../frontend/src/components/), [pages/](../frontend/src/page
 | [pages/connections/](../frontend/src/pages/connections/) | Signed-in OAuth consent, action approval and connected-app screens. |
 | [pages/diary/](../frontend/src/pages/diary/) | Dated diary route, meal loading, daily totals and opening the editor for a new or existing entry. |
 | [hooks/authentication/](../frontend/src/hooks/authentication/) | React session subscriptions and guards for late account-scoped updates in `useSession.js`. |
+| [hooks/gestures/](../frontend/src/hooks/gestures/) | Shared touch recognition for the navigation drawer and page refresh. The drawer and refresh indicator render feedback in `components/app-core/`. |
 | [hooks/notifications/](../frontend/src/hooks/notifications/) | Notification loading, retries, unread state and pending actions in `useNotifications.js`. |
 | [services/authentication/](../frontend/src/services/authentication/) | Auth form API calls, validated return paths and the session store. `sessionState.js` alone owns the browser's access token, refresh token and stored profile fields. |
 | [services/connections/](../frontend/src/services/connections/) | OAuth consent, approval, connection listing and revocation requests. |

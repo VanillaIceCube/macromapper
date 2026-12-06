@@ -6,7 +6,7 @@ import { formatNutritionAmount, formatNutritionShare } from '../../utils/nutriti
 import MacroCalorieBar from './MacroCalorieBar';
 import MacroLegend from './MacroLegend';
 import NutrientFooter from './NutrientFooter';
-import './MealFoodRow.css';
+import styles from './MealFoodRow.module.css';
 
 export default function MealFoodRow({
   food,
@@ -30,7 +30,7 @@ export default function MealFoodRow({
   const toggleDetails = onToggle ?? (() => setLocallyOpen((wasOpen) => !wasOpen));
   const nameButton = (
     <ButtonBase
-      className="meal-item-name"
+      className={styles.mealItemName}
       aria-label={`${open ? 'Hide' : 'Show'} ${recipe ? 'details' : 'macro breakdown'} for ${name}`}
       aria-controls={id}
       aria-expanded={open}
@@ -49,21 +49,24 @@ export default function MealFoodRow({
   );
   return (
     <>
-      <div className={`meal-food-summary ${controls ? 'meal-food-editable' : 'meal-food-saved'}`}>
-        <div className="meal-item-row">
+      <div
+        className={`${styles.mealFoodSummary} ${controls ? styles.mealFoodEditable : styles.mealFoodSaved}`}
+      >
+        <div className={styles.mealItemRow}>
           {controls ? (
             <>
-              <div className="meal-food-heading">
+              <div className={styles.mealFoodHeading} data-meal-food-heading>
                 {nameButton}
                 {ingredientLink}
                 <ButtonBase
-                  className="meal-edit-details"
+                  className={styles.mealEditDetails}
+                  data-meal-edit-details
                   aria-label={`Details for ${name}`}
                   aria-expanded={open}
                   aria-controls={id}
                   onClick={toggleDetails}
                 >
-                  <ChevronRightIcon className="meal-food-chevron" />
+                  <ChevronRightIcon className={styles.mealFoodChevron} />
                 </ButtonBase>
               </div>
               {controls}
@@ -76,7 +79,7 @@ export default function MealFoodRow({
                 direction="row"
                 spacing={0.6}
                 useFlexGap
-                className="meal-item-serving"
+                className={styles.mealItemServing}
               >
                 <Box sx={{ typography: 'caption', minWidth: 0, overflowWrap: 'anywhere' }}>
                   {portion}
@@ -86,7 +89,7 @@ export default function MealFoodRow({
                   <Typography
                     component="span"
                     variant="caption"
-                    className="numeric-data meal-item-share"
+                    className={`numeric-data ${styles.mealItemShare}`}
                     aria-label={`${share} of meal calories`}
                   >
                     {share}
@@ -96,14 +99,14 @@ export default function MealFoodRow({
               <Typography
                 component="span"
                 variant="body2"
-                className="meal-item-calories numeric-data"
+                className={`${styles.mealItemCalories} numeric-data`}
                 aria-label={`${name} calories`}
                 sx={{ fontWeight: 700 }}
               >
                 <span id={`${id}-calories`}>{calories} kcal</span>
               </Typography>
-              <span className="meal-food-detail-action" aria-hidden="true">
-                Details <ChevronRightIcon className="meal-food-chevron" />
+              <span className={styles.mealFoodDetailAction} aria-hidden="true">
+                Details <ChevronRightIcon className={styles.mealFoodChevron} />
               </span>
             </>
           )}
@@ -117,7 +120,12 @@ export default function MealFoodRow({
       </div>
       <div id={id} inert={!open} aria-hidden={!open || undefined}>
         <Collapse in={open} timeout={reduceMotion ? 0 : 'auto'} unmountOnExit>
-          <div className={recipe ? 'meal-item-macros meal-recipe-facts' : 'meal-item-macros'}>
+          <div
+            className={
+              recipe ? `${styles.mealItemMacros} ${styles.mealRecipeFacts}` : styles.mealItemMacros
+            }
+            data-meal-item-macros
+          >
             <div
               role="group"
               aria-label={recipe ? `${name} macro quantities` : `${name} share of meal macros`}

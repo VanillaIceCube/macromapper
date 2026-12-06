@@ -1,0 +1,33 @@
+.drawer[data-drawer-reveal] {
+  visibility: visible;
+}
+
+.drawer[data-drawer-reveal='tracking'],
+.drawer[data-drawer-reveal='cancelling'] {
+  pointer-events: none;
+}
+
+/* Slide manages the normal transform inline. The gesture owns it during the preview. */
+.drawer[data-drawer-reveal] :global(.MuiDrawer-paper) {
+  visibility: visible !important;
+  transition: transform var(--drawer-reveal-duration) ease-out !important;
+}
+
+.drawer[data-drawer-reveal='tracking'] :global(.MuiDrawer-paper) {
+  transform: translateX(max(0px, 100% - var(--drawer-reveal-distance))) !important;
+  transition: none !important;
+}
+
+.drawer[data-drawer-reveal='opening'] :global(.MuiDrawer-paper) {
+  transform: translateX(0) !important;
+}
+
+.drawer[data-drawer-reveal='cancelling'] :global(.MuiDrawer-paper) {
+  transform: translateX(100%) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .drawer[data-drawer-reveal] :global(.MuiDrawer-paper) {
+    transition: none !important;
+  }
+}

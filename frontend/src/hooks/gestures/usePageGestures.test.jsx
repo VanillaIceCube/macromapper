@@ -1,0 +1,371 @@
+import { act, render, screen, waitFor } from '@testing-library/react';
+import { usePageGestures } from './usePageGestures';
+function setTouchViewport({ width = 375, maxTouchPoints = 1, scrollY = 0 } = {}) {
+  Object.defineProperty(window, 'innerWidth', {
+    configurable: true,
+    value: width,
+  });
+  Object.defineProperty(navigator, 'maxTouchPoints', {
+    configurable: true,
+    value: maxTouchPoints,
+  });
+  Object.defineProperty(window, 'scrollY', {
+    configurable: true,
+    value: scrollY,
+  });
+}
+function touchEvent(type, { target = screen.getByTestId('gesture-surface'), x = 100, y = 0 } = {}) {
+  const event = new Event(type, {
+    bubbles: true,
+    cancelable: true,
+  });
+  Object.defineProperty(event, 'target', {
+    configurable: true,
+    value: target,
+  });
+  Object.defineProperty(event, 'touches', {
+    configurable: true,
+    value:
+      type === 'touchend' || type === 'touchcancel'
+        ? []
+        : [
+            {
+              clientX: x,
+              clientY: y,
+            },
+          ],
+  });
+  event.preventDefault = vi.fn();
+  return event;
+}
+function PullHarness({ enabled = true, active = true, onRefresh, onOpenDrawer, drawerGestureRef }) {
+  const { gestureRef, isRefreshing, pullDistance, refreshReady } = usePageGestures({
+    enabled,
+    active,
+    onRefresh,
+    onOpenDrawer,
+    drawerGestureRef,
+  });
+  return (
+    <div ref={gestureRef} data-testid="gesture-surface">
+      <span data-testid="distance">{pullDistance}</span>
+      <span data-testid="ready">{refreshReady ? 'ready' : 'idle'}</span>
+      <span data-testid="refreshing">{isRefreshing ? 'refreshing' : 'idle'}</span>
+      <input aria-label="name" />
+      <button type="button" data-page-gesture-start>
+        Open item
+      </button>
+    </div>
+  );
+}
+describe('usePageGestures', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    setTouchViewport();
+  });
+  function pull(type = 'touchend') {
+    window.dispatchEvent(touchEvent('touchstart'));
+    window.dispatchEvent(touchEvent('touchmove', { y: 90 }));
+    window.dispatchEvent(touchEvent(type));
+  }
+
+  test('cancelled gestures never refresh and restore the indicator', () => {
+    const onRefresh = vi.fn();
+    render(<PullHarness onRefresh={onRefresh} />);
+    act(() => pull('touchcancel'));
+    expect(onRefresh).not.toHaveBeenCalled();
+    expect(screen.getByTestId('distance')).toHaveTextContent('0');
+  });
+
+  test.each(['reject', 'throw'])(
+    'settles a refresh that fails via %s, and allows retry',
+    async (failure) => {
+      const onRefresh = vi.fn(() => {
+        if (failure === 'throw') throw new Error('fixture');
+        return Promise.reject(new Error('fixture'));
+      });
+      render(<PullHarness onRefresh={onRefresh} />);
+      await act(async () => pull());
+      expect(screen.getByTestId('refreshing')).toHaveTextContent('idle');
+      await act(async () => pull());
+      expect(onRefresh).toHaveBeenCalledTimes(2);
+    },
+  );
+
+  test('ignores another pull while a refresh is pending', async () => {
+    let resolve;
+    const onRefresh = vi.fn(
+      () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    );
+    render(<PullHarness onRefresh={onRefresh} />);
+    act(() => {
+      pull();
+      pull();
+    });
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('distance')).toHaveTextContent('0');
+    await act(async () => resolve());
+  });
+
+  test('an active gesture surface keeps native overscroll suppressed during a refresh', async () => {
+    let resolve;
+    const onRefresh = vi.fn(
+      () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    );
+    const previous = document.documentElement.style.overscrollBehaviorY;
+    const view = render(<PullHarness onRefresh={onRefresh} />);
+    act(() => pull());
+    view.rerender(<PullHarness enabled={false} onRefresh={onRefresh} />);
+    expect(document.documentElement.style.overscrollBehaviorY).toBe('none');
+    await act(async () => resolve());
+    expect(document.documentElement.style.overscrollBehaviorY).toBe('none');
+    view.unmount();
+    expect(document.documentElement.style.overscrollBehaviorY).toBe(previous);
+  });
+
+  test('leaving a route restores overscroll even if its refresh is pending', async () => {
+    let resolve;
+    const onRefresh = vi.fn(
+      () =>
+        new Promise((done) => {
+          resolve = done;
+        }),
+    );
+    const previous = document.documentElement.style.overscrollBehaviorY;
+    const view = render(<PullHarness onRefresh={onRefresh} />);
+    act(() => pull());
+    view.rerender(<PullHarness active={false} onRefresh={onRefresh} />);
+    expect(document.documentElement.style.overscrollBehaviorY).toBe(previous);
+    act(() => pull());
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    await act(async () => resolve());
+  });
+
+  test('leaves regular scrolling in a nested scroller alone', () => {
+    const onRefresh = vi.fn();
+    render(<PullHarness onRefresh={onRefresh} />);
+    const target = screen.getByTestId('distance');
+    target.scrollTop = 10;
+    const move = touchEvent('touchmove', { target, y: 90 });
+    act(() => {
+      window.dispatchEvent(touchEvent('touchstart', { target }));
+      window.dispatchEvent(move);
+      window.dispatchEvent(touchEvent('touchend'));
+    });
+    expect(move.preventDefault).not.toHaveBeenCalled();
+    expect(onRefresh).not.toHaveBeenCalled();
+  });
+
+  test('disabling mid-gesture cancels it and blocks competing native refresh', () => {
+    const onRefresh = vi.fn();
+    const previous = document.documentElement.style.overscrollBehaviorY;
+    const view = render(<PullHarness onRefresh={onRefresh} />);
+    expect(document.documentElement.style.overscrollBehaviorY).toBe('none');
+    act(() => {
+      window.dispatchEvent(touchEvent('touchstart'));
+      window.dispatchEvent(touchEvent('touchmove', { y: 90 }));
+    });
+    view.rerender(<PullHarness enabled={false} onRefresh={onRefresh} />);
+    act(() => window.dispatchEvent(touchEvent('touchend')));
+    expect(onRefresh).not.toHaveBeenCalled();
+    expect(screen.getByTestId('distance')).toHaveTextContent('0');
+    expect(document.documentElement.style.overscrollBehaviorY).toBe('none');
+    view.unmount();
+    expect(document.documentElement.style.overscrollBehaviorY).toBe(previous);
+  });
+  test('tracks pull distance and refreshes after the threshold is reached', async () => {
+    let resolveRefresh;
+    const onRefresh = vi.fn(
+      () =>
+        new Promise((resolve) => {
+          resolveRefresh = resolve;
+        }),
+    );
+    render(<PullHarness onRefresh={onRefresh} />);
+    act(() => {
+      window.dispatchEvent(
+        touchEvent('touchstart', {
+          y: 0,
+        }),
+      );
+      window.dispatchEvent(
+        touchEvent('touchmove', {
+          y: 90,
+        }),
+      );
+      window.dispatchEvent(touchEvent('touchend'));
+    });
+    expect(screen.getByTestId('distance')).toHaveTextContent('0');
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('refreshing')).toHaveTextContent('refreshing');
+    await act(async () => {
+      resolveRefresh();
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('refreshing')).toHaveTextContent('idle');
+    });
+  });
+  test('does not refresh below the threshold', () => {
+    const onRefresh = vi.fn();
+    render(<PullHarness onRefresh={onRefresh} />);
+    act(() => {
+      window.dispatchEvent(
+        touchEvent('touchstart', {
+          y: 0,
+        }),
+      );
+      window.dispatchEvent(
+        touchEvent('touchmove', {
+          y: 40,
+        }),
+      );
+      window.dispatchEvent(touchEvent('touchend'));
+    });
+    expect(onRefresh).not.toHaveBeenCalled();
+  });
+  test('ignores gestures from interactive controls', () => {
+    const onRefresh = vi.fn();
+    render(<PullHarness onRefresh={onRefresh} />);
+    const input = screen.getByLabelText('name');
+    act(() => {
+      input.dispatchEvent(
+        touchEvent('touchstart', {
+          target: input,
+          y: 0,
+        }),
+      );
+      window.dispatchEvent(
+        touchEvent('touchmove', {
+          y: 90,
+        }),
+      );
+      window.dispatchEvent(touchEvent('touchend'));
+    });
+    expect(onRefresh).not.toHaveBeenCalled();
+  });
+  test('allows gestures from controls that opt into pull refresh starts', async () => {
+    const onRefresh = vi.fn();
+    render(<PullHarness onRefresh={onRefresh} />);
+    const refreshStartButton = screen.getByRole('button', {
+      name: /open item/i,
+    });
+    await act(async () => {
+      refreshStartButton.dispatchEvent(
+        touchEvent('touchstart', {
+          target: refreshStartButton,
+          y: 0,
+        }),
+      );
+      window.dispatchEvent(
+        touchEvent('touchmove', {
+          y: 90,
+        }),
+      );
+      window.dispatchEvent(touchEvent('touchend'));
+      await Promise.resolve();
+    });
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  test.each([
+    [83, false],
+    [84, true],
+    [85, true],
+  ])(
+    'a pull of %i CSS pixels uses the same decision for readiness and release',
+    async (y, ready) => {
+      const onRefresh = vi.fn();
+      render(<PullHarness onRefresh={onRefresh} />);
+      act(() => {
+        window.dispatchEvent(touchEvent('touchstart'));
+        window.dispatchEvent(touchEvent('touchmove', { y }));
+      });
+      expect(screen.getByTestId('ready')).toHaveTextContent(ready ? 'ready' : 'idle');
+      await act(async () => window.dispatchEvent(touchEvent('touchend')));
+      expect(onRefresh).toHaveBeenCalledTimes(Number(ready));
+    },
+  );
+
+  test('backing below the threshold removes readiness and cancels the refresh', () => {
+    const onRefresh = vi.fn();
+    render(<PullHarness onRefresh={onRefresh} />);
+    act(() => {
+      window.dispatchEvent(touchEvent('touchstart'));
+      window.dispatchEvent(touchEvent('touchmove', { y: 90 }));
+    });
+    expect(screen.getByTestId('ready')).toHaveTextContent('ready');
+    act(() => window.dispatchEvent(touchEvent('touchmove', { y: 83 })));
+    expect(screen.getByTestId('ready')).toHaveTextContent('idle');
+    act(() => window.dispatchEvent(touchEvent('touchend')));
+    expect(onRefresh).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['leftward swipe', { x: 190 }, { x: 100, y: 10 }, 1],
+    ['rightward swipe', { x: 100 }, { x: 190, y: 10 }, 0],
+    ['diagonal swipe', { x: 190 }, { x: 100, y: 90 }, 0],
+    ['swipe from the browser edge', { x: 367 }, { x: 267 }, 0],
+    ['short leftward swipe', { x: 190 }, { x: 119 }, 0],
+  ])('%s respects the drawer direction and leaves refresh idle', (_name, start, end, openCount) => {
+    const onOpenDrawer = vi.fn();
+    const onRefresh = vi.fn();
+    render(<PullHarness onOpenDrawer={onOpenDrawer} onRefresh={onRefresh} />);
+    act(() => {
+      window.dispatchEvent(touchEvent('touchstart', start));
+      window.dispatchEvent(touchEvent('touchmove', end));
+      window.dispatchEvent(touchEvent('touchend'));
+    });
+    expect(onOpenDrawer).toHaveBeenCalledTimes(openCount);
+    expect(onRefresh).not.toHaveBeenCalled();
+  });
+
+  test('releases offscreen menu focus before a swipe opens the drawer', () => {
+    const onOpenDrawer = vi.fn();
+    render(
+      <>
+        <button type="button">Menu</button>
+        <PullHarness onOpenDrawer={onOpenDrawer} />
+      </>,
+    );
+    const menu = screen.getByRole('button', { name: 'Menu' });
+    onOpenDrawer.mockImplementation(() => expect(menu).not.toHaveFocus());
+    vi.spyOn(menu, 'getBoundingClientRect').mockReturnValue({ top: -90, bottom: -46 });
+    menu.focus();
+
+    act(() => {
+      window.dispatchEvent(touchEvent('touchstart', { x: 190 }));
+      window.dispatchEvent(touchEvent('touchmove', { x: 100 }));
+      window.dispatchEvent(touchEvent('touchend'));
+    });
+    expect(onOpenDrawer).toHaveBeenCalledOnce();
+  });
+
+  test.each([
+    ['below the threshold on release', 198, 'touchend', false],
+    ['above the threshold on release', 140, 'touchend', true],
+    ['cancelled above the threshold', 140, 'touchcancel', false],
+  ])('tracks leftward travel and settles the drawer when %s', (_name, endX, event, opens) => {
+    const drawer = { reveal: vi.fn(), settle: vi.fn() };
+    const onOpenDrawer = vi.fn();
+    render(<PullHarness onOpenDrawer={onOpenDrawer} drawerGestureRef={{ current: drawer }} />);
+
+    act(() => {
+      window.dispatchEvent(touchEvent('touchstart', { x: 240 }));
+      window.dispatchEvent(touchEvent('touchmove', { x: 212 }));
+      window.dispatchEvent(touchEvent('touchmove', { x: 130 }));
+      window.dispatchEvent(touchEvent('touchmove', { x: endX }));
+    });
+    expect(drawer.reveal.mock.calls).toEqual([[28], [110], [240 - endX]]);
+    expect(onOpenDrawer).not.toHaveBeenCalled();
+
+    act(() => window.dispatchEvent(touchEvent(event)));
+    expect(drawer.settle).toHaveBeenCalledExactlyOnceWith(opens);
+    expect(onOpenDrawer).toHaveBeenCalledTimes(Number(opens));
+  });
+});

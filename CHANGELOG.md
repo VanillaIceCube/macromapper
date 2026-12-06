@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- The navigation drawer follows a leftward swipe on the Meal Diary before opening or sliding back on release. Swipe right to close it or pull down at the top of the diary to refresh the selected day’s meals and totals.
 - Connected MCP clients can open the feedback board and post public GitHub issues with the account owner’s feedback permission.
 - MacroMapper records the outcome of each production promotion in GitHub Deployments, linked to its Actions attempt and image digests. [Deployment records](deploy/README.md#github-deployment-records)
 

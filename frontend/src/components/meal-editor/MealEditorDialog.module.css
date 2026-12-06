@@ -1,4 +1,4 @@
-.MuiDialog-paper.meal-editor {
+:global(.MuiDialog-paper).mealEditor {
   width: min(1056px, calc(100% - 48px));
   height: min(752px, calc(100% - 48px));
   max-height: calc(100% - 48px);
@@ -9,13 +9,13 @@
   border-radius: var(--atlas-radius-prominent);
 }
 
-.MuiDialog-paper.meal-editor-estimate {
+:global(.MuiDialog-paper).mealEditorEstimate {
   width: min(540px, calc(100% - 32px));
   height: auto;
 }
 
-.meal-editor .meal-editor-header,
-.meal-editor .meal-editor-footer {
+.mealEditor .mealEditorHeader,
+.mealEditor .mealEditorFooter {
   display: flex;
   flex: none;
   align-items: center;
@@ -23,16 +23,16 @@
   padding: 16px 24px;
 }
 
-.meal-editor .meal-editor-header {
+.mealEditor .mealEditorHeader {
   border-bottom: 1px solid var(--atlas-border);
 }
 
-.meal-editor .meal-editor-header h2 {
+.mealEditor .mealEditorHeader h2 {
   font-size: clamp(1.5rem, 3vw, 2rem);
   line-height: 1.15;
 }
 
-.meal-editor-mark {
+.mealEditorMark {
   display: grid;
   flex: none;
   width: 36px;
@@ -43,7 +43,7 @@
   background: var(--atlas-forest-soft);
 }
 
-.meal-editor-tool-date {
+.mealEditorToolDate {
   margin-inline-start: 6px;
   font-size: 0.75rem;
   font-weight: 400;
@@ -51,29 +51,29 @@
   white-space: nowrap;
 }
 
-.meal-editor .MuiDialogContent-root.meal-editor-body {
+.mealEditor :global(.MuiDialogContent-root).mealEditorBody {
   flex: 1 1 auto;
   min-height: 0;
   padding: 0;
   overflow: hidden;
 }
 
-.meal-editor-estimate .MuiDialogContent-root.meal-editor-body {
+.mealEditorEstimate :global(.MuiDialogContent-root).mealEditorBody {
   overflow: auto;
 }
 
-.meal-editor-estimate-prompt {
+.mealEditorEstimatePrompt {
   padding: 24px;
 }
 
-.meal-editor-columns {
+.mealEditorColumns {
   display: grid;
   grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
   height: 100%;
   min-height: 0;
 }
 
-.meal-editor-pane {
+.mealEditorPane {
   min-width: 0;
   min-height: 0;
   padding: 20px 24px;
@@ -83,12 +83,12 @@
   scrollbar-color: var(--atlas-border-strong) transparent;
 }
 
-.meal-editor-draft {
+.mealEditorDraft {
   background: var(--page-background);
   border-inline-start: 1px solid var(--atlas-border);
 }
 
-.meal-editor-section-title {
+.mealEditorSectionTitle {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -96,29 +96,29 @@
   margin-bottom: 16px;
 }
 
-.meal-editor .meal-editor-count {
+.mealEditor .mealEditorCount {
   color: var(--atlas-forest-dark);
   background: var(--atlas-forest-soft);
 }
 
-.meal-editor .meal-editor-disclosure {
+.mealEditor .mealEditorDisclosure {
   padding-inline: 4px;
   color: var(--atlas-forest-dark);
   font-size: 0.8125rem;
 }
 
-.meal-editor-nutrition,
-.meal-editor-draft .meal-items-section {
+.mealEditorNutrition,
+.mealEditorDraft [data-meal-items-section] {
   padding: 12px 16px;
 }
-.meal-editor-nutrition {
+.mealEditorNutrition {
   container-type: inline-size;
   margin-block: 16px;
   border: 1px solid var(--atlas-border);
   border-radius: var(--atlas-radius-surface);
   background: var(--surface-background);
 }
-.meal-removal-notice {
+.mealRemovalNotice {
   display: flex;
   flex: none;
   align-self: flex-end;
@@ -131,51 +131,51 @@
   background: var(--atlas-forest-soft);
   overflow-wrap: anywhere;
 }
-.meal-removal-notice .MuiButton-root {
+.mealRemovalNotice :global(.MuiButton-root) {
   flex: none;
   min-height: 44px;
   color: var(--atlas-forest-dark);
 }
-.meal-editor .meal-editor-nutrition > dl {
+.mealEditor .mealEditorNutrition > dl {
   margin-top: 10px;
   padding-top: 10px;
 }
-.meal-editor-tools {
+.mealEditorTools {
   margin-top: 8px;
 }
-.meal-editor-tool-actions {
+.mealEditorToolActions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0 12px;
 }
-.meal-editor-tool-actions .meal-editor-disclosure {
+.mealEditorToolActions .mealEditorDisclosure {
   min-height: 44px;
 }
-.meal-editor-tool-actions [aria-expanded='true'] {
+.mealEditorToolActions [aria-expanded='true'] {
   background: var(--atlas-forest-soft);
 }
-.meal-editor-tool-actions .MuiButton-startIcon {
+.mealEditorToolActions :global(.MuiButton-startIcon) {
   margin-inline: 0 5px;
 }
-.meal-editor-tools .MuiCollapse-wrapperInner > .MuiStack-root {
+.mealEditorTools :global(.MuiCollapse-wrapperInner) > :global(.MuiStack-root) {
   padding-inline: 4px;
 }
-.meal-editor-total {
+.mealEditorTotal {
   margin-inline-end: auto;
 }
-.meal-editor-total > * {
+.mealEditorTotal > * {
   display: block;
 }
 
-.meal-editor .meal-editor-footer {
+.mealEditor .mealEditorFooter {
   justify-content: flex-end;
   padding-block: 10px;
   border-top: 1px solid var(--atlas-border);
   background: var(--surface-background);
 }
 
-.meal-editor .meal-editor-tabs {
+.mealEditor .mealEditorTabs {
   flex: none;
   min-height: 44px;
   margin: 10px 14px;
@@ -185,7 +185,7 @@
   border-radius: 12px;
 }
 
-.meal-editor-tabs .MuiTab-root {
+.mealEditorTabs :global(.MuiTab-root) {
   min-width: 0;
   min-height: 44px;
   padding: 6px 8px;
@@ -193,17 +193,17 @@
   border-radius: 9px;
 }
 
-.meal-editor-tabs .MuiTab-root.Mui-selected {
+.mealEditorTabs :global(.MuiTab-root):global(.Mui-selected) {
   color: var(--atlas-forest-dark);
   background: var(--surface-background);
   border-color: var(--atlas-border);
 }
 
-.meal-editor-tabs .MuiTabs-indicator {
+.mealEditorTabs :global(.MuiTabs-indicator) {
   display: none;
 }
 
-.meal-portion-line {
+.mealPortionLine {
   grid-area: fields;
   display: grid;
   grid-template-columns: minmax(44px, 5ch) minmax(0, 1fr) minmax(70px, 9ch) max-content;
@@ -214,55 +214,55 @@
   border: 1px solid var(--atlas-border);
   border-radius: var(--atlas-radius-compact);
 }
-.meal-portion-line:focus-within {
+.mealPortionLine:focus-within {
   border-color: var(--atlas-forest);
 }
-.meal-portion-line .meal-portion-remove {
+.mealPortionLine .mealPortionRemove {
   align-self: stretch;
   border-inline-start: 1px solid var(--atlas-border);
   border-radius: 0 var(--atlas-radius-compact) var(--atlas-radius-compact) 0;
   color: var(--muted-text);
 }
-.meal-portion-line .meal-portion-remove:is(:hover, .Mui-focusVisible) {
+.mealPortionLine .mealPortionRemove:is(:hover, :global(.Mui-focusVisible)) {
   color: var(--atlas-persimmon-dark);
 }
 @media (min-width: 600px) and (pointer: fine) {
-  .meal-portion-line .meal-portion-remove {
+  .mealPortionLine .mealPortionRemove {
     min-width: 34px;
     min-height: 32px;
   }
 }
-.meal-portion-line input:focus-visible,
-.meal-macro-input:focus-within,
-.meal-portion-unit .MuiSelect-select:focus-visible {
+.mealPortionLine input:focus-visible,
+.mealMacroInput:focus-within,
+.mealPortionUnit :global(.MuiSelect-select):focus-visible {
   outline: 2px solid var(--atlas-forest);
   outline-offset: -2px;
   border-radius: 4px;
 }
-.meal-portion-line .MuiInputBase-root {
+.mealPortionLine :global(.MuiInputBase-root) {
   min-width: 0;
   color: var(--atlas-forest-dark);
   font-size: 0.875rem;
 }
-.meal-portion-line .MuiInputBase-root input {
+.mealPortionLine :global(.MuiInputBase-root) input {
   box-sizing: border-box;
   padding: 4px 3px;
   min-height: 32px;
   min-width: 0;
 }
-.meal-portion-line .meal-portion-count {
+.mealPortionLine .mealPortionCount {
   border-inline-end: 1px solid var(--atlas-border);
 }
-.meal-portion-count input,
-.meal-portion-calories input,
-.meal-macro-input input {
+.mealPortionCount input,
+.mealPortionCalories input,
+.mealMacroInput input {
   font-variant-numeric: tabular-nums;
   appearance: textfield;
 }
-.meal-portion-count input {
+.mealPortionCount input {
   text-align: center;
 }
-.meal-portion-line .meal-portion-unit .MuiSelect-select {
+.mealPortionLine .mealPortionUnit :global(.MuiSelect-select) {
   box-sizing: border-box;
   display: flex;
   align-items: center;
@@ -270,7 +270,7 @@
   padding-block: 0;
   padding-inline-start: 3px;
 }
-.meal-portion-unit .MuiSelect-select > span {
+.mealPortionUnit :global(.MuiSelect-select) > span {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
@@ -279,30 +279,30 @@
   overflow-wrap: anywhere;
   line-height: 1.2;
 }
-.meal-portion-unit .MuiSelect-icon {
+.mealPortionUnit :global(.MuiSelect-icon) {
   color: var(--atlas-forest-dark);
 }
 @container meal-items (max-width: 300px) {
-  .meal-portion-line {
+  .mealPortionLine {
     grid-template-columns: 44px minmax(0, 1fr) 73px max-content;
     gap: 3px;
   }
-  .meal-editor .meal-portion-line .meal-portion-unit .MuiSelect-select {
+  .mealEditor .mealPortionLine .mealPortionUnit :global(.MuiSelect-select) {
     padding-right: 18px;
   }
-  .meal-portion-unit .MuiSelect-icon {
+  .mealPortionUnit :global(.MuiSelect-icon) {
     width: 18px;
     right: 0;
   }
 }
-.meal-portion-line .meal-portion-calories {
+.mealPortionLine .mealPortionCalories {
   color: var(--surface-text);
   font-weight: 700;
 }
-.meal-portion-calories input {
+.mealPortionCalories input {
   text-align: end;
 }
-.meal-editor .meal-macro-input {
+.mealEditor .mealMacroInput {
   align-items: baseline;
   width: 100%;
   max-width: 8ch;
@@ -313,91 +313,91 @@
   color: var(--surface-text);
   font: inherit;
 }
-.meal-editor[data-editing] .meal-item-macros {
+.mealEditor[data-editing] [data-meal-item-macros] {
   border-inline-end: 2px solid var(--atlas-border-strong);
 }
-.meal-macro-input .MuiInputBase-input {
+.mealMacroInput :global(.MuiInputBase-input) {
   min-width: 0;
   max-width: calc(100% - 1em);
   padding: 2px 0;
 }
-.meal-macro-input .MuiTypography-root {
+.mealMacroInput :global(.MuiTypography-root) {
   color: var(--muted-text);
   pointer-events: none;
 }
 @container (max-width: 330px) {
-  .macro-legend-bars:has(.meal-macro-input) > div {
+  [data-macro-legend-bars]:has(.mealMacroInput) > div {
     grid-template-columns: minmax(0, 1fr);
   }
-  .macro-legend-bars:has(.meal-macro-input) .macro-share {
+  [data-macro-legend-bars]:has(.mealMacroInput) [data-macro-share] {
     text-align: start;
   }
 }
-.meal-macro-input input::-webkit-inner-spin-button,
-.meal-macro-input input::-webkit-outer-spin-button,
-.meal-portion-line input::-webkit-inner-spin-button,
-.meal-portion-line input::-webkit-outer-spin-button {
+.mealMacroInput input::-webkit-inner-spin-button,
+.mealMacroInput input::-webkit-outer-spin-button,
+.mealPortionLine input::-webkit-inner-spin-button,
+.mealPortionLine input::-webkit-outer-spin-button {
   margin: 0;
   appearance: none;
 }
 @media (pointer: coarse), (max-width: 599.95px) {
-  .meal-portion-line .MuiInputBase-root input,
-  .meal-macro-input .MuiInputBase-input,
-  .meal-portion-line .meal-portion-unit .MuiSelect-select {
+  .mealPortionLine :global(.MuiInputBase-root) input,
+  .mealMacroInput :global(.MuiInputBase-input),
+  .mealPortionLine .mealPortionUnit :global(.MuiSelect-select) {
     min-height: 44px;
     font-size: 1rem;
     box-sizing: border-box;
   }
 }
 @media (max-width: 599.95px) {
-  .meal-editor[data-editing] .meal-food-heading {
+  .mealEditor[data-editing] [data-meal-food-heading] {
     --action-outset: 8px;
     gap: 0;
   }
-  .meal-editor[data-editing] .meal-edit-details {
+  .mealEditor[data-editing] [data-meal-edit-details] {
     /* Use the section padding for the tap target while keeping the icon over Remove. */
     margin-inline-end: calc(-1 * var(--action-outset));
     padding-inline-end: calc(2 * var(--action-outset));
   }
-  .meal-portion-line .meal-portion-calories {
+  .mealPortionLine .mealPortionCalories {
     align-items: baseline;
   }
 }
 @media (max-width: 359.95px) {
-  .meal-editor-draft .meal-items-section {
+  .mealEditorDraft [data-meal-items-section] {
     padding-inline: 8px;
   }
 }
 
 @media (max-width: 899.95px) {
-  .MuiDialog-paper.meal-editor {
+  :global(.MuiDialog-paper).mealEditor {
     width: 100%;
     height: 100%;
     max-height: 100%;
     border: 0;
     border-radius: 0;
   }
-  .meal-editor-columns {
+  .mealEditorColumns {
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: minmax(0, 1fr);
   }
-  .meal-editor-pane {
+  .mealEditorPane {
     padding: 10px 16px 16px;
   }
-  .meal-editor-draft {
+  .mealEditorDraft {
     border: 0;
   }
-  .meal-editor .meal-editor-header {
+  .mealEditor .mealEditorHeader {
     padding: max(12px, env(safe-area-inset-top)) 16px 12px;
   }
-  .meal-editor .meal-editor-footer {
+  .mealEditor .mealEditorFooter {
     gap: 4px;
     padding: 8px 12px max(8px, env(safe-area-inset-bottom));
   }
-  .meal-editor-footer .MuiButton-root {
+  .mealEditorFooter :global(.MuiButton-root) {
     padding-inline: 12px;
   }
-  .meal-editor-estimate-prompt {
+  .mealEditorEstimatePrompt {
     padding: 18px 16px;
   }
 }
