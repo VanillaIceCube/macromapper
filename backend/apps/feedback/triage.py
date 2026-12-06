@@ -25,6 +25,9 @@ STOP_WORDS = frozenset(
 )
 RECEIPT_MARKER = "<!-- feedback-triage-v1 "
 ORIGINAL_HEADING = "\n\n## Original feedback\n\n"
+LEGACY_FEEDBACK = re.compile(
+    r"(?P<fence>`{3,})\n(?P<text>.*?)\n(?P=fence)\n\n", re.DOTALL
+)
 PARENT_QUERY = """
 query FeedbackParent($owner:String!, $repo:String!, $n:Int!) {
   repository(owner:$owner, name:$repo) {
@@ -478,7 +481,10 @@ def _issue_changes(issue, saved):
     if hashlib.sha256(issue["body"].encode()).hexdigest() == saved["bodyHash"]:
         prefix, heading, original = issue["body"].partition(ORIGINAL_HEADING)
         if prefix and heading:
-            summary = publishing.fenced_text(plan["summary"].strip())
+            if legacy := LEGACY_FEEDBACK.match(original):
+                quote = publishing.quoted_text(legacy["text"])
+                original = f"{quote}\n\n{original[legacy.end() :]}"
+            summary = publishing.quoted_text(plan["summary"].strip())
             body = f"## Summary\n\n{summary}{heading}{original}"
             if body != issue["body"]:
                 changes["body"] = body
