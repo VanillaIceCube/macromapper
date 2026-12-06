@@ -1,4 +1,4 @@
-"""Bounded preparation, trusted approval and durable execution outcomes."""
+"""Wire models for the MacroMapper MCP tools."""
 
 from typing import Literal
 
@@ -31,3 +31,13 @@ class ExecutionResult(BaseModel):
     applied: bool | None
     replayed: bool = False
     result: Result
+
+
+class FeedbackBoard(BaseModel):
+    repository: str | None
+    board_url: str | None
+
+
+class PostedFeedback(BaseModel):
+    issue_number: int
+    issue_url: str

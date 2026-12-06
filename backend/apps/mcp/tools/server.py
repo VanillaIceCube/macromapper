@@ -15,10 +15,10 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field, JsonValue
 
-from apps.feedback.mcp_tools import register_feedback_tools
 from apps.mcp.framework.errors import ConnectionPermissionDenied, connection_error
 
 from . import operations, services
+from .feedback import register_feedback_tools
 from .permissions import scopes_for
 from .schemas import ExecutionResult, Result, SettingsChanges
 
