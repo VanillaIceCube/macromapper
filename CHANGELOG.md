@@ -16,6 +16,8 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Clerk Kent now links to the parent issue below the submission details. Standalone feedback gets no extra line, and triage no longer posts a separate comment.
+- New feedback issues show “PC” instead of “Computer” in the browser and device line.
 - Release checks now compare shared deployment files with Infrastructure's `main`. The app manifest no longer needs a commit update. [Release checks](deploy/README.md#release-checks)
 - Public feedback returns its GitHub link immediately. A Django worker handles classification and retries. Production pauses the worker before backing up SQLite and checks for missing credentials before stopping the app. [Feedback setup](docs/FEEDBACK.md#production-release)
 - Feedback routes, serializers and intake tests now live in the feedback app. The MCP feedback tools and their transport test live with the other connector tools. [Backend architecture](docs/ARCHITECTURE.md#backend)

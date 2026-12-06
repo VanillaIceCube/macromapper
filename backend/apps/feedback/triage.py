@@ -264,46 +264,60 @@ def _canonical_parent(candidate, repositories, source, token):
     return None
 
 
-def _saved_proposal(path, token):
+def _split_body(body):
+    """Only trust a triage marker next to the final publication receipt."""
+    text, separator, reference = body.rpartition("<!-- public-feedback:")
+    visible, _, marker = text.rstrip().rpartition("\n")
+    if marker.startswith(RECEIPT_MARKER) and marker.endswith(" -->"):
+        return visible.rstrip(), marker, separator + reference
+    return text.rstrip(), "", separator + reference
+
+
+def _legacy_marker(path, token):
+    # In-flight jobs from earlier releases stored the decision in a bot comment.
     page = 1
     while True:
         comments = publishing.github(f"{path}/comments?per_page=100&page={page}", token)
         for comment in comments:
-            if comment["user"]["login"] != settings.FEEDBACK_GITHUB_BOT or not comment[
-                "body"
-            ].startswith(RECEIPT_MARKER):
-                continue
-            # Saved receipts use unpadded base64url so retries can reuse the original decision.
-            encoded = comment["body"][len(RECEIPT_MARKER) :].partition(" -->")[0]
-            try:
-                saved = json.loads(
-                    base64.b64decode(
-                        encoded + "=" * (-len(encoded) % 4),
-                        altchars=b"-_",
-                        validate=True,
-                    )
-                )
-                _validate_plan(saved["plan"], 12)
-                if not isinstance(saved["originalTitle"], str) or not re.fullmatch(
-                    r"[a-f0-9]{64}", saved["bodyHash"]
-                ):
-                    raise ValueError
-                parent = saved["parent"]
-                if parent is not None and not (
-                    isinstance(parent, dict)
-                    and isinstance(parent.get("repo"), str)
-                    and type(parent.get("number")) is int
-                    and parent["number"] > 0
-                ):
-                    raise ValueError
-            except (ValueError, KeyError, TypeError):
-                raise publishing.PublishingError(
-                    "Invalid saved feedback triage receipt."
-                ) from None
-            return saved
+            body = comment["body"]
+            author = comment["user"]["login"]
+            if author == settings.FEEDBACK_GITHUB_BOT and body.startswith(
+                RECEIPT_MARKER
+            ):
+                return body.splitlines()[0]
         if len(comments) < 100:
             return None
         page += 1
+
+
+def _decode_proposal(marker):
+    encoded = marker[len(RECEIPT_MARKER) :].partition(" -->")[0]
+    try:
+        saved = json.loads(
+            base64.b64decode(
+                encoded + "=" * (-len(encoded) % 4),
+                altchars=b"-_",
+                validate=True,
+            )
+        )
+        _validate_plan(saved["plan"], 12)
+        if not isinstance(saved["originalTitle"], str) or not re.fullmatch(
+            r"[a-f0-9]{64}", saved["bodyHash"]
+        ):
+            raise ValueError
+        parent = saved["parent"]
+        if parent is not None and not (
+            isinstance(parent, dict)
+            and isinstance(parent.get("repo"), str)
+            and type(parent.get("number")) is int
+            and parent["number"] > 0
+        ):
+            raise ValueError
+    except (ValueError, KeyError, TypeError):
+        raise publishing.PublishingError(
+            "Invalid saved feedback triage receipt."
+        ) from None
+    return saved
 
 
 def _fill_fields(repo, path, reference, plan, token):
@@ -337,11 +351,14 @@ def _attach(parent, source, path, reference, token, *, resuming):
         return
     state = _graphql(
         token,
-        "query FeedbackChild($id:ID!){node(id:$id){... on Issue{parent{id}}}}",
+        "query FeedbackChild($id:ID!){node(id:$id){... on Issue{"
+        "parent{number repository{nameWithOwner visibility}}}}}",
         {"id": issue["node_id"]},
     )["node"]
-    if not state or state.get("parent"):
+    if not state:
         return
+    if state["parent"]:
+        return state["parent"]
     endpoints = list(dict.fromkeys([repo, parent["repo"]]))
     if len(endpoints) > 1 and resuming:
         # A saved proposal can outlive the public repository or the selected issue.
@@ -361,11 +378,16 @@ def _attach(parent, source, path, reference, token, *, resuming):
         and (current["repo"], current["number"]) == (parent["repo"], parent["number"])
         and _source_allowed(publishing.github(path, link_token), reference)
     ):
-        _graphql(
+        result = _graphql(
             link_token,
-            "mutation FeedbackLink($parent:ID!,$child:ID!){addSubIssue(input:{issueId:$parent,subIssueId:$child}){subIssue{id}}}",
+            "mutation FeedbackLink($parent:ID!,$child:ID!){"
+            "addSubIssue(input:{issueId:$parent,subIssueId:$child}){"
+            "issue{number repository{nameWithOwner visibility}} subIssue{id}}}",
             {"parent": current["id"], "child": issue["node_id"]},
-        )
+        )["addSubIssue"]
+        if result["subIssue"]["id"] != issue["node_id"] or not result["issue"]:
+            raise publishing.PublishingError("GitHub did not confirm the parent link.")
+        return result["issue"]
 
 
 def run(receipt):
@@ -408,7 +430,7 @@ def _propose(issue, source, repositories):
     if plan["parent"]:
         selected = candidates[plan["parent"] - 1]
         parent = _canonical_parent(selected, repositories, source, search_token)
-    saved = {
+    return {
         "plan": plan,
         "parent": {"repo": parent["repo"], "number": parent["number"]}
         if parent
@@ -416,17 +438,33 @@ def _propose(issue, source, repositories):
         "originalTitle": issue["title"],
         "bodyHash": hashlib.sha256(issue["body"].encode()).hexdigest(),
     }
-    decision = (
-        f"Selected parent: {parent['repo']}#{parent['number']}."
-        if parent
-        else "Standalone feedback."
-    )
-    encoded = (
-        base64.urlsafe_b64encode(json.dumps(saved, separators=(",", ":")).encode())
-        .decode()
-        .rstrip("=")
-    )
-    return saved, f"{RECEIPT_MARKER}{encoded} -->\n{decision}"
+
+
+def _proposal_marker(saved):
+    encoded = base64.b64encode(json.dumps(saved, separators=(",", ":")).encode())
+    return f"{RECEIPT_MARKER}{encoded.decode()} -->"
+
+
+def _add_parent_footer(path, reference, parent, linked, token):
+    repository = linked["repository"]
+    repo = repository["nameWithOwner"]
+    number = linked["number"]
+    if repository["visibility"] != "PUBLIC" or (repo.lower(), number) != (
+        parent["repo"],
+        parent["number"],
+    ):
+        return
+    issue = publishing.github(path, token)
+    if not _source_allowed(issue, reference):
+        return
+    visible, marker, receipt = _split_body(issue["body"])
+    slug = repo.split("/")[1]
+    footer = f"*Child of [{slug}#{number}](https://github.com/{repo}/issues/{number})*"
+    if footer in visible.splitlines():
+        return
+    metadata = "\n".join(filter(None, (marker, receipt)))
+    body = f"{visible}  \n{footer}\n\n{metadata}"
+    publishing.github(path, token, {"body": body}, method="PATCH")
 
 
 def _issue_changes(issue, saved):
@@ -456,21 +494,27 @@ def _triage(receipt):
     issue = publishing.github(path, token)
     if not _source_allowed(issue, receipt.reference):
         return
-    saved = _saved_proposal(path, token)
-    resuming = saved is not None
-    if saved is None:
-        saved, comment = _propose(issue, source, repositories)
-        if not _source_allowed(publishing.github(path, token), receipt.reference):
+    _, marker, _ = _split_body(issue["body"])
+    if not marker and issue["comments"]:
+        marker = _legacy_marker(path, token)
+    if marker:
+        saved = _decode_proposal(marker)
+    else:
+        saved = _propose(issue, source, repositories)
+        issue = publishing.github(path, token)
+        if not _source_allowed(issue, receipt.reference):
             return
-        publishing.github(f"{path}/comments", token, {"body": comment})
-
-    issue = publishing.github(path, token)
-    if not _source_allowed(issue, receipt.reference):
-        return
     changes = _issue_changes(issue, saved)
+    if not marker:
+        visible, _, receipt_marker = _split_body(changes.get("body", issue["body"]))
+        changes["body"] = f"{visible}\n\n{_proposal_marker(saved)}\n{receipt_marker}"
     if changes:
         publishing.github(path, token, changes, method="PATCH")
     _fill_fields(repo, path, receipt.reference, saved["plan"], token)
     parent = saved["parent"]
     if parent and parent["repo"] in repositories:
-        _attach(parent, source, path, receipt.reference, token, resuming=resuming)
+        linked = _attach(
+            parent, source, path, receipt.reference, token, resuming=bool(marker)
+        )
+        if linked:
+            _add_parent_footer(path, receipt.reference, parent, linked, token)

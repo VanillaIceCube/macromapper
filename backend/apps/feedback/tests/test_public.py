@@ -220,6 +220,12 @@ class PublicFeedbackTests(APITestCase):
         self.client.force_authenticate(None)
         self.assertEqual(self.client.get(config).status_code, 401)
 
+    def test_desktop_context(self):
+        self.assertEqual(
+            publishing.client_context("Windows NT 10.0 Chrome/158.0.0.0"),
+            ("Chrome 158", "PC"),
+        )
+
     def test_neutral_context(self):
         self.assertEqual(
             publishing.client_context("unique-string"),

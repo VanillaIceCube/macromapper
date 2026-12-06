@@ -27,7 +27,8 @@ The Django task receives the receipt ID and reads the report from GitHub. It ver
 
 1. Search open issues in Notoli, MacroMapper, FullStack Template, Infrastructure and Agent Hub. Set `FEEDBACK_SEARCH_REPOS` to a comma-separated list of repository names under the same owner to change the search scope.
 2. Send the report and up to twelve public issue excerpts to the Responses API. The model proposes a title, summary, Type, Priority, Domain, Size and an optional parent. `FEEDBACK_TRIAGE_MODEL` overrides the default model.
-3. Save the decision in a bot comment for retries. Preserve manual edits and existing field values. Link the report as a sub-issue only if the selected parent is still open and eligible. Otherwise leave it standalone.
+3. Save the decision in a hidden Markdown comment in the issue body for retries. Preserve manual edits and existing field values.
+4. Link the report only if the parent is still open and eligible. Once GitHub confirms the link, add an italicized “Child of” link below the submission details. Standalone reports get no extra line. Clerk Kent posts no separate triage comment.
 
 ### Run and recover the worker
 
