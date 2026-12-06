@@ -47,7 +47,12 @@ class FeedbackTriageTests(SimpleTestCase):
             "user": {"login": BOT},
             "labels": [{"name": "user-feedback"}],
             "title": "I would like Google login please",
-            "body": f"## Summary\n\nGoogle login\n\n## Original feedback\n\nAllow Google login\n\n*Submitted from Chrome 158 on PC*\n\n<!-- public-feedback:{REFERENCE} -->",
+            "body": (
+                "## Summary\n\n<blockquote>\n<p>Google login</p>\n</blockquote>"
+                "\n\n## Original feedback\n\n<blockquote>\n<p>Allow Google login</p>"
+                "\n</blockquote>\n\n*Submitted from Chrome 158 on PC*\n\n"
+                f"<!-- public-feedback:{REFERENCE} -->"
+            ),
             "created_at": "2026-12-04T10:00:00Z",
         }
         self.original_issue = deepcopy(self.issue)
@@ -244,7 +249,10 @@ class FeedbackTriageTests(SimpleTestCase):
         self.assertFalse(self.model_payload["store"])
         self.assertEqual(self.issue["type"], PLAN["type"])
         self.assertEqual(self.issue["title"], PLAN["title"])
-        self.assertIn(PLAN["summary"], self.issue["body"])
+        self.assertIn(
+            f"## Summary\n\n<blockquote>\n<p>{PLAN['summary']}</p>\n</blockquote>",
+            self.issue["body"],
+        )
         self.assertEqual(
             original,
             self.issue["body"].partition(triage.ORIGINAL_HEADING)[2].split("<!--")[0],
@@ -295,14 +303,19 @@ class FeedbackTriageTests(SimpleTestCase):
         self.assertEqual(sum(path == "graphql" for path, _ in self.writes), 1)
         self.assertEqual(self.openai.call_count, 1)
 
-    def test_marker_in_original_feedback_is_not_a_saved_proposal(self):
+    def test_legacy_fence_wraps_without_interpreting_feedback_as_metadata(self):
         self.issue["body"] = self.issue["body"].replace(
-            "Allow Google login",
-            publishing.fenced_text("<!-- feedback-triage-v1 bad -->"),
+            "<blockquote>\n<p>Allow Google login</p>\n</blockquote>",
+            "````\nAllow Google login\n```\n<!-- feedback-triage-v1 bad -->\n````",
         )
         self.run_triage()
         self.assertEqual(self.openai.call_count, 1)
-        self.assertIn("<!-- feedback-triage-v1 bad -->", self.issue["body"])
+        self.assertIn(
+            "<blockquote>\n<p>Allow Google login<br>```<br>"
+            "&lt;!-- feedback-triage-v1 bad --&gt;</p>\n</blockquote>",
+            self.issue["body"],
+        )
+        self.assertTrue(publishing.matches_receipt(self.issue, REFERENCE))
 
     def test_hidden_parent_on_retry_never_requests_cross_repo_write_access(self):
         self.plan["parent"] = 1

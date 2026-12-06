@@ -3,6 +3,7 @@ import logging
 import re
 import time
 from datetime import timedelta
+from html import escape
 from http.client import HTTPException
 from urllib.error import HTTPError
 from urllib.parse import urlencode
@@ -143,11 +144,22 @@ def client_context(user_agent):
     return browser, device
 
 
-def fenced_text(text):
-    """Keep mentions and Markdown inert even when the report contains code fences."""
-    longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
-    fence = "`" * max(3, longest + 1)
-    return f"{fence}\n{text}\n{fence}"
+def quoted_text(text):
+    """Render feedback as wrapping, literal text inside a GitHub quote."""
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    escaped = escape(text, quote=False)
+    # GitHub expands mentions, references, links and emoji in raw HTML text.
+    escaped = re.sub(
+        r"@(?=[\w-])|#(?=\d)|(?<=\bgh)-(?=\d)|:(?=//|[+\w-]+:)|(?<=www)\.",
+        r"<span>\g<0></span>",
+        escaped,
+        flags=re.IGNORECASE,
+    )
+    paragraphs = re.split(r"\n(?:[ \t]*\n)+", escaped)
+    content = "</p>\n<p>".join(
+        paragraph.replace("\n", "<br>") for paragraph in paragraphs
+    )
+    return f"<blockquote>\n<p>{content}</p>\n</blockquote>"
 
 
 def matches_receipt(issue, reference):
@@ -170,8 +182,8 @@ def create_issue(receipt, values, user_agent, token):
     kind = Feedback.Kind(values["kind"]).label.lower()
     version = settings.FEEDBACK_APP_VERSION or "unknown"
     body = (
-        f"## Summary\n\n{fenced_text(summary)}\n\n"
-        f"## Original feedback\n\n{fenced_text(description)}\n\n"
+        f"## Summary\n\n{quoted_text(summary)}\n\n"
+        f"## Original feedback\n\n{quoted_text(description)}\n\n"
         f"*Submitted as {kind} in {settings.FEEDBACK_APP_NAME} · App version {version}*  \n"
         f"*{source}*\n\n"
         f"<!-- public-feedback:{receipt.reference} -->"
