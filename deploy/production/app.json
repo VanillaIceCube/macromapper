@@ -139,6 +139,7 @@
     ]
   },
   "workflow": {
+    "deployment_records": true,
     "extra_env": {
       "MACROMAPPER_OPENAI_API_KEY": "${{ secrets.MACROMAPPER_OPENAI_API_KEY }}",
       "OPENAI_MEAL_ESTIMATION_MODEL": "${{ vars.OPENAI_MEAL_ESTIMATION_MODEL }}",

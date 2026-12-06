@@ -1,0 +1,32 @@
+name: Record production deployment
+on:
+  workflow_run:
+    workflows: [Deploy]
+    branches: [env-prod]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      restored_release:
+        description: Restored release ID (commit SHA, run ID and attempt joined by hyphens)
+        type: string
+        required: true
+      backend_digest:
+        description: Verified backend digest (sha256:…)
+        type: string
+        required: true
+      frontend_digest:
+        description: Verified frontend digest (sha256:…)
+        type: string
+        required: true
+      restore_verified:
+        description: I verified both restored images and production readiness
+        type: boolean
+        required: true
+permissions: {}
+jobs:
+  record:
+    permissions:
+      actions: read
+      contents: read
+      deployments: write
+    uses: VanillaIceCube/infrastructure/.github/workflows/ci-record-deployment.yml@main
