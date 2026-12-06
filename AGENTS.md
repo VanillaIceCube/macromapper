@@ -35,11 +35,13 @@ Write code that a human maintainer can read, debug, and own. A reviewer should b
 
 ### Library Documentation
 
-Use Context7 when working with unfamiliar, version-sensitive, or recently updated libraries and APIs.
+Before implementing new behavior, check Context7 for the framework or library that owns it. Before adding a file, check both the framework convention and the existing module that might already own the change.
 
 - Check the project's installed dependency version first.
 - Consult the official documentation for that version if Context7 is unavailable or its results do not cover the installed version.
-- Prefer native library capabilities over custom implementations.
+- In the backend, prefer Django’s built-in APIs and extension points. Define background jobs with Django Tasks and use a worker appropriate to the deployment.
+- In the web frontend, prefer idiomatic React components, hooks and state, and use Material UI components, theme tokens and supported styling APIs. Check the installed React and Material UI versions in Context7 before introducing a new pattern or abstraction.
+- For React Native work, check the installed React Native version in Context7 and use its platform components and APIs.
 - Avoid deprecated APIs and unnecessary compatibility wrappers.
 - Do not upgrade dependencies solely to match documentation examples.
 - Keep Context7 queries focused on public APIs. Exclude secrets and proprietary code.

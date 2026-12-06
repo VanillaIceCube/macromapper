@@ -10,7 +10,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
-- Django queues public feedback for background triage as soon as GitHub publishes the issue. A backend worker resumes unfinished jobs after restarts.
+- Public feedback returns its GitHub link immediately. A host-supervised Django Tasks worker handles classification, retries and interrupted jobs. Production releases pause this worker before backing up SQLite.
 - Feedback routes, serializers and intake tests now live in the feedback app. The MCP feedback tools and their transport test live with the other connector tools. [Backend architecture](docs/ARCHITECTURE.md#backend)
 - The feedback form shows characters remaining below Description starting at 1,500 of 2,000 characters.
 - The Send feedback and Settings icons align with the navigation rows and use the same 20 px size.
