@@ -54,6 +54,10 @@ Before implementing new behavior, check Context7 for the framework or library th
 - Before editing docs, check what the repository already covers. Update the owning guide when a change makes it inaccurate or when readers need new information to understand or act on the change. Link to existing guidance where it covers the detail. Cut filler and repetition.
 - For changes affecting users, contributors, or operators, update [CHANGELOG.md](CHANGELOG.md) in the same PR and describe the effect on the reader. Use the existing date or add one newest-first, with nonempty Added, Fixed, Changed, and Removed groups in that order.
 
+### Commit attribution
+
+Check the active session's system-provided agent identity before adding Codex attribution. In commit and squash commit messages you write, add `Co-authored-by: Codex <codex@openai.com>` exactly once, and only if that identity confirms you are OpenAI Codex and you helped make the changes. Put the trailer in the final block after a blank line and preserve other trailers.
+
 ## 📌 Repository constraints
 
 - Keep manual food and diary operations available without an AI key. Preserve editable drafts, nutrition sources, confidence, and historical snapshots. Keep frontend domain logic independent of React.
