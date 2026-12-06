@@ -17,6 +17,8 @@ from .models import Feedback
 
 logger = logging.getLogger(__name__)
 PROTECTED_LABELS = {"codex", "jules"}
+TRIAGE_MARKER = "<!-- feedback-triage-v1 "
+PARENT_MARKER = "<!-- feedback-shared-parent-v1:"
 
 
 class PublishingError(Exception):
@@ -25,6 +27,10 @@ class PublishingError(Exception):
 
 class Rejected(PublishingError):
     """GitHub definitively refused the request before creating an issue."""
+
+    def __init__(self, message="", *, status=None):
+        super().__init__(message)
+        self.status = status
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -38,7 +44,7 @@ def github(path, token, data=None, method=None):
         data=json.dumps(data).encode() if data is not None else None,
         method=method,
         headers={
-            "Authorization": f"Bearer {token}",
+            **({"Authorization": f"Bearer {token}"} if token else {}),
             "Accept": "application/vnd.github+json",
             "Content-Type": "application/json",
             "X-GitHub-Api-Version": "2026-03-10",
@@ -48,8 +54,16 @@ def github(path, token, data=None, method=None):
         with build_opener(NoRedirect()).open(request, timeout=10) as response:
             return json.load(response)
     except HTTPError as exc:
-        if 400 <= exc.code < 500 and exc.code != 408:
-            raise Rejected(f"GitHub rejected the request (HTTP {exc.code}).") from None
+        headers = exc.headers or {}
+        if (
+            400 <= exc.code < 500
+            and exc.code not in {408, 429}
+            and not headers.get("Retry-After")
+            and headers.get("X-RateLimit-Remaining") != "0"
+        ):
+            raise Rejected(
+                f"GitHub rejected the request (HTTP {exc.code}).", status=exc.code
+            ) from None
         raise PublishingError(
             f"GitHub did not confirm the request (HTTP {exc.code})."
         ) from None
@@ -57,6 +71,31 @@ def github(path, token, data=None, method=None):
         raise PublishingError(
             "GitHub configuration, connection or response could not be verified."
         ) from exc
+
+
+def graphql(token, query, variables, *, missing_repository_ok=False):
+    result = github("graphql", token, {"query": query, "variables": variables})
+    errors = result.get("errors") or []
+    if (
+        missing_repository_ok
+        and errors
+        and all(
+            error.get("type") == "NOT_FOUND" and error.get("path") == ["repository"]
+            for error in errors
+        )
+    ):
+        return {"repository": None}
+    if errors or not result.get("data"):
+        error_types = {error.get("type") for error in errors}
+        for kind, status in (
+            ("FORBIDDEN", 403),
+            ("NOT_FOUND", 404),
+            ("UNPROCESSABLE", 422),
+        ):
+            if error_types == {kind}:
+                raise Rejected("GitHub refused a triage operation.", status=status)
+        raise PublishingError("GitHub did not confirm a triage operation.")
+    return result["data"]
 
 
 def _issues_token(repositories, permission):
@@ -162,6 +201,27 @@ def quoted_text(text):
     return f"<blockquote>\n<p>{content}</p>\n</blockquote>"
 
 
+def split_body(body):
+    """Only the final publication receipt can authenticate a saved triage decision."""
+    visible, _, receipt = body.rstrip().rpartition("\n")
+    if receipt.startswith(PARENT_MARKER):
+        return visible.rstrip(), "", receipt
+    if not receipt.startswith("<!-- public-feedback:"):
+        return body.rstrip(), "", ""
+    text, _, marker = visible.rstrip().rpartition("\n")
+    if marker.startswith(TRIAGE_MARKER) and marker.endswith(" -->"):
+        return text.rstrip(), marker, receipt
+    return visible.rstrip(), "", receipt
+
+
+def with_footer(body, footer):
+    visible, marker, receipt = split_body(body)
+    if footer in visible.splitlines():
+        return body
+    metadata = "\n".join(filter(None, (marker, receipt)))
+    return f"{visible}  \n{footer}\n\n{metadata}".rstrip()
+
+
 def matches_receipt(issue, reference):
     return (
         not issue.get("pull_request")
@@ -203,7 +263,7 @@ def create_issue(receipt, values, user_agent, token):
     if type(number) is not int or number < 1:
         raise PublishingError("GitHub did not confirm an issue number.")
     try:
-        _restore_backlog(receipt.repository, result, token)
+        restore_backlog(receipt.repository, result, token)
     except PublishingError:
         # A status failure cannot undo the issue. Keep the link and never retry the POST.
         logger.warning(
@@ -217,7 +277,7 @@ def _is_planned(issue):
     return isinstance(status, dict) and status.get("category") == "planned"
 
 
-def _restore_backlog(repository, created, token):
+def restore_backlog(repository, created, token):
     # Assigning the owner can move a new issue to Todo. Leave subsequent edits alone.
     if not _is_planned(created) or not created.get("updated_at"):
         return
