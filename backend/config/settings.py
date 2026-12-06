@@ -111,8 +111,7 @@ FEEDBACK_GITHUB_APP_ID = os.getenv("CLERK_KENT_APP_ID", "")
 FEEDBACK_GITHUB_PRIVATE_KEY = os.getenv("CLERK_KENT_PRIVATE_KEY", "").replace(
     "\\n", "\n"
 )
-# Release bundles allow single-line environment values. Actions encodes the PEM
-# as a JSON string for transport so it can use the same secret as token minting.
+# The release builder encodes the multiline PEM as a single JSON string.
 if os.getenv("CLERK_KENT_PRIVATE_KEY_JSON"):
     FEEDBACK_GITHUB_PRIVATE_KEY = json.loads(os.environ["CLERK_KENT_PRIVATE_KEY_JSON"])
 FEEDBACK_TRIAGE_ENABLED = os.getenv("FEEDBACK_TRIAGE_ENABLED", "0") == "1"
