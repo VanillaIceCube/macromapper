@@ -70,8 +70,14 @@ class PublicFeedbackTests(APITestCase):
         path, _, issue = github.call_args.args
         self.assertEqual(path, "repos/owner/demo/issues")
         self.assertEqual(issue["labels"], ["user-feedback"])
-        self.assertIn(self.payload["description"], issue["body"])
-        self.assertIn("## Summary", issue["body"])
+        self.assertIn(
+            "## Summary\n\n<blockquote>\n<p>Original feedback</p>\n</blockquote>",
+            issue["body"],
+        )
+        self.assertIn(
+            "## Original feedback\n\n<blockquote>\n<p>  Original<br>feedback  </p>\n</blockquote>",
+            issue["body"],
+        )
         self.assertIn("Submitted from Safari 18 on Phone", issue["body"])
         self.assertIn("App version 1.8.2", issue["body"])
         for secret in [
@@ -83,6 +89,24 @@ class PublicFeedbackTests(APITestCase):
             self.assertNotIn(secret, issue["body"])
         self.assertFalse(Feedback.objects.exists())
         self.assertEqual(self.post(description="edited").status_code, 409)
+
+    @patch.object(publishing, "github", return_value={"number": 123})
+    def test_published_feedback_preserves_paragraphs_and_literal_text(self, github):
+        paragraph = "A long feedback paragraph with enough text to wrap. " * 5
+        line = (
+            "**literal** & <b>word</b> @octocat #42 GH-42 :smile: https://example.org"
+        )
+        description = f"{paragraph}\r\n \r\n{line}\r\n    Next line"
+        self.assertEqual(self.post(description=description).status_code, 201)
+
+        self.assertIn(
+            f"<p>{paragraph}</p>\n"
+            "<p>**literal** &amp; &lt;b&gt;word&lt;/b&gt; "
+            "<span>@</span>octocat <span>#</span>42 GH<span>-</span>42 "
+            "<span>:</span>smile: https<span>:</span>//example.org"
+            "<br>    Next line</p>\n</blockquote>",
+            github.call_args.args[2]["body"],
+        )
 
     @patch.object(publishing, "find_published_issue", return_value=41)
     @patch.object(publishing, "create_issue", side_effect=publishing.PublishingError())

@@ -23,12 +23,16 @@ The release checks for missing credentials before stopping the running app. You 
 
 ## Automatic triage
 
-The Django task receives the receipt ID and reads the report from GitHub. It verifies Clerk Kent’s authorship, the `user-feedback` label and the submission marker. Clerk Kent needs Issues read access across the search repositories and Issues write access on the source and selected parent.
+The Django task receives the receipt ID and reads the report from GitHub. It verifies Clerk Kent’s authorship, the `user-feedback` label and the submission marker. The reporter continues to use the original app issue URL after triage. Clerk Kent needs Issues read access across the search repositories and Issues write access on each repository where it creates or links eligible work. The existing per-app OpenAI secret powers classification.
 
-1. Search open issues in Notoli, MacroMapper, FullStack Template, Infrastructure and Agent Hub. Set `FEEDBACK_SEARCH_REPOS` to a comma-separated list of repository names under the same owner to change the search scope.
-2. Send the report and up to twelve public issue excerpts to the Responses API. The model proposes a title, summary, Type, Priority, Domain, Size and an optional parent. `FEEDBACK_TRIAGE_MODEL` overrides the default model.
-3. Save the decision in a hidden Markdown comment in the issue body for retries. Preserve manual edits and existing field values.
-4. Link the report only if the parent is still open and eligible. Once GitHub confirms the link, add an italicized “Child of” link below the submission details. Standalone reports get no extra line. Clerk Kent posts no separate triage comment.
+1. Search open issues in Notoli, MacroMapper, FullStack Template, Infrastructure and Agent Hub. Include existing parent, child and explicitly named companion work. Set `FEEDBACK_SEARCH_REPOS` to a comma-separated list of repository names under the same owner to change the search scope.
+2. Send the report and public issue evidence to the Responses API. The model estimates ownership, title, summary, Type, Priority, Domain, Size and which candidates cover the same actionable work. Product changes stay in the app. Reusable app changes go to FullStackTemplate, shared hosting and deployment to Infrastructure, and agent workflows to Agent Hub. The worker makes its best estimate and continues when evidence is incomplete. `FEEDBACK_TRIAGE_MODEL` overrides the default model.
+3. Save the classification on the source issue and fill its missing fields. Reuse a matching open parent in the owning repository. For shared work without a match, create a parent in Backlog with the shared outcome, a verification step and the owner assigned. Infrastructure’s project workflow adds it to JudeVerse and verifies Backlog.
+4. Preserve existing manual parents and links. Attach confirmed app counterparts as sub-issues and add native **Related to** links between the corresponding app tickets. Verify both sides of peer or dependency links. Record a dependency when an issue explicitly identifies a blocker.
+5. Check Development on eligible issues. A published, directly referenced branch or an implementing PR can establish a match. After checking `linkedBranches`, record the verified branch URL on the issue when the public GitHub API cannot attach the existing branch. Keep manually linked branches. The worker never creates a branch.
+6. Add the source’s “Child of” link once GitHub confirms the hierarchy. A refused write is logged while independent work continues. The worker retries operations it could not confirm, checking for existing issues and links before writing. It posts no separate triage comment.
+
+**Concurrent reports.** Before creating a parent, Clerk Kent checks recent issues, including those GitHub search has yet to index. Two apps can still create separate parents if both check before either posts. During daily triage, move the reports to one parent and mark the other as a duplicate.
 
 ### Run and recover the worker
 

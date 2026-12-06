@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-06
+
+### Changed
+
+- MacroMapper feedback keeps its original issue URL when Clerk Kent creates or reuses a shared parent and links confirmed sister issues. Simultaneous reports can create duplicate parents for daily triage to resolve. [Feedback triage](docs/FEEDBACK.md#automatic-triage)
+
 ## 2026-12-05
 
 ### Added
@@ -12,6 +18,7 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- The summary and original feedback on new Clerk Kent issues wrap to fit the page.
 - Deployments now restore the host account’s ownership of the uploaded worker directory before validating the release.
 - The Python release builder now packages Clerk Kent’s signing key directly. Only the release ID goes to the workflow output.
 - Feedback now returns the issue link even if GitHub cannot restore Backlog. Retrying an unchanged report opens the same issue.
