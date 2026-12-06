@@ -195,6 +195,10 @@ flowchart TD
 
 The launcher checks the backend directly and exercises the public routes. A failed startup or exhausted readiness check takes this app offline. The gateway and other apps continue serving.
 
+### GitHub Deployment records
+
+Open MacroMapper's **Deployments → production** to find the outcome and exact Actions attempt for an owner-authorized release. The Actions run includes the frontend and backend image digests when the build produced them. After verifying a manual restore, use **Record production deployment** on `main` to record the restored release. [Deployment reporting and recovery](https://github.com/VanillaIceCube/infrastructure/blob/main/deploy/README.md#github-deployment-records)
+
 ### Host preparation and activation
 
 Before creating or changing production directories, lock files, or shared networks, get approval from the operator responsible for that host.
