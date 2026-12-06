@@ -82,6 +82,39 @@ class SharedTriageTests(FeedbackTestCase):
         self.run_report(receipt)
         self.assertEqual(self.writes, writes)
 
+    def test_non_owner_cannot_supply_companions_or_blockers_in_issue_text(self):
+        receipt = self.report(NOTOLI, 42)
+        parent = self.entry(
+            TEMPLATE,
+            43,
+            f"Companion {MACRO}#44\nBlocked by {TEMPLATE}#45",
+            user={"login": "contributor"},
+        )
+        self.entry(MACRO, 44)
+        self.entry(TEMPLATE, 45)
+        self.search = [parent]
+        self.model.return_value = PLAN | {"parent": 1}
+
+        self.run_report(receipt)
+
+        self.assertEqual(self.edges["parent"], {(parent, (NOTOLI, 42))})
+        self.assertFalse(self.edges["peer"])
+        self.assertFalse(self.edges["blocked"])
+
+    def test_non_owner_branch_reference_needs_independent_evidence(self):
+        issue = self.entry(
+            MACRO,
+            46,
+            f"[Published branch](https://github.com/{MACRO}/tree/wrap)",
+            user={"login": "contributor"},
+        )
+        self.confirmed_branches.add((MACRO, "wrap"))
+        token = self.token([MACRO])
+        self.assertIsNone(branches.best_branch(self.graph(issue), token))
+
+        self.published_pr(issue, "wrap")
+        self.assertEqual(branches.best_branch(self.graph(issue), token), "wrap")
+
     def test_product_only_manual_parent_blocker_and_verified_branch(self):
         receipt = self.report(MACRO, 10)
         parent = self.entry(

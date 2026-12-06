@@ -73,7 +73,7 @@ class FeedbackTestCase(SimpleTestCase):
 
     def token(self, repos, *, write=False):
         allowed = {f"{OWNER}/{slug}" for slug in settings.FEEDBACK_SEARCH_REPOS}
-        self.assertTrue(set(repos) <= allowed)
+        self.assertLessEqual(set(repos), allowed)
         if write:
             self.assertLessEqual(len(set(repos)), 2)
         return frozenset(repos), write
@@ -225,7 +225,7 @@ class FeedbackTestCase(SimpleTestCase):
             parent, child = (
                 self.key_for_id(values[field]) for field in ("parent", "child")
             )
-            self.assertTrue({parent[0], child[0]} <= permitted)
+            self.assertLessEqual({parent[0], child[0]}, permitted)
             self.assertFalse(self.graph(child)["parent"])
             self.edges["parent"].add((parent, child))
             return {"addSubIssue": {"issue": {"id": values["parent"]}}}
@@ -233,7 +233,7 @@ class FeedbackTestCase(SimpleTestCase):
             first, second = (
                 self.key_for_id(values[field]) for field in ("first", "second")
             )
-            self.assertTrue({first[0], second[0]} <= permitted)
+            self.assertLessEqual({first[0], second[0]}, permitted)
             if "addRelatesTo" in query:
                 if self.deny_peer:
                     raise publishing.Rejected("Denied", status=403)

@@ -33,7 +33,7 @@ def references(text):
 
 
 def explicit_links(issue):
-    """Only a maintainer's relationship statement can supply a link without a model match."""
+    """Trust explicit relationship statements only on issues authored by the repository owner."""
     repo, _ = issue_key(issue)
     if (issue.get("author") or {}).get("login", "").lower() != repo.split("/")[0]:
         return

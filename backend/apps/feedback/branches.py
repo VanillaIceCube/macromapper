@@ -139,7 +139,7 @@ def best_branch(issue, token):
             ):
                 referenced.add(pr["headRefName"])
 
-    # A maintainer can point directly to an implementing branch even before a PR.
+    # Only the repository owner can identify a branch through the issue body alone.
     if (issue.get("author") or {}).get("login", "").lower() == owner:
         for branch in re.findall(
             rf"\bPublished branch\]\(https://github\.com/{re.escape(repo)}/tree/([^\s)]+)\)",
