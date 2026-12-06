@@ -15,6 +15,7 @@ import MealFoodRow from '../nutrition/MealFoodRow';
 import MealItemsSection from '../nutrition/MealItemsSection';
 import NutritionSourceDetails from '../nutrition/NutritionSourceDetails';
 import { draftFoodSourceLabel } from '../nutrition/nutritionPresentation';
+import editorStyles from './MealEditorDialog.module.css';
 
 const researchLabels = {
   no_source_found: 'No matching nutrition source found',
@@ -136,17 +137,21 @@ function MealPortionFields({ food, onEditPortion, onPortionChange, onRemove }) {
   const cannotScale =
     Boolean(item.components?.length) && !(mealNutrientTotal(item.components, 'calories') > 0);
   return (
-    <div className="meal-portion-line" role="group" aria-label={'Portion of ' + item.name}>
+    <div
+      className={editorStyles.mealPortionLine}
+      role="group"
+      aria-label={'Portion of ' + item.name}
+    >
       <PortionNumber
         item={item}
         field="servings"
-        className="meal-portion-count"
+        className={editorStyles.mealPortionCount}
         label="Quantity"
         value={amount}
         onEditPortion={onEditPortion}
       />
       <Select
-        className="meal-portion-unit"
+        className={editorStyles.mealPortionUnit}
         variant="standard"
         disableUnderline
         value={activePortion.key || 'base'}
@@ -189,7 +194,7 @@ function MealPortionFields({ food, onEditPortion, onPortionChange, onRemove }) {
       <PortionNumber
         item={item}
         field="calories"
-        className="meal-portion-calories"
+        className={editorStyles.mealPortionCalories}
         label="Calories"
         unit="kcal"
         value={portionCalories == null ? '' : roundedNumberString(portionCalories, 2)}
@@ -197,7 +202,7 @@ function MealPortionFields({ food, onEditPortion, onPortionChange, onRemove }) {
         onEditPortion={onEditPortion}
       />
       <IconButton
-        className="meal-portion-remove"
+        className={editorStyles.mealPortionRemove}
         size="small"
         aria-label={'Remove ' + item.name}
         title={'Remove ' + item.name}
@@ -234,7 +239,7 @@ function MealItemEditorRow({
               <PortionNumber
                 item={item}
                 field={key}
-                className="meal-macro-input"
+                className={editorStyles.mealMacroInput}
                 label={label}
                 unit="g"
                 value={food[key] == null ? '' : roundedNumberString(food[key], 2)}

@@ -1,10 +1,10 @@
 import NavigationDrawerFooter from './NavigationDrawerFooter';
+import GestureDrawer from './GestureDrawer';
 import CloseIcon from '@mui/icons-material/Close';
 import RestaurantMenuIcon from '@mui/icons-material/RestaurantMenu';
 import {
   Box,
   Divider,
-  Drawer,
   IconButton,
   List,
   ListItemButton,
@@ -12,12 +12,14 @@ import {
   ListItemText,
   Stack,
   Typography,
+  useMediaQuery,
 } from '@mui/material';
 import { Link, matchPath, useLocation } from 'react-router';
 import useSession from '../../hooks/authentication/useSession';
 
-export default function AppNavigationDrawer({ open, setOpen, onOpenSettings }) {
+export default function AppNavigationDrawer({ open, setOpen, onOpenSettings, drawerGestureRef }) {
   const { accessToken } = useSession();
+  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const { pathname } = useLocation();
   const isDiary = pathname === '/' || Boolean(matchPath('/diary', pathname));
 
@@ -30,10 +32,18 @@ export default function AppNavigationDrawer({ open, setOpen, onOpenSettings }) {
   });
 
   return (
-    <Drawer
+    <GestureDrawer
+      gestureRef={drawerGestureRef}
       anchor="right"
       open={open}
+      transitionDuration={reduceMotion ? 0 : undefined}
       onClose={() => setOpen(false)}
+      onOpen={() => setOpen(true)}
+      disableSwipeToOpen
+      disableBackdropTransition
+      hysteresis={0.08}
+      minFlingVelocity={220}
+      ModalProps={{ keepMounted: false }}
       sx={{
         '& .MuiDrawer-paper': {
           borderLeft: '1px solid var(--atlas-border-strong)',
@@ -120,6 +130,6 @@ export default function AppNavigationDrawer({ open, setOpen, onOpenSettings }) {
         </Box>
         {accessToken && <NavigationDrawerFooter onOpenSettings={onOpenSettings} />}
       </Box>
-    </Drawer>
+    </GestureDrawer>
   );
 }

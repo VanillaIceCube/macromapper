@@ -15,6 +15,7 @@ import {
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { draftItemContributions, servingsValue } from '../../domain/nutrition';
 import { formatNutritionAmount } from '../../utils/nutritionFormatting';
+import foodRowStyles from './MealFoodRow.module.css';
 
 function RecipeHistoryMenu({ ancestors, onJump }) {
   const [anchor, setAnchor] = useState(null);
@@ -335,7 +336,7 @@ export function MealItemsView({
       component="section"
       variant="outlined"
       aria-label={label}
-      className="meal-items-section"
+      data-meal-items-section
       sx={{ minWidth: 0, p: 1, container: 'meal-items / inline-size' }}
     >
       <MealItemsHeader
@@ -372,23 +373,23 @@ export function MealItemsView({
                     parentServings,
                     ingredientLink: count > 0 && (
                       <ButtonBase
-                        className="meal-ingredient-link"
+                        className={foodRowStyles.mealIngredientLink}
                         aria-label={`${ingredientLabel} in ${item.name}`}
                         onClick={() => navigate([...path, item.key])}
                       >
                         {ingredientShortcut ? (
-                          <span className="meal-ingredient-badge" aria-hidden="true">
+                          <span className={foodRowStyles.mealIngredientBadge} aria-hidden="true">
                             <LayersOutlinedIcon />
                             <span>
                               {count}
-                              <span className="meal-ingredient-word"> {noun}</span>
+                              <span className={foodRowStyles.mealIngredientWord}> {noun}</span>
                             </span>
                           </span>
                         ) : (
                           <>
                             <span aria-hidden="true">·</span>
                             {ingredientLabel}
-                            <ChevronRightIcon className="meal-food-chevron" />
+                            <ChevronRightIcon className={foodRowStyles.mealFoodChevron} />
                           </>
                         )}
                       </ButtonBase>

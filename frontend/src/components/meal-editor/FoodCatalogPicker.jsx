@@ -26,6 +26,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { searchFoods } from '../../services/meals/mealApiClient';
 import { foodProvenanceLabels } from '../nutrition/nutritionPresentation';
 import CatalogFoodCard from './CatalogFoodCard';
+import editorStyles from './MealEditorDialog.module.css';
 
 const catalogPageSize = 20;
 const catalogFilterDefaults = {
@@ -239,7 +240,7 @@ export default function FoodCatalogPicker({
 
   return (
     <Box component="section" aria-labelledby="food-search-heading">
-      <div className="meal-editor-section-title">
+      <div className={editorStyles.mealEditorSectionTitle}>
         <Typography id="food-search-heading" component="h3" variant="h5">
           Food catalog
         </Typography>

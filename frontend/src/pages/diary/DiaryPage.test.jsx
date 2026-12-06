@@ -402,7 +402,7 @@ describe('DiaryPage', () => {
     const calendar = within(screen.getByRole('dialog', { name: 'Choose diary date' }));
     await user.click(calendar.getByRole('button', { name: /previous month/i }));
     await user.click(calendar.getByRole('button', { name: 'Today' }));
-    expect(fetchDailyDiary).toHaveBeenLastCalledWith(original);
+    expect(fetchDailyDiary).toHaveBeenLastCalledWith(original, expect.any(AbortSignal));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     expect(picker).toHaveFocus();
     expect(nav.getAllByRole('button')).toHaveLength(3);
@@ -2119,7 +2119,7 @@ describe('DiaryPage', () => {
         else older.reject(new Error('Old request failed'));
       });
       expect(trigger).toHaveAccessibleName(`choose diary date, current date ${nextDate}`);
-      expect(fetchDailyDiary).toHaveBeenLastCalledWith(nextDate);
+      expect(fetchDailyDiary).toHaveBeenLastCalledWith(nextDate, expect.any(AbortSignal));
       expect(screen.getByText('Nothing logged yet')).toBeVisible();
       expect(screen.queryByRole('heading', { name: 'Breakfast' })).not.toBeInTheDocument();
       expect(screen.queryByText('Old request failed')).not.toBeInTheDocument();

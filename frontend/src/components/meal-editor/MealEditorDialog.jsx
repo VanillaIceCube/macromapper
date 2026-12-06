@@ -54,7 +54,7 @@ import { mealProvenanceLabel } from '../nutrition/nutritionPresentation';
 import FoodCatalogPicker from './FoodCatalogPicker';
 import { mealNutrientValues, NUTRIENT_FIELDS } from '../../domain/nutrition';
 import { formatWholeNutritionAmount } from '../../utils/nutritionFormatting';
-import './MealEditorDialog.css';
+import styles from './MealEditorDialog.module.css';
 
 const mealDraftFingerprint = ({ name, notes, entryDate, items }) =>
   JSON.stringify({
@@ -235,7 +235,8 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
         (node) => node.dataset.mealItemKey === String(item.key),
       );
       const target =
-        row?.querySelector('.meal-edit-details') ?? pane.querySelector('[aria-current="page"]');
+        row?.querySelector('[data-meal-edit-details]') ??
+        pane.querySelector('[aria-current="page"]');
       target?.focus({ preventScroll: true });
     });
   };
@@ -384,13 +385,15 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
         aria-labelledby="map-your-meal-header-title"
         slotProps={{
           paper: {
-            className: `meal-editor${isEstimateStep ? ' meal-editor-estimate' : ''}`,
+            className: isEstimateStep
+              ? `${styles.mealEditor} ${styles.mealEditorEstimate}`
+              : styles.mealEditor,
             'data-editing': meal ? true : undefined,
           },
         }}
       >
-        <header className="meal-editor-header">
-          <Box className="meal-editor-mark">
+        <header className={styles.mealEditorHeader}>
+          <Box className={styles.mealEditorMark}>
             <HeaderIcon fontSize="small" />
           </Box>
           <Typography id="map-your-meal-header-title" component="h2" variant="h4">
@@ -399,7 +402,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
         </header>
         {narrow && !isEstimateStep && (
           <Tabs
-            className="meal-editor-tabs"
+            className={styles.mealEditorTabs}
             value={pane}
             variant="fullWidth"
             aria-label="Meal editor"
@@ -420,9 +423,9 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
             />
           </Tabs>
         )}
-        <DialogContent className="meal-editor-body">
+        <DialogContent className={styles.mealEditorBody}>
           {isEstimateStep ? (
-            <Stack spacing={2} className="meal-editor-estimate-prompt">
+            <Stack spacing={2} className={styles.mealEditorEstimatePrompt}>
               <TextField
                 label="Describe what you ate"
                 value={estimateDescription}
@@ -445,10 +448,10 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
               )}
             </Stack>
           ) : (
-            <div className="meal-editor-columns">
+            <div className={styles.mealEditorColumns}>
               <div
                 id="meal-catalog-pane"
-                className="meal-editor-pane meal-editor-catalog"
+                className={styles.mealEditorPane}
                 role={narrow ? 'tabpanel' : undefined}
                 aria-labelledby={narrow ? 'meal-catalog-tab' : undefined}
                 hidden={narrow && pane !== 'catalog'}
@@ -464,17 +467,17 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
               <div
                 id="meal-draft-pane"
                 ref={draftPaneRef}
-                className="meal-editor-pane meal-editor-draft"
+                className={`${styles.mealEditorPane} ${styles.mealEditorDraft}`}
                 role={narrow ? 'tabpanel' : undefined}
                 aria-labelledby={narrow ? 'meal-draft-tab' : undefined}
                 hidden={narrow && pane !== 'draft'}
               >
                 <section aria-labelledby="meal-identity-heading">
-                  <div className="meal-editor-section-title">
+                  <div className={styles.mealEditorSectionTitle}>
                     <Typography id="meal-identity-heading" component="h3" variant="h5">
                       Your meal
                     </Typography>
-                    <Chip size="small" label={foodCount} className="meal-editor-count" />
+                    <Chip size="small" label={foodCount} className={styles.mealEditorCount} />
                   </div>
                   <TextField
                     label="Meal name"
@@ -497,7 +500,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
                     />
                   )}
                 </section>
-                <section aria-label="Meal macro breakdown" className="meal-editor-nutrition">
+                <section aria-label="Meal macro breakdown" className={styles.mealEditorNutrition}>
                   <MacroBalance values={nutrition} />
                   <NutrientFooter values={nutrition} label="Additional meal nutrients" />
                 </section>
@@ -508,10 +511,13 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
                   onPortionChange={changePortion}
                   onRemove={removeItem}
                 />
-                <section aria-label="Date, notes and AI adjustments" className="meal-editor-tools">
-                  <div className="meal-editor-tool-actions">
+                <section
+                  aria-label="Date, notes and AI adjustments"
+                  className={styles.mealEditorTools}
+                >
+                  <div className={styles.mealEditorToolActions}>
                     <Button
-                      className="meal-editor-disclosure"
+                      className={styles.mealEditorDisclosure}
                       aria-label="Date & notes"
                       aria-expanded={dateNotesOpen}
                       aria-controls="meal-date-notes"
@@ -520,18 +526,18 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
                     >
                       Date &amp; notes
                       {entryDate ? (
-                        <time dateTime={entryDate} className="meal-editor-tool-date">
+                        <time dateTime={entryDate} className={styles.mealEditorToolDate}>
                           {new Date(`${entryDate}T12:00:00`).toLocaleDateString(undefined, {
                             month: 'short',
                             day: 'numeric',
                           })}
                         </time>
                       ) : (
-                        <span className="meal-editor-tool-date">Date required</span>
+                        <span className={styles.mealEditorToolDate}>Date required</span>
                       )}
                     </Button>
                     <Button
-                      className="meal-editor-disclosure"
+                      className={styles.mealEditorDisclosure}
                       startIcon={<AutoAwesomeIcon />}
                       aria-expanded={aiOpen}
                       aria-controls="meal-ai-adjustment"
@@ -621,7 +627,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
           )}
         </DialogContent>
         {lastRemoval && (
-          <div className="meal-removal-notice">
+          <div className={styles.mealRemovalNotice}>
             <Typography component="span" variant="body2" role="status">
               {lastRemoval.item.name} removed
             </Typography>
@@ -635,9 +641,9 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
             {error}
           </Alert>
         )}
-        <DialogActions className="meal-editor-footer" disableSpacing>
+        <DialogActions className={styles.mealEditorFooter} disableSpacing>
           {!isEstimateStep && (
-            <Box className="meal-editor-total">
+            <Box className={styles.mealEditorTotal}>
               <Typography variant="body2" className="numeric-data" sx={{ fontWeight: 750 }}>
                 {formatWholeNutritionAmount(nutrition.calories)} kcal
               </Typography>

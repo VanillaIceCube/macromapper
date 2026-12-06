@@ -22,10 +22,10 @@ async function requestMeal(path, options, failureMessage, networkMessage = failu
   return response;
 }
 
-export async function fetchDailyDiary(date) {
+export async function fetchDailyDiary(date, signal) {
   const response = await requestMeal(
     `/api/meals/daily/?date=${encodeURIComponent(date)}`,
-    undefined,
+    { signal },
     'Could not load this day.',
     'Could not load this day. Please try again.',
   );
