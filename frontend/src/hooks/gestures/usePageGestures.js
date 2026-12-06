@@ -2,11 +2,11 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 
 const MOBILE_MAX_WIDTH = 768;
 const BROWSER_EDGE_PX = 24;
-const INTENT_DISTANCE_PX = 12;
-const DIRECTION_RATIO = 1.5;
-const DRAWER_SWIPE_PX = 72;
-export const REFRESH_PULL_PX = 84;
-const IDLE_PULL = { pullDistance: 0, refreshReady: false };
+const INTENT_DISTANCE_PX = 6;
+const DIRECTION_DECISION_PX = 24;
+const DIRECTION_RATIO = 1.35;
+const DRAWER_SWIPE_PX = 60;
+export const REFRESH_PULL_PX = 56;
 
 const BLOCKED_START = [
   'a[href]',
@@ -24,7 +24,6 @@ const BLOCKED_START = [
   '[role="menu"]',
   '[role="slider"]',
   '[role="switch"]',
-  '[data-page-gestures-ignore]',
 ].join(',');
 
 function isMobileTouchViewport() {
@@ -58,13 +57,16 @@ export function usePageGestures({
   const gestureRef = useRef(null);
   const touchRef = useRef(null);
   const refreshingRef = useRef(false);
-  const [pull, setPull] = useState(IDLE_PULL);
+  const [pullPhase, setPullPhase] = useState('idle');
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const clearTouch = useCallback(() => {
     const gesture = touchRef.current;
     touchRef.current = null;
-    setPull(IDLE_PULL);
+    if (gesture?.action === 'refresh') {
+      gesture.surface.style.removeProperty('--page-pull-progress');
+      setPullPhase('idle');
+    }
     return gesture;
   }, []);
 
@@ -78,6 +80,7 @@ export function usePageGestures({
     const target = event.target;
     if (!enabled || !surface?.contains(target) || !isMobileTouchViewport()) return;
     if (event.defaultPrevented || event.touches.length !== 1) return;
+    if (target.closest?.('[data-page-gestures-ignore]')) return;
     const blocked = target.closest?.(BLOCKED_START);
     if (blocked && !blocked.hasAttribute('data-page-gesture-start')) return;
 
@@ -90,6 +93,7 @@ export function usePageGestures({
       Boolean(onRefresh) && refreshEnabled && !refreshingRef.current && !scrolledDown;
     if (canOpenDrawer || canRefresh) {
       touchRef.current = {
+        surface,
         x: touch.clientX,
         y: touch.clientY,
         id: touch.identifier,
@@ -108,6 +112,7 @@ export function usePageGestures({
     if (
       !enabled ||
       event.defaultPrevented ||
+      !event.cancelable ||
       event.touches.length !== 1 ||
       touch.identifier !== gesture.id
     ) {
@@ -119,32 +124,37 @@ export function usePageGestures({
     const leftwardDistance = -x;
 
     if (!gesture.action) {
-      if (Math.hypot(x, y) < INTENT_DISTANCE_PX) return;
-      if (gesture.canOpenDrawer && leftwardDistance >= Math.abs(y) * DIRECTION_RATIO) {
+      const distance = Math.max(Math.abs(x), Math.abs(y));
+      if (distance < INTENT_DISTANCE_PX) return;
+      const horizontal = Math.abs(x) >= Math.abs(y) * DIRECTION_RATIO;
+      const vertical = Math.abs(y) >= Math.abs(x) * DIRECTION_RATIO;
+      if (gesture.canOpenDrawer && horizontal && leftwardDistance > 0) {
         gesture.action = 'drawer';
-      } else if (gesture.canRefresh && y >= Math.abs(x) * DIRECTION_RATIO) {
+      } else if (gesture.canRefresh && vertical && y > 0) {
         gesture.action = 'refresh';
       } else {
-        cancelTouch();
+        // A small diagonal start can resolve into a clear direction on the next move.
+        if (horizontal || vertical || distance >= DIRECTION_DECISION_PX) cancelTouch();
         return;
       }
     }
 
     const pulling = gesture.action === 'refresh';
-    if (!event.cancelable || (pulling && window.scrollY > 0)) {
+    if (pulling && window.scrollY > 0) {
       cancelTouch();
       return;
     }
 
     event.preventDefault();
     if (pulling) {
-      const distance = Math.min(Math.max(y, 0), REFRESH_PULL_PX);
-      gesture.ready = distance === REFRESH_PULL_PX && y >= Math.abs(x) * DIRECTION_RATIO;
-      setPull({ pullDistance: distance, refreshReady: gesture.ready });
+      const progress = Math.min(Math.max(y / REFRESH_PULL_PX, 0), 1);
+      gesture.ready = progress === 1 && y >= Math.abs(x);
+      // Keep per-move updates out of React so boards and meal charts can stay still.
+      gesture.surface.style.setProperty('--page-pull-progress', String(progress));
+      setPullPhase(gesture.ready ? 'ready' : progress > 0 ? 'pulling' : 'idle');
     } else {
       drawerGestureRef?.current?.reveal(Math.max(0, leftwardDistance));
-      gesture.ready =
-        leftwardDistance >= DRAWER_SWIPE_PX && leftwardDistance >= Math.abs(y) * DIRECTION_RATIO;
+      gesture.ready = leftwardDistance >= DRAWER_SWIPE_PX && leftwardDistance >= Math.abs(y);
     }
   });
 
@@ -225,5 +235,10 @@ export function usePageGestures({
     };
   }, [active, cancelTouch, drawerGestureRef]);
 
-  return { gestureRef, ...pull, isRefreshing };
+  return {
+    gestureRef,
+    isPulling: pullPhase !== 'idle',
+    refreshReady: pullPhase === 'ready',
+    isRefreshing,
+  };
 }

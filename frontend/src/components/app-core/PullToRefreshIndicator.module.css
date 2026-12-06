@@ -1,31 +1,49 @@
 .indicator {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  overflow: hidden;
-  transition: height 180ms ease-out;
+  position: relative;
+  z-index: 1;
+  height: 0;
+  pointer-events: none;
 }
 
-.indicator[data-pulling] {
+.badge {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  display: grid;
+  width: 34px;
+  height: 34px;
+  place-items: center;
+  border-radius: 50%;
+  color: var(--surface-text);
+  background: var(--surface-background);
+  box-shadow: 0 1px 5px rgb(0 0 0 / 24%);
+  opacity: min(calc(var(--page-pull-progress, 0) * 4), 1);
+  transform: translate3d(-50%, calc(var(--page-pull-progress, 0) * 32px - 12px), 0);
+  transition:
+    opacity 160ms ease-out,
+    transform 160ms ease-out;
+}
+
+.indicator[data-pulling] .badge {
   transition: none;
 }
 
-.icon:global(.MuiSvgIcon-root) {
-  flex-shrink: 0;
-  color: var(--surface-text);
-  font-size: 28px;
-  transform: rotate(var(--pull-rotation));
-}
-
-.indicator[data-ready] .icon {
+.indicator[data-ready] .badge {
   outline: 2px solid currentColor;
   outline-offset: -2px;
-  border-radius: 50%;
 }
 
-.icon[data-spinning] {
-  animation: spin 1400ms linear infinite;
+.indicator[data-refreshing] .badge {
+  --page-pull-progress: 1;
+}
+
+.icon:global(.MuiSvgIcon-root) {
+  font-size: 24px;
+  transform: rotate(calc(var(--page-pull-progress, 0) * 270deg));
+}
+
+.indicator[data-refreshing] .icon {
+  animation: spin 850ms linear infinite;
 }
 
 @keyframes spin {
@@ -38,12 +56,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .indicator {
+  .badge {
     transition: none;
   }
 
   .icon:global(.MuiSvgIcon-root) {
     transform: none;
+  }
+
+  .indicator[data-refreshing] .icon {
     animation: none;
   }
 }
