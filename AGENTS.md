@@ -60,7 +60,7 @@ Before implementing new behavior, check Context7 for the framework or library th
 - Keep paid estimation behind the app’s scopes and durable reservation. Preserve one-use approvals for removals, request receipts, and atomic publication. Mock provider calls in tests. [MCP contract](backend/apps/mcp/README.md)
 - Preserve app-owned credentials, the exact trusted proxy, and independent deployment. Local and production meal estimation use separate credentials from the GitHub reviewers.
 - Start shared MCP framework changes in FullStackTemplate and verify adoption in each affected app. Use the [shared rollout policy](docs/MAINTENANCE.md#scope-and-ownership).
-- Change shared release code in Infrastructure, then synchronize the pinned revision in `deploy/production/app.json`. Promote an exact reviewed source through the existing owner-authorized release process. Keep host operations separate. Use disposable infrastructure for tests.
+- Change shared release code in Infrastructure, then synchronize the shared files and verify them against Infrastructure's `main`. Promote an exact reviewed source through the existing owner-authorized release process. Keep host operations separate. Use disposable infrastructure for tests.
 
 ## 📁 Where to work
 

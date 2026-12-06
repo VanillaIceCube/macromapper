@@ -1,9 +1,5 @@
 {
   "contract_version": 1,
-  "shared_source": {
-    "repository": "VanillaIceCube/infrastructure",
-    "commit": "51a48938ab24c11c4fe14a6e8d1becfce9936595"
-  },
   "app": "macromapper",
   "domain": "macromapper.judeandrewalaba.com",
   "services": {
