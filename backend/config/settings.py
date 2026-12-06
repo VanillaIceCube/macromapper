@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     "apps.estimates",
     "apps.meals",
     "apps.notifications",
+    "django_tasks_db",
     "apps.feedback",
     "apps.settings",
 ]
@@ -95,6 +96,13 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
 }
 
+
+TASKS = {
+    "default": {
+        "BACKEND": "django_tasks_db.DatabaseBackend",
+        "QUEUES": ["default", "feedback"],
+    }
+}
 
 FEEDBACK_ENABLED = (os.getenv("DJANGO_FEEDBACK_ENABLED") or "1") == "1"
 FEEDBACK_PUBLIC_ENABLED = os.getenv("DJANGO_FEEDBACK_PUBLIC_ENABLED", "0") == "1"
