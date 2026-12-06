@@ -4,6 +4,7 @@ import { playwright } from '@vitest/browser-playwright';
 
 const phoneTestFiles = [
   'src/components/app-core/Calendar.test.jsx',
+  'src/components/app-core/FeedbackEntry.test.jsx',
   'src/components/diary/DiaryDatePicker.test.jsx',
   'src/components/diary/DiaryMealCard.test.jsx',
   'src/pages/connections/Connections.test.jsx',
@@ -15,7 +16,11 @@ export default defineConfig(({ mode }) => ({
     mode === 'phone'
       ? {
           entries: phoneTestFiles,
-          include: ['@testing-library/react', '@testing-library/user-event'],
+          include: [
+            '@testing-library/react',
+            '@testing-library/user-event',
+            '@mui/icons-material/ChatBubbleOutlineOutlined',
+          ],
         }
       : undefined,
   server: {

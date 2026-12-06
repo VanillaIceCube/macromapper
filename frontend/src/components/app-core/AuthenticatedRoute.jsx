@@ -7,8 +7,7 @@ export default function AuthenticatedRoute({ children }) {
   const location = useLocation();
   const session = useSession();
   if (!session.accessToken) {
-    const returnTo =
-      import.meta.env.VITE_MCP_ENABLED === '1' ? `${location.pathname}${location.search}` : null;
+    const returnTo = `${location.pathname}${location.search}`;
     return <Navigate to={loginPath(returnTo)} replace />;
   }
   return <Fragment key={session.version}>{children}</Fragment>;

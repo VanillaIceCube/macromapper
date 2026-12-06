@@ -1,9 +1,5 @@
 {
   "contract_version": 1,
-  "shared_source": {
-    "repository": "VanillaIceCube/infrastructure",
-    "commit": "51a48938ab24c11c4fe14a6e8d1becfce9936595"
-  },
   "app": "macromapper",
   "domain": "macromapper.judeandrewalaba.com",
   "services": {
@@ -16,7 +12,8 @@
   },
   "database": {
     "filename": "db.sqlite3",
-    "target": "/backend/db.sqlite3"
+    "directory": "sqlite",
+    "target": "/data/db.sqlite3"
   },
   "egress": "macromapper_default",
   "backend_networks": [
@@ -28,7 +25,9 @@
     "macromapper_default"
   ],
   "backend_addresses": {},
-  "backend_required_env": ["DJANGO_TRUSTED_PROXY_IPS=172.20.0.3"],
+  "backend_required_env": [
+    "DJANGO_TRUSTED_PROXY_IPS=172.20.0.3"
+  ],
   "frontend_port_bindings": [
     []
   ],
@@ -75,18 +74,27 @@
       "DJANGO_EMAIL_HOST_USER": "resend",
       "DJANGO_EMAIL_TIMEOUT": "10",
       "OPENAI_MEAL_ESTIMATION_MODEL": "gpt-5.6-luna",
-      "OPENAI_MEAL_ESTIMATION_TIMEOUT": "110"
+      "OPENAI_MEAL_ESTIMATION_TIMEOUT": "110",
+      "DJANGO_FEEDBACK_PUBLIC_ENABLED": "0",
+      "DJANGO_FEEDBACK_APP_VERSION": "",
+      "CLERK_KENT_APP_ID": "",
+      "CLERK_KENT_PRIVATE_KEY_JSON": "",
+      "FEEDBACK_TRIAGE_ENABLED": "0",
+      "FEEDBACK_TRIAGE_MODEL": "",
+      "FEEDBACK_SEARCH_REPOS": "",
+      "CLERK_KENT_OPENAI_API_KEY": ""
     },
     "fixed": {
       "DJANGO_DEBUG": "0",
       "DJANGO_MCP_ENABLED": "1",
-      "DJANGO_SQLITE_PATH": "/backend/db.sqlite3",
+      "DJANGO_SQLITE_PATH": "/data/db.sqlite3",
       "DJANGO_ALLOWED_HOSTS": "macromapper.judeandrewalaba.com",
       "DJANGO_CORS_ALLOWED_ORIGINS": "https://macromapper.judeandrewalaba.com",
       "DJANGO_CSRF_TRUSTED_ORIGINS": "https://macromapper.judeandrewalaba.com",
       "DJANGO_FRONTEND_BASE_URL": "https://macromapper.judeandrewalaba.com",
       "DJANGO_MCP_BASE_URL": "https://macromapper.judeandrewalaba.com",
-      "DJANGO_TRUSTED_PROXY_IPS": "172.20.0.3"
+      "DJANGO_TRUSTED_PROXY_IPS": "172.20.0.3",
+      "DJANGO_FEEDBACK_REPOSITORY": "VanillaIceCube/macromapper"
     }
   },
   "readiness": {

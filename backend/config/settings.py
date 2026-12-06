@@ -1,3 +1,4 @@
+import json
 import math
 import os
 from pathlib import Path
@@ -54,6 +55,8 @@ INSTALLED_APPS = [
     "apps.estimates",
     "apps.meals",
     "apps.notifications",
+    "django_tasks_db",
+    "apps.feedback",
     "apps.settings",
 ]
 
@@ -93,6 +96,37 @@ REST_FRAMEWORK = {
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
 }
 
+
+TASKS = {
+    "default": {
+        "BACKEND": "django_tasks_db.DatabaseBackend",
+        "QUEUES": ["default", "feedback"],
+    }
+}
+
+FEEDBACK_ENABLED = (os.getenv("DJANGO_FEEDBACK_ENABLED") or "1") == "1"
+FEEDBACK_PUBLIC_ENABLED = os.getenv("DJANGO_FEEDBACK_PUBLIC_ENABLED", "0") == "1"
+FEEDBACK_APP_NAME = "MacroMapper"
+FEEDBACK_GITHUB_APP_ID = os.getenv("CLERK_KENT_APP_ID", "")
+FEEDBACK_GITHUB_PRIVATE_KEY = os.getenv("CLERK_KENT_PRIVATE_KEY", "").replace(
+    "\\n", "\n"
+)
+# The release builder encodes the multiline PEM as a single JSON string.
+if os.getenv("CLERK_KENT_PRIVATE_KEY_JSON"):
+    FEEDBACK_GITHUB_PRIVATE_KEY = json.loads(os.environ["CLERK_KENT_PRIVATE_KEY_JSON"])
+FEEDBACK_TRIAGE_ENABLED = os.getenv("FEEDBACK_TRIAGE_ENABLED", "0") == "1"
+FEEDBACK_TRIAGE_MODEL = os.getenv("FEEDBACK_TRIAGE_MODEL") or "gpt-6-luna"
+FEEDBACK_TRIAGE_API_KEY = os.getenv("CLERK_KENT_OPENAI_API_KEY", "")
+FEEDBACK_SEARCH_REPOS = [
+    slug.strip().lower()
+    for slug in (
+        os.getenv("FEEDBACK_SEARCH_REPOS")
+        or "notoli,macromapper,fullstack-template,infrastructure,agent-hub"
+    ).split(",")
+]
+FEEDBACK_GITHUB_BOT = "clerk-kent-bookkeeper[bot]"
+FEEDBACK_APP_VERSION = os.getenv("DJANGO_FEEDBACK_APP_VERSION", "")[:64]
+FEEDBACK_REPOSITORY = os.getenv("DJANGO_FEEDBACK_REPOSITORY", "").strip()
 
 ROOT_URLCONF = "config.urls"
 
@@ -210,11 +244,13 @@ TRUSTED_PROXY_IPS = [
     if address.strip()
 ]
 MCP_CONSENT_SALT = "macromapper.mcp.consent"
+MCP_FEEDBACK_SCOPE = "macromapper:feedback"
 MCP_REQUIRED_SCOPES = ["macromapper:read"]
 MCP_ACTION_APPROVAL_HANDLER = "apps.mcp.tools.services.action_approval"
 OAUTH2_PROVIDER = oauth_settings(
     base_url=MCP_BASE_URL,
     scopes={
+        MCP_FEEDBACK_SCOPE: "Post your feedback publicly on GitHub Issues",
         "macromapper:read": "Read your meals, proposals, notifications and accessible foods",
         "macromapper:write": "Make additions and edits directly, including item replacements; archiving and permanent deletion require your separate approval in MacroMapper",
         "macromapper:settings": "Read and update your MacroMapper account settings",

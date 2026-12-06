@@ -11,6 +11,7 @@ Start at the project URL configuration to trace a request to its Django app. The
 | Account registration, login or password recovery | [Authentication](apps/authentication/) |
 | Per-account settings | [Settings](apps/settings/) serves authenticated `GET` and `PATCH /api/settings/`. An empty object represents the current preferences. |
 | Recipient notifications | [Notifications](apps/notifications/) |
+| Public feedback publishing, private historical reports and staff review | [Feedback app](apps/feedback/) · [Setup and review](../docs/FEEDBACK.md) |
 | Runtime settings and mail | [Django settings](config/settings.py) |
 | Catalog, meal estimates or diary entries | [Foods](apps/foods/), [estimates](apps/estimates/) and [meals](apps/meals/) |
 

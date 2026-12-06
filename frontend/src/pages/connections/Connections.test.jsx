@@ -63,7 +63,6 @@ function renderFlow(route = `/connections/authorize${query}`) {
 }
 
 beforeEach(() => {
-  vi.stubEnv('VITE_MCP_ENABLED', '1');
   vi.clearAllMocks();
   sessionStorage.clear();
   sessionStorage.setItem('accessToken', 'JWT');
@@ -193,8 +192,6 @@ test('failed revocation keeps the connection visible', async () => {
   expect(await screen.findByRole('alert')).toHaveTextContent('Network error');
   expect(screen.getByText('ChatGPT')).toBeInTheDocument();
 });
-
-afterEach(() => vi.unstubAllEnvs());
 
 test.each(['account change', 'unmount'])(
   'does not follow an old consent decision after %s',

@@ -29,11 +29,13 @@ uv run --locked python manage.py migrate
 uv run --locked uvicorn config.asgi:application --port 8000 --no-proxy-headers
 ```
 
-Set `DJANGO_FRONTEND_BASE_URL` to the browser origin and start Vite with `VITE_MCP_ENABLED=1`. In production this app enables both profiles. Register the public OAuth client with its exact HTTPS callback before testing a real connection. [Client setup](#chatgpt) · [Deployment and readiness](../../../deploy/README.md#production-mcp)
+Set `DJANGO_FRONTEND_BASE_URL` to the browser origin. The frontend reads this backend’s public OAuth resource metadata to discover whether MCP is enabled. The production profile enables MCP. Register the public OAuth client with its exact HTTPS callback before testing a real connection. [Client setup](#chatgpt) · [Deployment and readiness](../../../deploy/README.md#production-mcp)
 
 <a id="application-tools"></a>
 
 ## 🧰 Application tools
+
+`get_feedback_board` uses the baseline grant to return the configured public GitHub board. When publishing is disabled, its repository and URL are null. To use `post_feedback`, grant `macromapper:feedback` and confirm the user wants the exact description posted publicly. Pass the discovered repository, kind, description and a new submission UUID. Reuse the same UUID and arguments on retry. The tool returns the issue number and URL. Both the form and MCP share a ten-submission hourly limit per account.
 
 The tool registry validates inputs, rechecks the caller’s OAuth grant and calls the same actor-scoped services as the REST API. It returns bounded results and records mutations so a retry can recover the first outcome. [Tool registry](tools/server.py) · [Permissions](tools/permissions.py) · [Backend nutrition rules](../../README.md#-nutrition-rules)
 
@@ -68,7 +70,7 @@ Paid work reserves the request before contacting the provider and releases datab
 
 ### Available capabilities
 
-The registry exposes 18 tools covering 20 closed mutation actions. Use
+The registry exposes 20 tools covering 20 closed mutation actions. Use
 `food_item_id` for catalog food references in meal items and composite components.
 Call `operation_schema(action)` before a change to get allowed fields, required
 values, bounds, scopes, `execution_tool`, `requires_confirmation` and the compatibility
@@ -226,7 +228,7 @@ Verify the saved client and callback in Django admin, including after a duplicat
 
 ### Connect and choose permissions
 
-The shipped manifest requests only `macromapper:read`. To offer edits, add `macromapper:write` to `baseScopes`. Account settings require the optional `macromapper:settings` scope. Paid estimates also require `macromapper:estimate`. Update the listing to describe the added capabilities and obtain fresh consent. Refreshing a token cannot expand its scopes. [Client manifest](chatgpt/mcp.json) · [Actions requiring app approval](#available-capabilities)
+The shipped manifest requests `macromapper:read` and `macromapper:feedback`. To offer edits, add `macromapper:write` to `baseScopes`. Account settings require the optional `macromapper:settings` scope. Paid estimates also require `macromapper:estimate`. Update the listing to describe the added capabilities and obtain fresh consent. Refreshing a token cannot expand its scopes. [Client manifest](chatgpt/mcp.json) · [Actions requiring app approval](#available-capabilities)
 
 Sign in with the MacroMapper account and review each requested permission at `/connections/authorize`. Use **Connected Apps** in the profile menu (`/connections`) to revoke the grant.
 

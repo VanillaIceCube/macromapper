@@ -40,7 +40,7 @@
     "start": "vite",
     "build": "npm run lint:strict && vite build",
     "test": "vitest run",
-    "test:browser": "vitest run --mode phone -t \"phone calendar|phone meal card|phone connections\"",
+    "test:browser": "vitest run --mode phone -t \"phone calendar|phone meal card|phone connections|feedback dialog layout\"",
     "test:watch": "vitest",
     "lint": "eslint \"src/**/*.{js,jsx}\"",
     "lint:fix": "eslint \"src/**/*.{js,jsx}\" --fix",

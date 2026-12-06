@@ -27,6 +27,8 @@ Pages and components import calculations from the public `index.js` of each doma
 
 ## 💻 Local development
 
+The signed-in drawer includes an explicitly public GitHub feedback form when enabled. See the [configuration and staff review guide](../docs/FEEDBACK.md).
+
 Use Node.js 24.15+ within 24.x or Node.js 26.x, matching `package.json`.
 From the repository root:
 
@@ -42,7 +44,7 @@ Vite listens on local port 3000. The Docker profile also sets the application ho
 
 `VITE_API_BASE_URL` sets the API origin. An unset value in native development uses `http://localhost:8000`. An explicitly empty value uses the page’s origin. Development Compose sets it at runtime. Production Docker builds compile an empty value into `dist/`. Treat all Vite variables as public.
 
-Set `VITE_MCP_ENABLED=1` to show Connected Apps and the consent routes. Match `DJANGO_MCP_ENABLED` on the backend. Local Compose sets both from the backend flag. With direct npm development, set the frontend flag before starting Vite. The production image enables it by default.
+The browser checks Django’s public OAuth resource metadata to discover MCP. Set `DJANGO_MCP_ENABLED=1` on the backend and restart it to enable live connections and consent routes.
 
 Vite’s `base` sets the router and asset prefix independently of the API origin. Production serves the app at the domain root. Nginx serves deep links through the SPA fallback. A subdirectory deployment also needs matching server and API routes. The API location has a longer read timeout for estimates. [Frontend Nginx routes](docker/nginx.conf)
 

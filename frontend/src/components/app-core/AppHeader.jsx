@@ -1,3 +1,4 @@
+import { McpAvailabilityContext } from './McpAvailability';
 import useSession from '../../hooks/authentication/useSession';
 import AccountCircle from '@mui/icons-material/AccountCircle';
 import MenuIcon from '@mui/icons-material/Menu';
@@ -13,7 +14,7 @@ import {
   Toolbar,
   Typography,
 } from '@mui/material';
-import { useState } from 'react';
+import { use, useState } from 'react';
 import { Link as RouterLink, useLocation } from 'react-router';
 import { logout } from '../../services/http/requestClient';
 import NotificationsMenu from './NotificationsMenu';
@@ -21,6 +22,7 @@ import NotificationsMenu from './NotificationsMenu';
 const AUTH_PATHS = ['/login', '/register', '/forgot-password', '/reset-password'];
 
 export default function AppHeader({ title, titleComponent = 'h1', setDrawerOpen }) {
+  const connectionsEnabled = use(McpAvailabilityContext) === 'enabled';
   const location = useLocation();
   const [profileAnchorEl, setProfileAnchorEl] = useState(null);
   const session = useSession();
@@ -128,7 +130,7 @@ export default function AppHeader({ title, titleComponent = 'h1', setDrawerOpen 
               variant="middle"
               sx={{ my: 0.25, mx: 1, borderColor: 'var(--atlas-border)' }}
             />
-            {import.meta.env.VITE_MCP_ENABLED === '1' && (
+            {connectionsEnabled && (
               <MenuItem
                 component={RouterLink}
                 to="/connections"

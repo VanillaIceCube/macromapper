@@ -1,3 +1,4 @@
+import { McpAvailabilityContext } from './McpAvailability';
 vi.mock('@mui/material', async () => await vi.importActual('@mui/material'));
 import { Route, Routes } from 'react-router';
 import { screen, waitFor } from '@testing-library/react';
@@ -44,23 +45,24 @@ describe('AppHeader', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.unstubAllEnvs();
     sessionStorage.clear();
     fetchNotifications.mockResolvedValue(Response.json([]));
   });
 
-  test.each(['0', '1'])('shows connected apps only for enabled MCP (%s)', async (enabled) => {
-    vi.stubEnv('VITE_MCP_ENABLED', enabled);
+  test.each([false, true])('shows connected apps only for enabled MCP (%s)', async (enabled) => {
     const user = userEvent.setup();
-    renderWithProviders(<AppHeader title="MacroMapper" setDrawerOpen={setDrawerOpen} />);
+    renderWithProviders(
+      <McpAvailabilityContext value={enabled ? 'enabled' : 'disabled'}>
+        <AppHeader title="MacroMapper" setDrawerOpen={setDrawerOpen} />
+      </McpAvailabilityContext>,
+    );
     await user.click(screen.getByLabelText('user profile'));
-    if (enabled === '1') {
+    if (enabled) {
       await user.click(screen.getByText('Connected Apps'));
       expect(screen.queryByText('Logout')).not.toBeInTheDocument();
     } else {
       expect(screen.queryByText('Connected Apps')).not.toBeInTheDocument();
     }
-    vi.unstubAllEnvs();
   });
 
   test.each(['/login', '/register', '/forgot-password', '/reset-password'])(
@@ -121,11 +123,17 @@ describe('AppHeader navigation', () => {
   test.each(['click', 'keyboard'])(
     'Connected Apps supports %s navigation through its real link',
     async (activation) => {
-      vi.stubEnv('VITE_MCP_ENABLED', '1');
       const user = userEvent.setup();
       renderWithProviders(
         <Routes>
-          <Route path="/" element={<AppHeader title="Application" setDrawerOpen={vi.fn()} />} />
+          <Route
+            path="/"
+            element={
+              <McpAvailabilityContext value="enabled">
+                <AppHeader title="Application" setDrawerOpen={vi.fn()} />
+              </McpAvailabilityContext>
+            }
+          />
           <Route path="/connections" element={<h1>Connected Apps destination</h1>} />
         </Routes>,
       );
@@ -143,5 +151,4 @@ describe('AppHeader navigation', () => {
       ).toBeVisible();
     },
   );
-  afterEach(() => vi.unstubAllEnvs());
 });
