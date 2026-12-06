@@ -1,5 +1,5 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
-import { usePageGestures } from './usePageGestures';
+import { REFRESH_PULL_PX, usePageGestures } from './usePageGestures';
 function setTouchViewport({ width = 375, maxTouchPoints = 1, scrollY = 0 } = {}) {
   Object.defineProperty(window, 'innerWidth', {
     configurable: true,
@@ -39,7 +39,7 @@ function touchEvent(type, { target = screen.getByTestId('gesture-surface'), x = 
   return event;
 }
 function PullHarness({ enabled = true, active = true, onRefresh, onOpenDrawer, drawerGestureRef }) {
-  const { gestureRef, isRefreshing, pullDistance, refreshReady } = usePageGestures({
+  const { gestureRef, isRefreshing, isPulling, refreshReady } = usePageGestures({
     enabled,
     active,
     onRefresh,
@@ -48,7 +48,7 @@ function PullHarness({ enabled = true, active = true, onRefresh, onOpenDrawer, d
   });
   return (
     <div ref={gestureRef} data-testid="gesture-surface">
-      <span data-testid="distance">{pullDistance}</span>
+      <span data-testid="pulling">{isPulling ? 'pulling' : 'idle'}</span>
       <span data-testid="ready">{refreshReady ? 'ready' : 'idle'}</span>
       <span data-testid="refreshing">{isRefreshing ? 'refreshing' : 'idle'}</span>
       <input aria-label="name" />
@@ -74,7 +74,10 @@ describe('usePageGestures', () => {
     render(<PullHarness onRefresh={onRefresh} />);
     act(() => pull('touchcancel'));
     expect(onRefresh).not.toHaveBeenCalled();
-    expect(screen.getByTestId('distance')).toHaveTextContent('0');
+    expect(screen.getByTestId('pulling')).toHaveTextContent('idle');
+    expect(
+      screen.getByTestId('gesture-surface').style.getPropertyValue('--page-pull-progress'),
+    ).toBe('');
   });
 
   test.each(['reject', 'throw'])(
@@ -106,7 +109,7 @@ describe('usePageGestures', () => {
       pull();
     });
     expect(onRefresh).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('distance')).toHaveTextContent('0');
+    expect(screen.getByTestId('pulling')).toHaveTextContent('idle');
     await act(async () => resolve());
   });
 
@@ -150,7 +153,7 @@ describe('usePageGestures', () => {
   test('leaves regular scrolling in a nested scroller alone', () => {
     const onRefresh = vi.fn();
     render(<PullHarness onRefresh={onRefresh} />);
-    const target = screen.getByTestId('distance');
+    const target = screen.getByTestId('pulling');
     target.scrollTop = 10;
     const move = touchEvent('touchmove', { target, y: 90 });
     act(() => {
@@ -174,7 +177,7 @@ describe('usePageGestures', () => {
     view.rerender(<PullHarness enabled={false} onRefresh={onRefresh} />);
     act(() => window.dispatchEvent(touchEvent('touchend')));
     expect(onRefresh).not.toHaveBeenCalled();
-    expect(screen.getByTestId('distance')).toHaveTextContent('0');
+    expect(screen.getByTestId('pulling')).toHaveTextContent('idle');
     expect(document.documentElement.style.overscrollBehaviorY).toBe('none');
     view.unmount();
     expect(document.documentElement.style.overscrollBehaviorY).toBe(previous);
@@ -201,7 +204,7 @@ describe('usePageGestures', () => {
       );
       window.dispatchEvent(touchEvent('touchend'));
     });
-    expect(screen.getByTestId('distance')).toHaveTextContent('0');
+    expect(screen.getByTestId('pulling')).toHaveTextContent('idle');
     expect(onRefresh).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('refreshing')).toHaveTextContent('refreshing');
     await act(async () => {
@@ -274,9 +277,9 @@ describe('usePageGestures', () => {
   });
 
   test.each([
-    [83, false],
-    [84, true],
-    [85, true],
+    [REFRESH_PULL_PX - 1, false],
+    [REFRESH_PULL_PX, true],
+    [REFRESH_PULL_PX + 1, true],
   ])(
     'a pull of %i CSS pixels uses the same decision for readiness and release',
     async (y, ready) => {
@@ -300,10 +303,35 @@ describe('usePageGestures', () => {
       window.dispatchEvent(touchEvent('touchmove', { y: 90 }));
     });
     expect(screen.getByTestId('ready')).toHaveTextContent('ready');
-    act(() => window.dispatchEvent(touchEvent('touchmove', { y: 83 })));
+    act(() => window.dispatchEvent(touchEvent('touchmove', { y: REFRESH_PULL_PX - 1 })));
     expect(screen.getByTestId('ready')).toHaveTextContent('idle');
     act(() => window.dispatchEvent(touchEvent('touchend')));
     expect(onRefresh).not.toHaveBeenCalled();
+  });
+
+  test('tracks early movement and lets a small diagonal start resolve into a pull', async () => {
+    const onRefresh = vi.fn();
+    const onOpenDrawer = vi.fn();
+    render(<PullHarness onRefresh={onRefresh} onOpenDrawer={onOpenDrawer} />);
+    const uncertainMove = touchEvent('touchmove', { x: 91, y: 9 });
+    const pullMove = touchEvent('touchmove', { x: 90, y: 14 });
+    act(() => {
+      window.dispatchEvent(touchEvent('touchstart'));
+      window.dispatchEvent(uncertainMove);
+      window.dispatchEvent(pullMove);
+    });
+    expect(uncertainMove.preventDefault).not.toHaveBeenCalled();
+    expect(pullMove.preventDefault).toHaveBeenCalledOnce();
+    expect(screen.getByTestId('pulling')).toHaveTextContent('pulling');
+    expect(
+      screen.getByTestId('gesture-surface').style.getPropertyValue('--page-pull-progress'),
+    ).toBe('0.25');
+    await act(async () => {
+      window.dispatchEvent(touchEvent('touchmove', { x: 90, y: REFRESH_PULL_PX }));
+      window.dispatchEvent(touchEvent('touchend'));
+    });
+    expect(onRefresh).toHaveBeenCalledOnce();
+    expect(onOpenDrawer).not.toHaveBeenCalled();
   });
 
   test.each([
@@ -311,7 +339,8 @@ describe('usePageGestures', () => {
     ['rightward swipe', { x: 100 }, { x: 190, y: 10 }, 0],
     ['diagonal swipe', { x: 190 }, { x: 100, y: 90 }, 0],
     ['swipe from the browser edge', { x: 367 }, { x: 267 }, 0],
-    ['short leftward swipe', { x: 190 }, { x: 119 }, 0],
+    ['short leftward swipe', { x: 190 }, { x: 131 }, 0],
+    ['leftward swipe at the threshold', { x: 190 }, { x: 130 }, 1],
   ])('%s respects the drawer direction and leaves refresh idle', (_name, start, end, openCount) => {
     const onOpenDrawer = vi.fn();
     const onRefresh = vi.fn();
