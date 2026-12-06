@@ -18,6 +18,7 @@ from pydantic import Field, JsonValue
 from apps.mcp.framework.errors import ConnectionPermissionDenied, connection_error
 
 from . import operations, services
+from .feedback import register_feedback_tools
 from .permissions import scopes_for
 from .schemas import ExecutionResult, Result, SettingsChanges
 
@@ -336,4 +337,5 @@ def create_server():
         """Execute one app-approved paid action. This can spend credits and publish shared catalog/proposal data, but never accepts a diary meal. Use both original identifiers to recover its outcome; in-progress or uncertain requests never execute again. Never retry paid work under a new UUID automatically. Follow the host client's consent and safety controls."""
         return await call(services.confirm_change, request_id, confirmation_id, True)
 
+    register_feedback_tools(server)
     return server

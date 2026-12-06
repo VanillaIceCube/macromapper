@@ -24,6 +24,7 @@ Write code that a human maintainer can read, debug, and own. A reviewer should b
 
 - Solve the requested problem at its source. Build for the inputs and callers the project supports today. Leave speculative options, extension points, and unrelated cleanup out of the diff.
 - Keep one implementation of each business rule. Before consolidating paths, trace their callers, permissions, side effects, and failure behavior. Preserve meaningful differences between the sister apps.
+- Trace environment variables through examples, builds, deployment, and runtime readers. Reuse the existing setting and its default for the same decision. Have the UI read backend-owned feature availability from the API. Verify that documented overrides take effect and keep separate switches only when operators need independent control.
 - Remove dead code, unused imports, stale configuration, and obsolete fallbacks that the change exposes. Check references, including registrations and configuration-driven callers, before deleting. Flag uncertain deletions for human review.
 - Validate inputs where they enter the system. Handle failures where recovery is possible and make unexpected failures visible. Preserve authorization, data integrity, concurrency controls, and error details callers rely on.
 
@@ -34,11 +35,13 @@ Write code that a human maintainer can read, debug, and own. A reviewer should b
 
 ### Library Documentation
 
-Use Context7 when working with unfamiliar, version-sensitive, or recently updated libraries and APIs.
+Before implementing new behavior, check Context7 for the framework or library that owns it. Before adding a file, check both the framework convention and the existing module that might already own the change.
 
 - Check the project's installed dependency version first.
 - Consult the official documentation for that version if Context7 is unavailable or its results do not cover the installed version.
-- Prefer native library capabilities over custom implementations.
+- In the backend, prefer Django’s built-in APIs and extension points. Define background jobs with Django Tasks and use a worker appropriate to the deployment.
+- In the web frontend, prefer idiomatic React components, hooks and state, and use Material UI components, theme tokens and supported styling APIs. Check the installed React and Material UI versions in Context7 before introducing a new pattern or abstraction.
+- For React Native work, check the installed React Native version in Context7 and use its platform components and APIs.
 - Avoid deprecated APIs and unnecessary compatibility wrappers.
 - Do not upgrade dependencies solely to match documentation examples.
 - Keep Context7 queries focused on public APIs. Exclude secrets and proprietary code.
@@ -57,7 +60,7 @@ Use Context7 when working with unfamiliar, version-sensitive, or recently update
 - Keep paid estimation behind the app’s scopes and durable reservation. Preserve one-use approvals for removals, request receipts, and atomic publication. Mock provider calls in tests. [MCP contract](backend/apps/mcp/README.md)
 - Preserve app-owned credentials, the exact trusted proxy, and independent deployment. Local and production meal estimation use separate credentials from the GitHub reviewers.
 - Start shared MCP framework changes in FullStackTemplate and verify adoption in each affected app. Use the [shared rollout policy](docs/MAINTENANCE.md#scope-and-ownership).
-- Change shared release code in Infrastructure, then synchronize the pinned revision in `deploy/production/app.json`. Promote an exact reviewed source through the existing owner-authorized release process. Keep host operations separate. Use disposable infrastructure for tests.
+- Change shared release code in Infrastructure, then synchronize the shared files and verify them against Infrastructure's `main`. Promote an exact reviewed source through the existing owner-authorized release process. Keep host operations separate. Use disposable infrastructure for tests.
 
 ## 📁 Where to work
 

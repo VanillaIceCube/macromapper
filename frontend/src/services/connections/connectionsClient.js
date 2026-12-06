@@ -1,6 +1,21 @@
 import { getSessionSnapshot } from '../authentication/sessionState';
-import { apiFetch } from '../http/requestClient';
+import { API_BASE_URL, apiFetch } from '../http/requestClient';
 import { safeReadJson } from '../http/apiResponse';
+
+export async function discoverMcp(signal) {
+  const response = await fetch(API_BASE_URL + '/.well-known/oauth-protected-resource/mcp', {
+    signal,
+    credentials: 'omit',
+    headers: { Accept: 'application/json' },
+    cache: 'no-store',
+  });
+  if (response.status === 404) return 'disabled';
+  if (response.ok && !response.redirected) {
+    const metadata = await response.json();
+    if (typeof metadata?.resource === 'string' && metadata.resource) return 'enabled';
+  }
+  return 'error';
+}
 
 async function request(path, returnTo, body) {
   const response = await apiFetch(path, {

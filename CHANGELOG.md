@@ -2,7 +2,33 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-05
+
+### Added
+
+- Connected MCP clients can open the feedback board and post public GitHub issues with the account owner’s feedback permission.
+
+### Fixed
+
+- The Python release builder now packages Clerk Kent’s signing key directly. Only the release ID goes to the workflow output.
+- Feedback now returns the issue link even if GitHub cannot restore Backlog. Retrying an unchanged report opens the same issue.
+
+### Changed
+
+- Release checks now compare shared deployment files with Infrastructure's `main`. The app manifest no longer needs a commit update. [Release checks](deploy/README.md#release-checks)
+- Public feedback returns its GitHub link immediately. A Django worker handles classification and retries. Production pauses the worker before backing up SQLite and checks for missing credentials before stopping the app. [Feedback setup](docs/FEEDBACK.md#production-release)
+- Feedback routes, serializers and intake tests now live in the feedback app. The MCP feedback tools and their transport test live with the other connector tools. [Backend architecture](docs/ARCHITECTURE.md#backend)
+- The feedback form shows characters remaining below Description starting at 1,500 of 2,000 characters.
+- The Send feedback and Settings icons align with the navigation rows and use the same 20 px size.
+- Clerk Kent classifies each feedback issue and links it to the best matching open ticket when one covers the same work. A standalone report also receives a Type, Priority, Domain and Size.
+- Django controls MCP discovery for the browser. Changing the backend setting takes effect on page reload without rebuilding the frontend. The local Docker example lists editable settings.
+- Configuration reviews now trace environment variables to their readers and check that documented overrides take effect. [Contributor guide](AGENTS.md#simplify-the-change)
+
 ## 2026-12-04
+
+### Added
+
+- Send feedback opens a centered dialog on desktop and phone. Users can choose General Feedback, Bug Report, or Feature Request. A note below Description links to the public Feedback Board on GitHub. Signed-in users can post feedback, open their issue and retry a failed submission with their draft intact. Historical private reports remain available to authorized staff.
 
 ### Changed
 

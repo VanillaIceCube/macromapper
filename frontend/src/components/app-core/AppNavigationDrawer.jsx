@@ -1,5 +1,5 @@
+import NavigationDrawerFooter from './NavigationDrawerFooter';
 import CloseIcon from '@mui/icons-material/Close';
-import SettingsIcon from '@mui/icons-material/Settings';
 import RestaurantMenuIcon from '@mui/icons-material/RestaurantMenu';
 import {
   Box,
@@ -109,29 +109,16 @@ export default function AppNavigationDrawer({ open, setOpen, onOpenSettings }) {
               <ListItemIcon
                 sx={{
                   color: isDiary ? 'var(--atlas-forest)' : 'var(--muted-text)',
-                  minWidth: 40,
+                  minWidth: 38,
                 }}
               >
-                <RestaurantMenuIcon />
+                <RestaurantMenuIcon fontSize="small" />
               </ListItemIcon>
               <ListItemText primary="Meal Diary" />
             </ListItemButton>
           </List>
         </Box>
-        {accessToken && (
-          <Box sx={{ pb: 'env(safe-area-inset-bottom)' }}>
-            <Divider sx={{ mx: 2 }} />
-            <ListItemButton
-              component="button"
-              aria-haspopup="dialog"
-              onClick={onOpenSettings}
-              sx={{ width: '100%', minHeight: 48, px: 2.5, color: 'var(--surface-text)' }}
-            >
-              <ListItemText primary="Settings" />
-              <SettingsIcon fontSize="small" />
-            </ListItemButton>
-          </Box>
-        )}
+        {accessToken && <NavigationDrawerFooter onOpenSettings={onOpenSettings} />}
       </Box>
     </Drawer>
   );

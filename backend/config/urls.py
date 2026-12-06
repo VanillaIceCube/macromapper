@@ -9,6 +9,7 @@ admin.site.index_title = "Data management"
 
 urlpatterns = mcp_urlpatterns() + [
     path("admin/", admin.site.urls),
+    path("api/", include("apps.feedback.urls")),
     path("api/", include("apps.foods.urls")),
     path("api/", include("apps.estimates.urls")),
     path("api/", include("apps.meals.urls")),

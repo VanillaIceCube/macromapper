@@ -10,7 +10,7 @@ import {
 } from '../authentication/sessionState';
 import { navigate } from '../navigation/navigationService';
 
-const API_BASE_URL =
+export const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.PROD ? '' : 'http://localhost:8000');
 
 function shouldRedirectToLogin(path) {

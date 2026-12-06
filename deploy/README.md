@@ -15,12 +15,12 @@ MacroMapper owns its local Docker profiles, production services, environment and
 | [`.env.example`](.env.example) | Local defaults to copy into the private `deploy/.env` file. |
 | [`compose.hotswap.yml`](compose.hotswap.yml) | Source mounts and live reload over HTTP. |
 | [`compose.yml`](compose.yml) and [`nginx.conf`](nginx.conf) | Locally built images behind an HTTPS proxy. |
-| [`production/`](production/) | Production Compose file, app policy and pinned release tools. |
+| [`production/`](production/) | Production Compose file, app policy and shared release tools. |
 | [`tests/`](tests/) | Release, configuration and database integrity checks. |
 
 ## 💻 Local development
 
-Choose hot-swap Docker for editing source or standalone HTTPS for testing built images. Run the commands below from the repository root. Both profiles use `deploy/.env` and bind the same SQLite file with `create_host_path: false`. Initialize missing files before starting either profile. If the database path is a directory, inspect it before continuing.
+Choose hot-swap Docker for editing source or standalone HTTPS for testing built images. Run the commands below from the repository root. Both Docker profiles read `deploy/.env`, set the hosts, origins, and trusted proxy addresses, and bind the same SQLite file with `create_host_path: false`. A direct Django run reads `backend/.env` and supports its own database path. Initialize missing files before starting either profile. If the database path is a directory, inspect it before continuing.
 
 ```powershell
 if (-not (Test-Path deploy/.env)) { Copy-Item deploy/.env.example deploy/.env }
@@ -99,7 +99,7 @@ proxy/backend addresses and exact proxy trust together in Compose.
 
 ### Configuration and routing
 
-The env example uses localhost origins and console email. Reset messages stay in
+Compose sets local origins. The example selects console email. Reset messages stay in
 local logs unless you explicitly configure a real backend. Keep real credentials
 in ignored `.env`; never add them to `.env.example`.
 
@@ -150,7 +150,7 @@ Set `MACROMAPPER_OPENAI_API_KEY` in ignored `deploy/.env` and recreate the backe
 
 ### MCP integration
 
-Set `DJANGO_MCP_ENABLED=1` in `deploy/.env`. Compose also sets `VITE_MCP_ENABLED`. Recreate the development containers or rebuild the HTTPS stack to apply the change.
+Set `DJANGO_MCP_ENABLED=1` in `deploy/.env` and recreate the backend container. The running frontend discovers the backend’s MCP profile when the page loads.
 
 To connect ChatGPT, use a publicly reachable HTTPS origin or tunnel. Match the issuer, allowed host and CSRF origin to that URL, and use a local test database and client registration. [MCP setup](../backend/apps/mcp/README.md)
 
@@ -171,22 +171,26 @@ If the frontend is stopped, use `run --rm --no-deps frontend npm ci` with the sa
 
 ## 🚀 Production releases
 
-MacroMapper serves `https://macromapper.judeandrewalaba.com`. Its backend trusts the gateway at `172.20.0.3`. Infrastructure maintains the launcher used by this app. [Pinned release guide](https://github.com/VanillaIceCube/infrastructure/blob/51a48938ab24c11c4fe14a6e8d1becfce9936595/deploy/README.md)
+Public issue reporting uses Clerk Kent. Configure its repository variables and secret before enabling it in a release. [Feedback deployment](../docs/FEEDBACK.md#production-release)
+
+MacroMapper serves `https://macromapper.judeandrewalaba.com`. Its backend trusts the gateway at `172.20.0.3`. Infrastructure maintains the launcher used by this app. [Shared release guide](https://github.com/VanillaIceCube/infrastructure/blob/main/deploy/README.md)
 
 ### Release sequence
 
-The [deployment workflow](../.github/workflows/ci-deploy.yml) uploads the app’s Compose file, configuration and environment into a private incoming directory for each attempt. Infrastructure promotes the shared gateway separately and verifies the reviewed source, the executing workflow, and the identities of the original and retrying actors. [Gateway promotion policy](https://github.com/VanillaIceCube/infrastructure/blob/c4e9683cf576f1fff9d783f5df0bf338d8850e90/gateway/README.md#operations)
+The [deployment workflow](../.github/workflows/ci-deploy.yml) uploads the app’s Compose file, configuration and environment into a private incoming directory for each attempt. Infrastructure promotes the shared gateway separately and verifies the reviewed source, the executing workflow, and the identities of the original and retrying actors. [Gateway promotion policy](https://github.com/VanillaIceCube/infrastructure/blob/main/gateway/README.md#operations)
 
 ```mermaid
 flowchart TD
-    promote["Owner promotes reviewed source to env-prod"] --> build["Verify the shared pin, build images and record digests"]
+    promote["Owner promotes reviewed source to env-prod"] --> build["Verify shared files against Infrastructure main, build images and record digests"]
     build --> upload["Verify the SSH host key and upload the private bundle"]
     upload --> preflight["Validate the bundle, host and networks, then pull images by digest"]
-    preflight --> backup["Stop this app and back up its database and existing containers"]
+    preflight --> backup["Stop the worker and web services, then verify the database and container backup"]
     backup --> migrate["Run Django deployment checks and migrations"]
     migrate --> start{"Do both services start and pass network and readiness checks?"}
-    start -->|Yes| accept["Accept the release"]
-    start -->|No| stop["Stop both app services and fail the release"]
+    start -->|Yes| worker{"Does the enabled host worker start, or is triage disabled?"}
+    worker -->|Yes| accept["Accept the release"]
+    worker -->|No| stop
+    start -->|No| stop["Disarm the worker, stop both web services and fail the release"]
 ```
 
 The launcher checks the backend directly and exercises the public routes. A failed startup or exhausted readiness check takes this app offline. The gateway and other apps continue serving.
@@ -195,7 +199,7 @@ The launcher checks the backend directly and exercises the public routes. A fail
 
 Before creating or changing production directories, lock files, or shared networks, get approval from the operator responsible for that host.
 
-Provision the app’s private `DEPLOY_PATH` and `incoming/` directory, owned by the deployment identity with mode 0700. Supply the existing, nonempty SQLite file at `$DEPLOY_PATH/db.sqlite3`. Preserve its ownership and mode. Provision `/var/lib/jude-deploy-locks` (0700) with private `maintenance.lock` and `macromapper.lock` files (0600). The shared gateway and the external networks declared in the Compose file must exist. An app’s first launch can attach its own services to those networks.
+Provision the app’s private `DEPLOY_PATH` and `incoming/` directory, owned by the deployment identity with mode 0700. For a first deployment, supply the existing nonempty database at `$DEPLOY_PATH/db.sqlite3`. Subsequent releases use the adopted `sqlite/db.sqlite3`. Preserve its ownership and mode. Provision `/var/lib/jude-deploy-locks` (0700) with private `maintenance.lock` and `macromapper.lock` files (0600). The shared gateway and the external networks declared in the Compose file must exist. An app’s first launch can attach its own services to those networks.
 
 The workflow executes this command on the host with its unique incoming bundle.
 
@@ -206,7 +210,7 @@ python3 "$DEPLOY_PATH/incoming/$RELEASE_ID/release.py" \
 
 ### Production configuration
 
-Set the services, domain, networks, database and readiness probes in [app.json](production/app.json). [compose.yml](production/compose.yml) defines the containers. The release workflow checks its launcher, tests and rendered workflow against the `shared_source` revision. Add app-specific Actions inputs under `workflow.extra_env`.
+Set the services, domain, networks, database and readiness probes in [app.json](production/app.json). [compose.yml](production/compose.yml) defines the containers. The release workflow resolves Infrastructure's `main` once per check and compares the launcher, workers, builder, tests and rendered workflow with that revision. Add app-specific Actions inputs under `workflow.extra_env`.
 
 Gateway preflight requires every app route network and rejects unknown attachments. List permitted companion networks in `gateway.allowed_networks`. An approved companion network may be absent.
 
@@ -220,7 +224,7 @@ Gateway preflight requires every app route network and rejects unknown attachmen
 | Optional SMTP variables | `DJANGO_EMAIL_HOST` (`smtp.resend.com`), `DJANGO_EMAIL_PORT` (`587`), `DJANGO_EMAIL_USE_TLS` (enabled) and `DJANGO_EMAIL_HOST_USER` (`resend`). |
 | Email timeout | `DJANGO_EMAIL_TIMEOUT` defaults to 10 seconds for both SMTP and the Resend API. |
 
-Production disables debug, sets explicit hosts and origins, mounts SQLite at `/backend/db.sqlite3` and builds the frontend with an empty `VITE_API_BASE_URL` for same-origin requests. Serve `/`, `/auth/`, `/admin/` and `/api/` at the domain root. The bundle builder rejects overrides of fixed settings. Keep the release bundle private. Its raw env file preserves dollar signs, hashes and quotes in single-line values.
+Production disables debug, sets explicit hosts and origins, mounts the private SQLite directory at `/data` and builds the frontend with an empty `VITE_API_BASE_URL` for same-origin requests. Serve `/`, `/auth/`, `/admin/` and `/api/` at the domain root. The bundle builder rejects overrides of fixed settings. Keep the release bundle private. Its raw env file preserves dollar signs, hashes and quotes in single-line values.
 
 `macromapper.judeandrewalaba.com` uses `macromapper-backend` and `macromapper-frontend` on `macromapper-ingress` and `macromapper_default`. The trusted gateway peer is `172.20.0.3`.
 
@@ -231,6 +235,12 @@ During release verification, run a delayed estimate alongside an authenticated A
 ### Production MCP
 
 The production MCP profile uses MacroMapper’s issuer. Check that authorization-server and protected-resource discovery return JSON with the exact app-origin issuer and `/mcp` resource. An unauthenticated MCP request must return 401 with the app’s resource metadata challenge. Client registration, owner consent, and plugin installation are separate from a launch. See the [app MCP guide](../backend/apps/mcp/README.md).
+
+### Production feedback worker
+
+The first release with directory-backed SQLite moves the existing database to `$DEPLOY_PATH/sqlite/db.sqlite3` after stopping writers and verifying its backup. Production settings point Django to `/data/db.sqlite3` inside the web container. The host worker opens the same directory and journals.
+
+Before enabling triage, provision the deployment identity’s systemd user manager with login linger and access to the locked Python dependencies. The launcher prepares a host virtual environment from the reviewed backend image, stops the previous worker before backup, and starts the selected version after the web readiness checks pass. The service, its active release and its prepared environment must survive host restarts. [Feedback configuration](../docs/FEEDBACK.md#automatic-triage)
 
 ## 🧪 Verification and recovery
 
@@ -250,7 +260,9 @@ See [workflow checks and validation](../docs/SETUP.md#-verify-locally).
 
 ### Release checks
 
-From the repository root, verify the shared pin and run the release tests using a disposable Linux Docker environment.
+After Infrastructure changes shared release files on `main`, run `python3 deploy/production/build_bundle.py --check-parity --sync` and review the diff. CI checks the copies and stops on drift.
+
+From the repository root, verify the shared files and run the release tests using a disposable Linux Docker environment.
 
 ```sh
 python3 deploy/production/build_bundle.py --check-parity
@@ -261,7 +273,7 @@ For live acceptance, confirm the deployed image digests, direct backend response
 
 ### Recovery after a failed release
 
-The private `$DEPLOY_PATH/incoming/$RELEASE_ID/before-migration/` directory holds the verified database, loadable container archives and their runtime settings. Each retry keeps its own copy. Infrastructure documents archive retention and manual recovery. A failed deployment leaves the database in place. Preserve any reported SQLite journal and its writer container for the database owner. Check for writes accepted since the backup before any manual restore. [Backup and recovery procedure](https://github.com/VanillaIceCube/infrastructure/blob/51a48938ab24c11c4fe14a6e8d1becfce9936595/deploy/README.md#pre-migration-backup)
+The private `$DEPLOY_PATH/incoming/$RELEASE_ID/before-migration/` directory holds the verified database, loadable container archives and their runtime settings. Each retry keeps its own copy. Infrastructure documents archive retention and manual recovery. A failed deployment leaves the database in place. Preserve any reported SQLite journal and its writer container for the database owner. Check for writes accepted since the backup before any manual restore. [Backup and recovery procedure](https://github.com/VanillaIceCube/infrastructure/blob/main/deploy/README.md#pre-migration-backup)
 
 <a id="-further-reading"></a>
 <a id="-reference"></a>

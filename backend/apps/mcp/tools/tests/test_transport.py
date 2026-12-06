@@ -156,7 +156,7 @@ class MCPToolTransportTests(MCPToolFixtures, TransactionTestCase):
                     )
                     listing = (await rpc("tools/list")).json()["result"]["tools"]
                     tools = {tool["name"]: tool for tool in listing}
-                    self.assertEqual(len(tools), 18)
+                    self.assertEqual(len(tools), 20)
                     self.assertNotIn("preview_change", tools)
                     self.assertIn("execute_change", tools)
                     self.assertIn("execute_paid_change", tools)
