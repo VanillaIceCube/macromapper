@@ -274,8 +274,10 @@ class ContractTests(unittest.TestCase):
             path.write_text(approved, encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "ci-deploy.yml"):
                 builder.check_parity(root, source_root)
-            (source_root / builder.SOURCE / "workflow.yml").write_text(
-                approved, encoding="utf-8"
+            template = source_root / builder.SOURCE / "workflow.yml"
+            new = "docker/login-action@" + "a" * 40
+            template.write_text(
+                template.read_text(encoding="utf-8").replace(old, new), encoding="utf-8"
             )
             builder.check_parity(root, source_root)
 
@@ -284,20 +286,65 @@ class ContractTests(unittest.TestCase):
         source_root = Path(directory) / "infrastructure"
         source = source_root / builder.SOURCE
         for target, name in builder.FILES.items():
-            consumer = root / target
             canonical = source / name
-            consumer.parent.mkdir(parents=True, exist_ok=True)
             canonical.parent.mkdir(parents=True, exist_ok=True)
-            data = (ROOT / target).read_bytes()
-            consumer.write_bytes(data)
-            canonical.write_bytes(data)
-        for name in ("deploy/production/app.json", ".github/workflows/ci-deploy.yml"):
-            target = root / name
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(ROOT / name, target)
-        workflow = (ROOT / ".github/workflows/ci-deploy.yml").read_bytes()
-        (source / "workflow.yml").write_bytes(workflow)
+            shutil.copyfile(ROOT / target, canonical)
+        config = root / "deploy/production/app.json"
+        config.parent.mkdir(parents=True)
+        shutil.copyfile(ROOT / "deploy/production/app.json", config)
+        deployed_workflow = (ROOT / ".github/workflows/ci-deploy.yml").read_text(
+            encoding="utf-8"
+        )
+        workflow_header, _, _ = deployed_workflow.partition("    steps:\n")
+        (source / "workflow.yml").write_text(
+            f"{workflow_header}    steps:\n"
+            f"      - uses: docker/login-action@{'b' * 40}\n"
+            "__BEGIN_DEPLOYMENT_EVIDENCE__\n"
+            "      - name: Upload release image evidence\n"
+            "__END_DEPLOYMENT_EVIDENCE__\n",
+            encoding="utf-8",
+        )
+        builder.check_parity(root, source_root, sync=True)
         return root, source_root
+
+    def test_deployment_reporting_only_controls_evidence_upload(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, source_root = self.parity_fixture(directory)
+            app_path = root / "deploy/production/app.json"
+            config = json.loads(app_path.read_text(encoding="utf-8"))
+            config["workflow"].pop("deployment_records", None)
+            workflow_path = root / ".github/workflows/ci-deploy.yml"
+            for reporting in (
+                {},
+                {"deployment_records": False},
+                {"deployment_records": True},
+            ):
+                with self.subTest(reporting=reporting):
+                    app = config | {"workflow": config["workflow"] | reporting}
+                    app_path.write_text(json.dumps(app), encoding="utf-8")
+                    builder.check_parity(root, source_root, sync=True)
+                    workflow = workflow_path.read_text(encoding="utf-8")
+                    self.assertIn(
+                        "    if: github.ref == 'refs/heads/env-prod'"
+                        " && github.actor == github.repository_owner"
+                        " && github.triggering_actor == github.repository_owner\n",
+                        workflow,
+                    )
+                    self.assertEqual(
+                        "Upload release image evidence" in workflow,
+                        reporting.get("deployment_records", False),
+                    )
+
+    def test_sync_leaves_the_app_reporting_caller_owned_by_the_app(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root, source_root = self.parity_fixture(directory)
+            caller = root / ".github/workflows/ci-record-deployment.yml"
+            caller.write_text("name: App deployment reporting\n", encoding="utf-8")
+            builder.check_parity(root, source_root, sync=True)
+            builder.check_parity(root, source_root)
+            self.assertEqual(
+                caller.read_text(encoding="utf-8"), "name: App deployment reporting\n"
+            )
 
     def test_offline_sync_restores_drift_without_fetching_main(self):
         with tempfile.TemporaryDirectory() as directory:

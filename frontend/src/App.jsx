@@ -2,7 +2,7 @@ import { getSessionVersion } from './services/authentication/sessionState';
 import useSession, { useSessionGuard } from './hooks/authentication/useSession';
 import RouteContent from './components/app-core/RouteContent';
 import { CssBaseline, ThemeProvider } from '@mui/material';
-import { lazy, useCallback, useState } from 'react';
+import { lazy, useCallback, useRef, useState } from 'react';
 import { BrowserRouter as Router, Navigate, Route, Routes, useMatch } from 'react-router';
 import AppHeader from './components/app-core/AppHeader';
 import AppNavigationDrawer from './components/app-core/AppNavigationDrawer';
@@ -28,11 +28,22 @@ function ApplicationSession({ showSnackbar }) {
   const isCurrentSession = useSessionGuard();
   const connectionsRoute = useMatch('/connections/*');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerGestureRef = useRef(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const diary = (
+    <AuthenticatedRoute>
+      <DiaryPage
+        showSnackbar={showSessionSnackbar}
+        gesturesEnabled={!drawerOpen && !settingsOpen}
+        onOpenDrawer={() => setDrawerOpen(true)}
+        drawerGestureRef={drawerGestureRef}
+      />
+    </AuthenticatedRoute>
+  );
 
-  const showSessionSnackbar = (severity, message) => {
+  function showSessionSnackbar(severity, message) {
     if (isCurrentSession()) showSnackbar(severity, message);
-  };
+  }
 
   return (
     <>
@@ -45,6 +56,7 @@ function ApplicationSession({ showSnackbar }) {
       <AppNavigationDrawer
         open={drawerOpen}
         setOpen={setDrawerOpen}
+        drawerGestureRef={drawerGestureRef}
         onOpenSettings={() => {
           setDrawerOpen(false);
           setSettingsOpen(true);
@@ -79,22 +91,8 @@ function ApplicationSession({ showSnackbar }) {
           <Route path="/register" element={<Register showSnackbar={showSnackbar} />} />
           <Route path="/forgot-password" element={<ForgotPassword showSnackbar={showSnackbar} />} />
           <Route path="/reset-password" element={<ResetPassword showSnackbar={showSnackbar} />} />
-          <Route
-            path="/"
-            element={
-              <AuthenticatedRoute>
-                <DiaryPage showSnackbar={showSessionSnackbar} />
-              </AuthenticatedRoute>
-            }
-          />
-          <Route
-            path="/diary"
-            element={
-              <AuthenticatedRoute>
-                <DiaryPage showSnackbar={showSessionSnackbar} />
-              </AuthenticatedRoute>
-            }
-          />
+          <Route path="/" element={diary} />
+          <Route path="/diary" element={diary} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </RouteContent>

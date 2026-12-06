@@ -3,7 +3,8 @@ import { useId } from 'react';
 import { formatNutritionShare, formatWholeNutritionAmount } from '../../utils/nutritionFormatting';
 import MacroLegend from './MacroLegend';
 import { macroCalorieSegments } from './nutritionPresentation';
-import './MacroBalance.css';
+import styles from './MacroBalance.module.css';
+import legendStyles from './MacroLegend.module.css';
 
 const arc = 'M 14 79 A 66 66 0 0 1 146 79';
 
@@ -21,7 +22,7 @@ function MacroArc({ segments, calories, label }) {
 
   return (
     <div
-      className="macro-arc"
+      className={styles.macroArc}
       role="img"
       aria-label={split ? `${label}: ${split}` : `${label} unavailable`}
       aria-describedby={`${id}-amount ${id}-unit`}
@@ -49,7 +50,7 @@ function MacroArc({ segments, calories, label }) {
           return (
             <path
               key={key}
-              className="macro-arc-segment"
+              className={styles.macroArcSegment}
               d={arc}
               fill="none"
               stroke={color}
@@ -61,7 +62,7 @@ function MacroArc({ segments, calories, label }) {
           );
         })}
       </svg>
-      <div className="macro-arc-total numeric-data">
+      <div className={`${styles.macroArcTotal} numeric-data`}>
         <strong id={`${id}-amount`}>{amount}</strong>
         <span id={`${id}-unit`}>kcal</span>
       </div>
@@ -78,17 +79,17 @@ export default function MacroBalance({
   const segments = macroCalorieSegments(values);
   const percentages = Object.fromEntries(segments.map(({ key, percentage }) => [key, percentage]));
   return (
-    <figure className="macro-balance" aria-label={label} aria-busy={loading}>
+    <figure className={styles.macroBalance} aria-label={label} aria-busy={loading}>
       {!hideTitle && (
         <Typography component="figcaption" variant="subtitle2" sx={{ fontWeight: 800, mb: 1 }}>
           Macro Balance
         </Typography>
       )}
-      <div className="macro-balance-body">
+      <div className={styles.macroBalanceBody}>
         {loading ? (
           <>
-            <Skeleton variant="rounded" className="macro-arc-skeleton" />
-            <div className="macro-legend">
+            <Skeleton variant="rounded" className={styles.macroArcSkeleton} />
+            <div className={legendStyles.macroLegend}>
               {[0, 1, 2].map((row) => (
                 <Skeleton key={row} height={18} />
               ))}

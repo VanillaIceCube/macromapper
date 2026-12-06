@@ -1,11 +1,18 @@
 import { formatNutritionAmount, formatNutritionShare } from '../../utils/nutritionFormatting';
 import { MACRO_CALORIE_FIELDS } from './nutritionPresentation';
-import './MacroLegend.css';
+import styles from './MacroLegend.module.css';
 
 export default function MacroLegend({ values, percentages, showBars = false, renderGrams }) {
   return (
     <dl
-      className={`macro-legend${showBars ? ' macro-legend-bars' : ''}${percentages ? '' : ' macro-legend-amounts'}`}
+      className={[
+        styles.macroLegend,
+        showBars && styles.macroLegendBars,
+        !percentages && styles.macroLegendAmounts,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      data-macro-legend-bars={showBars || undefined}
     >
       {MACRO_CALORIE_FIELDS.map(({ key, label, color }) => {
         const grams = formatNutritionAmount(values[key]);
@@ -20,9 +27,13 @@ export default function MacroLegend({ values, percentages, showBars = false, ren
             }}
           >
             <dt>{label}</dt>
-            <dd className="macro-grams numeric-data">{renderGrams?.(key, label) ?? quantity}</dd>
+            <dd className={`${styles.macroGrams} numeric-data`}>
+              {renderGrams?.(key, label) ?? quantity}
+            </dd>
             {percentages && (
-              <dd className="macro-share numeric-data">{formatNutritionShare(percentage)}</dd>
+              <dd className={`${styles.macroShare} numeric-data`} data-macro-share>
+                {formatNutritionShare(percentage)}
+              </dd>
             )}
           </div>
         );

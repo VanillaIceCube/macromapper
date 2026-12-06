@@ -32,6 +32,8 @@ import MacroBalance from '../../components/nutrition/MacroBalance';
 import DiaryMealCard from '../../components/diary/DiaryMealCard';
 import NutrientFooter from '../../components/nutrition/NutrientFooter';
 import MealEditorDialog from '../../components/meal-editor/MealEditorDialog';
+import PullToRefreshIndicator from '../../components/app-core/PullToRefreshIndicator';
+import { usePageGestures } from '../../hooks/gestures/usePageGestures';
 
 const localDate = (value = new Date()) => {
   const offset = value.getTimezoneOffset() * 60_000;
@@ -59,7 +61,12 @@ const compactDiaryDate = (date) =>
     day: 'numeric',
   });
 
-export default function DiaryPage({ showSnackbar = () => {} }) {
+export default function DiaryPage({
+  showSnackbar = () => {},
+  gesturesEnabled = true,
+  onOpenDrawer,
+  drawerGestureRef,
+}) {
   const isPhone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
   const [date, setDate] = useState(localDate);
   const [data, setData] = useState({ meals: [], totals: [] });
@@ -68,34 +75,57 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
   const [mealEditor, setMealEditor] = useState({ open: false, meal: null, launchMode: 'add' });
   const [pendingDelete, setPendingDelete] = useState(null);
   const dateControlRef = useRef(null);
-  const diaryRequestIdRef = useRef(0);
+  const selectedDateRef = useRef(date);
+  const requestRef = useRef(null);
   const isSignedIn = Boolean(useSession().accessToken);
   const isCurrentSession = useSessionGuard();
 
-  const loadDiary = useCallback(async () => {
-    if (!isSignedIn || !isCurrentSession()) return;
-    const requestId = ++diaryRequestIdRef.current;
-    setData({ meals: [], totals: [] });
-    setLoading(true);
-    setError('');
-    try {
-      const result = await fetchDailyDiary(date);
-      if (requestId === diaryRequestIdRef.current) setData(result);
-    } catch (error) {
-      if (requestId === diaryRequestIdRef.current) {
-        setError(error.message);
+  const loadDiary = useCallback(
+    async ({ keepContent = false } = {}) => {
+      if (!isSignedIn || !isCurrentSession() || selectedDateRef.current !== date) return;
+      requestRef.current?.abort();
+      const request = new AbortController();
+      requestRef.current = request;
+      const canPublish = () =>
+        requestRef.current === request && !request.signal.aborted && isCurrentSession();
+      if (!keepContent) {
+        setData({ meals: [], totals: [] });
+        setLoading(true);
       }
-    } finally {
-      if (requestId === diaryRequestIdRef.current) setLoading(false);
-    }
-  }, [date, isSignedIn, isCurrentSession]);
+      setError('');
+      try {
+        const result = await fetchDailyDiary(date, request.signal);
+        if (canPublish()) setData(result);
+      } catch (error) {
+        if (canPublish()) setError(error.message);
+      } finally {
+        if (canPublish()) setLoading(false);
+      }
+    },
+    [date, isSignedIn, isCurrentSession],
+  );
 
   useEffect(() => {
-    loadDiary();
-    return () => {
-      diaryRequestIdRef.current += 1;
-    };
+    void loadDiary();
+    return () => requestRef.current?.abort();
   }, [loadDiary]);
+
+  function selectDate(nextDate) {
+    if (nextDate === selectedDateRef.current) return;
+    selectedDateRef.current = nextDate;
+    requestRef.current?.abort();
+    setDate(nextDate);
+  }
+
+  const refreshDiary = () => loadDiary({ keepContent: true });
+  const { gestureRef, ...pull } = usePageGestures({
+    active: isSignedIn,
+    enabled: gesturesEnabled && !mealEditor.open && !pendingDelete,
+    refreshEnabled: !loading,
+    onOpenDrawer,
+    drawerGestureRef,
+    onRefresh: refreshDiary,
+  });
 
   const dailyNutrientValues = useMemo(() => savedNutrientValues(data.totals), [data.totals]);
 
@@ -134,8 +164,9 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
   const isToday = date === localDate();
 
   return (
-    <Box className="atlas-contours" sx={{ minHeight: 'calc(100vh - 65px)' }}>
+    <Box ref={gestureRef} className="atlas-contours" sx={{ minHeight: 'calc(100vh - 65px)' }}>
       <Container maxWidth="lg" sx={{ py: { xs: 2.5, sm: 4.5 } }}>
+        <PullToRefreshIndicator {...pull} />
         <Stack spacing={{ xs: 2.5, sm: 3 }}>
           {error && (
             <Alert
@@ -145,7 +176,7 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
                   color="inherit"
                   size="small"
                   startIcon={<RefreshIcon />}
-                  onClick={loadDiary}
+                  onClick={refreshDiary}
                 >
                   Try again
                 </Button>
@@ -172,6 +203,7 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
               <Stack
                 component="nav"
                 aria-label="diary date navigation"
+                data-page-gestures-ignore
                 direction="row"
                 spacing={0.75}
                 sx={{
@@ -192,7 +224,7 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
                     {!isToday && (
                       <IconButton
                         aria-label="return to today"
-                        onClick={() => setDate(localDate())}
+                        onClick={() => selectDate(localDate())}
                         sx={{
                           width: 44,
                           height: 44,
@@ -223,7 +255,7 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
                   <Stack direction="row" spacing={0.125} sx={{ alignItems: 'center' }}>
                     <IconButton
                       aria-label="previous day"
-                      onClick={() => setDate((current) => shiftDate(current, -1))}
+                      onClick={() => selectDate(shiftDate(date, -1))}
                       sx={{ width: 44, height: 44 }}
                     >
                       <ChevronLeftIcon />
@@ -233,11 +265,11 @@ export default function DiaryPage({ showSnackbar = () => {} }) {
                       showTodayShortcut={isPhone}
                       date={date}
                       label={isToday ? 'Today' : compactDiaryDate(date)}
-                      onSelect={setDate}
+                      onSelect={selectDate}
                     />
                     <IconButton
                       aria-label="next day"
-                      onClick={() => setDate((current) => shiftDate(current, 1))}
+                      onClick={() => selectDate(shiftDate(date, 1))}
                       sx={{ width: 44, height: 44 }}
                     >
                       <ChevronRightIcon />

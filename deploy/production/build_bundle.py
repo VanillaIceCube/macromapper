@@ -121,11 +121,19 @@ FILES = {
 
 
 def render_workflow(template, config):
+    before, evidence = template.split("__BEGIN_DEPLOYMENT_EVIDENCE__\n")
+    evidence, after = evidence.split("__END_DEPLOYMENT_EVIDENCE__\n")
+    if not config["workflow"].get("deployment_records", False):
+        evidence = ""
     extras = "".join(
         f"          {key}: {value}\n"
         for key, value in config["workflow"]["extra_env"].items()
     )
-    return template.replace("__APP__", config["app"]).replace("__EXTRA_ENV__\n", extras)
+    return (
+        (before + evidence + after)
+        .replace("__APP__", config["app"])
+        .replace("__EXTRA_ENV__\n", extras)
+    )
 
 
 def download(url):
