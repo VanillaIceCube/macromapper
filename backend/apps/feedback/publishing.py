@@ -139,7 +139,7 @@ def client_context(user_agent):
     elif re.search(r"iPhone|iPod|Mobile", ua):
         device = "Phone"
     elif re.search(r"Windows NT|Macintosh|X11|CrOS", ua):
-        device = "Computer"
+        device = "PC"
     return browser, device
 
 

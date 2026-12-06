@@ -42,13 +42,15 @@ class FeedbackTriageTests(SimpleTestCase):
         )
         self.issue = {
             "number": 10,
+            "comments": 0,
             "node_id": "source-10",
             "user": {"login": BOT},
             "labels": [{"name": "user-feedback"}],
             "title": "I would like Google login please",
-            "body": f"## Summary\n\nGoogle login\n\n## Original feedback\n\nAllow Google login\n\n<!-- public-feedback:{REFERENCE} -->",
+            "body": f"## Summary\n\nGoogle login\n\n## Original feedback\n\nAllow Google login\n\n*Submitted from Chrome 158 on PC*\n\n<!-- public-feedback:{REFERENCE} -->",
             "created_at": "2026-12-04T10:00:00Z",
         }
+        self.original_issue = deepcopy(self.issue)
         self.hit = {
             "repository_url": f"https://api.github.com/repos/{SIBLING}",
             "number": 7,
@@ -121,8 +123,7 @@ class FeedbackTriageTests(SimpleTestCase):
                 self.issue.update(data)
             return deepcopy(self.issue)
         if path.startswith(PATH + "/comments"):
-            if method == "POST":
-                self.comments.append({"user": {"login": BOT}, **data})
+            self.assertEqual(method, "GET")
             return deepcopy(self.comments)
         if path.startswith("search/issues?"):
             self.assertFalse(write)
@@ -177,8 +178,21 @@ class FeedbackTriageTests(SimpleTestCase):
                 return {"data": {"node": {"parent": self.current_parent}}}
             if "mutation FeedbackLink" in query:
                 self.assertEqual(set(scopes), {SOURCE, SIBLING})
-                self.current_parent = {"id": variables["parent"]}
-                return {"data": {"addSubIssue": {"subIssue": {"id": "source-10"}}}}
+                self.assertEqual(variables["child"], self.issue["node_id"])
+                number = next(
+                    n
+                    for (_, n), repo in self.graph.items()
+                    if repo["issue"]["id"] == variables["parent"]
+                )
+                self.current_parent = {
+                    "number": number,
+                    "repository": {
+                        "nameWithOwner": "Owner/fullstack-template",
+                        "visibility": "PUBLIC",
+                    },
+                }
+                link = {"issue": self.current_parent, "subIssue": {"id": "source-10"}}
+                return {"data": {"addSubIssue": link}}
         self.fail(f"Unexpected GitHub operation: {method} {path}")
 
     def run_triage(self):
@@ -201,7 +215,9 @@ class FeedbackTriageTests(SimpleTestCase):
                 },
             ]
         )
-        original = self.issue["body"].partition(triage.ORIGINAL_HEADING)[2]
+        original = (
+            self.issue["body"].partition(triage.ORIGINAL_HEADING)[2].split("<!--")[0]
+        )
         self.run_triage()
         self.assertIn("is:open", self.search_query.split())
         self.assertIn("is:public", self.search_query.split())
@@ -230,24 +246,63 @@ class FeedbackTriageTests(SimpleTestCase):
         self.assertEqual(self.issue["title"], PLAN["title"])
         self.assertIn(PLAN["summary"], self.issue["body"])
         self.assertEqual(
-            original, self.issue["body"].partition(triage.ORIGINAL_HEADING)[2]
+            original,
+            self.issue["body"].partition(triage.ORIGINAL_HEADING)[2].split("<!--")[0],
         )
         self.assertEqual(self.entries, {1: "P0", 2: "Backend", 3: "M"})
-        self.assertTrue(self.comments[0]["body"].endswith("Standalone feedback."))
+        self.assertNotIn("Standalone feedback", self.issue["body"])
+        self.assertNotIn("Child of", self.issue["body"])
+        self.assertTrue(publishing.matches_receipt(self.issue, REFERENCE))
+        self.assertFalse(self.comments)
         self.assertIsNone(self.current_parent)
 
     def test_cross_repo_parent_rechecked_with_minimal_write_scope_and_linked_once(self):
         self.plan["parent"] = 1
         self.run_triage()
         self.run_triage()
-        self.assertTrue(
-            self.comments[0]["body"].endswith(f"Selected parent: {SIBLING}#7.")
+        footer = "*Child of [fullstack-template#7](https://github.com/Owner/fullstack-template/issues/7)*"
+        self.assertIn(
+            f"*Submitted from Chrome 158 on PC*  \n{footer}\n\n<!--", self.issue["body"]
         )
-        self.assertEqual(self.current_parent, {"id": "parent-7"})
+        self.assertEqual(self.issue["body"].count("Child of"), 1)
+        self.assertTrue(publishing.matches_receipt(self.issue, REFERENCE))
+        self.assertFalse(self.comments)
+        self.assertEqual(self.current_parent["number"], 7)
         self.assertEqual(sum(path == "graphql" for path, _ in self.writes), 1)
         self.assertEqual(self.openai.call_count, 1)
         self.tokens.assert_any_call([SOURCE, SIBLING], write=False)
         self.tokens.assert_any_call([SOURCE, SIBLING], write=True)
+
+    def test_retry_after_link_recovers_footer_and_preserves_edits(self):
+        self.plan["parent"] = 1
+
+        def fail_footer(path, token, data=None, method=None):
+            if path == PATH and method == "PATCH" and self.current_parent:
+                raise publishing.PublishingError("Unavailable")
+            return self.github_request(path, token, data, method)
+
+        self.github.side_effect = fail_footer
+        with self.assertRaises(publishing.PublishingError):
+            self.run_triage()
+        self.assertNotIn("Child of", self.issue["body"])
+        self.issue["body"] = self.issue["body"].replace(
+            PLAN["summary"], "Manual summary"
+        )
+        self.github.side_effect = self.github_request
+        self.run_triage()
+        self.assertIn("Manual summary", self.issue["body"])
+        self.assertIn("*Child of [fullstack-template#7]", self.issue["body"])
+        self.assertEqual(sum(path == "graphql" for path, _ in self.writes), 1)
+        self.assertEqual(self.openai.call_count, 1)
+
+    def test_marker_in_original_feedback_is_not_a_saved_proposal(self):
+        self.issue["body"] = self.issue["body"].replace(
+            "Allow Google login",
+            publishing.fenced_text("<!-- feedback-triage-v1 bad -->"),
+        )
+        self.run_triage()
+        self.assertEqual(self.openai.call_count, 1)
+        self.assertIn("<!-- feedback-triage-v1 bad -->", self.issue["body"])
 
     def test_hidden_parent_on_retry_never_requests_cross_repo_write_access(self):
         self.plan["parent"] = 1
@@ -273,6 +328,7 @@ class FeedbackTriageTests(SimpleTestCase):
         )
         self.assertEqual(self.openai.call_count, 1)
         self.assertIsNone(self.current_parent)
+        self.assertNotIn("Child of", self.issue["body"])
 
     def test_malformed_github_response_is_retryable_without_writing(self):
         self.github.side_effect = None
@@ -319,15 +375,13 @@ class FeedbackTriageTests(SimpleTestCase):
             ),
         ]:
             with self.subTest(patch_values=patch_values, visibility=visibility):
-                self.comments.clear()
+                self.issue = deepcopy(self.original_issue)
                 self.graph[(SIBLING, 7)] = {
                     "visibility": visibility,
                     "issue": {**original["issue"], **patch_values},
                 }
                 self.run_triage()
-                self.assertTrue(
-                    self.comments[0]["body"].endswith("Standalone feedback.")
-                )
+                self.assertNotIn("Child of", self.issue["body"])
                 self.assertIsNone(self.current_parent)
         self.assertFalse(
             any(
@@ -346,8 +400,9 @@ class FeedbackTriageTests(SimpleTestCase):
             "issue": {**first, "id": "parent-9", "parent": None},
         }
         self.run_triage()
-        self.assertEqual(self.current_parent, {"id": "parent-9"})
-        self.comments.clear()
+        self.assertEqual(self.current_parent["number"], 9)
+        self.assertIn("*Child of [fullstack-template#9]", self.issue["body"])
+        self.issue = deepcopy(self.original_issue)
         self.current_parent = None
         first["state"] = "CLOSED"
         self.run_triage()
@@ -366,7 +421,7 @@ class FeedbackTriageTests(SimpleTestCase):
         )
         self.run_triage()
         self.assertEqual(self.openai.call_count, 1)
-        self.assertEqual(len(self.comments), 1)
+        self.assertFalse(self.comments)
         self.assertEqual(self.entries, {1: "P3", 2: "Backend", 3: "M"})
         self.assertEqual(self.issue["type"], "Research")
         self.assertEqual(self.issue["title"], "Manual title")
@@ -382,16 +437,27 @@ class FeedbackTriageTests(SimpleTestCase):
         encoded = (
             base64.urlsafe_b64encode(json.dumps(saved).encode()).decode().rstrip("=")
         )
+        self.issue["comments"] = 1
         self.comments.append(
             {
                 "user": {"login": BOT},
                 "body": "<!-- feedback-triage-v1 " + encoded + " -->\nSelected parent.",
             }
         )
-        self.current_parent = {"id": "manual-parent"}
+        self.current_parent = {
+            "number": 99,
+            "repository": {"nameWithOwner": SIBLING, "visibility": "PUBLIC"},
+        }
         self.run_triage()
         self.openai.assert_not_called()
-        self.assertEqual(self.current_parent, {"id": "manual-parent"})
+        self.assertEqual(
+            self.current_parent,
+            {
+                "number": 99,
+                "repository": {"nameWithOwner": SIBLING, "visibility": "PUBLIC"},
+            },
+        )
+        self.assertNotIn("Child of", self.issue["body"])
         self.assertEqual(self.entries[1], "P0")
         self.assertEqual(len(self.comments), 1)
         self.assertTrue(
