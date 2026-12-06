@@ -14,4 +14,4 @@ For a change to shared code, identify the owner and affected callers before expa
 
 ## 🔄 Updating the application pipelines
 
-Change this app’s triggers and permissions in the [CI caller](../.github/workflows/ci-orchestrator.yml). Preserve the job names used by the main branch ruleset. For release-tool updates, synchronize the reviewed Infrastructure revision in the app manifest and run the release parity check from the repository root. [Repository settings](SETUP.md) · [Release configuration](../deploy/README.md#production-configuration)
+Change this app’s triggers and permissions in the [CI caller](../.github/workflows/ci-orchestrator.yml). Preserve the job names used by the main branch ruleset. For release-tool updates, synchronize shared files with Infrastructure's `main` and run the release parity check from the repository root. [Repository settings](SETUP.md) · [Release configuration](../deploy/README.md#production-configuration)
