@@ -154,47 +154,59 @@ class SharedTriageTests(FeedbackTestCase):
         )
         self.assertFalse(self.edges["peer"])
 
-    def test_concurrent_reports_and_accepted_post_retry_share_one_parent(self):
-        first = self.report(NOTOLI, 1199)
-        later = self.report(MACRO, 563)
-        self.model.side_effect = lambda context: (
-            PLAN | {"owner": "agent-hub"}
-            if context["source"] == MACRO and not context["shared_owner_hint"]
-            else PLAN
-        )
-
-        def competing_report():
-            with (
-                self.assertLogs(triage.logger, level="WARNING"),
-                self.assertRaises(publishing.PublishingError),
-            ):
-                self.run_report(later)
-
-        self.when_posting = competing_report
+    def test_retry_recovers_the_parent_after_a_lost_response(self):
+        receipt = self.report(NOTOLI, 1199)
         self.lose_parent_response = True
         with (
             self.assertLogs(triage.logger, level="WARNING"),
             self.assertRaises(publishing.PublishingError),
         ):
-            self.run_report(first)
-        self.run_report(first)
-        self.search = [(NOTOLI, 1199)]
-        # The second app already saved its decision during the race. Simulate a fresh
-        # open candidate search for a later retry with the accepted parent visible.
-        self.model.side_effect = None
-        self.model.return_value = PLAN | {"parent": 1, "sisters": [1]}
-        self.lock[HUB]["description"] = f"{parents.LOCK_PREFIX} 0 {'0' * 32}"
-        with (
-            self.assertLogs(triage.logger, level="WARNING"),
-            self.assertRaises(publishing.PublishingError),
-        ):
-            self.run_report(later)
-        self.run_report(later)
+            self.run_report(receipt)
+
+        self.run_report(receipt)
+
+        self.assertEqual(self.parent_posts, 1)
+        self.assertEqual(self.edges["parent"], {((TEMPLATE, 700), (NOTOLI, 1199))})
+        self.assertEqual(self.model.call_count, 1)
+
+    def test_later_report_finds_a_recent_parent_before_search_indexes_it(self):
+        self.run_report(self.report(NOTOLI, 1199))
+        # Search is still empty and the second app initially chose a different owner.
+        self.model.side_effect = [
+            PLAN | {"owner": "infrastructure"},
+            PLAN | {"parent": 1},
+        ]
+
+        self.run_report(self.report(MACRO, 563))
+
         parent = (TEMPLATE, 700)
         self.assertEqual(self.parent_posts, 1)
         self.assertIn((parent, (NOTOLI, 1199)), self.edges["parent"])
         self.assertIn((parent, (MACRO, 563)), self.edges["parent"])
         self.assertIn(((NOTOLI, 1199), (MACRO, 563)), self.edges["peer"])
+
+    def test_overlapping_reports_preserve_both_links_on_retry_without_agent_hub(self):
+        first = self.report(NOTOLI, 1199)
+        second = self.report(MACRO, 563)
+        self.model.side_effect = [PLAN, PLAN | {"owner": "infrastructure"}]
+        self.when_posting = lambda: self.run_report(second)
+
+        with self.settings(
+            FEEDBACK_SEARCH_REPOS=[
+                "notoli",
+                "macromapper",
+                "fullstack-template",
+                "infrastructure",
+            ]
+        ):
+            self.run_report(first)
+            writes = self.writes.copy()
+            self.run_report(first)
+            self.run_report(second)
+
+        children = {child for _, child in self.edges["parent"]}
+        self.assertEqual(children, {(NOTOLI, 1199), (MACRO, 563)})
+        self.assertEqual(self.writes, writes)
 
     def test_ambiguous_or_manually_linked_branch_is_preserved(self):
         issue = self.entry(MACRO, 9)
@@ -315,41 +327,6 @@ class SharedTriageTests(FeedbackTestCase):
         self.assertIn((parent, (MACRO, 32)), self.edges["parent"])
         self.assertFalse(self.edges["peer"])
         self.assertFalse(self.edges["blocked"])
-
-    def test_denied_coordinator_cannot_fall_back_to_a_different_lock(self):
-        receipt = self.report(NOTOLI, 35)
-
-        def without_hub_write(repos, *, write):
-            if write and HUB in repos:
-                raise publishing.Rejected("Denied", status=403)
-            return self.token(repos, write=write)
-
-        self.tokens.side_effect = without_hub_write
-        with self.assertLogs(triage.logger):
-            self.run_report(receipt)
-        self.assertFalse(self.lock)
-        self.assertEqual(self.parent_posts, 0)
-        self.assertEqual(self.fields[(NOTOLI, 35)][1], "P2")
-
-    def test_lock_cleanup_failure_does_not_discard_a_confirmed_parent(self):
-        receipt = self.report(NOTOLI, 36)
-
-        def fail_cleanup(path, token, data=None, method=None):
-            if path == "graphql" and "FeedbackReleaseParentLock" in data["query"]:
-                raise publishing.PublishingError("Timeout")
-            return self.github_request(path, token, data, method)
-
-        self.github.side_effect = fail_cleanup
-        with (
-            self.assertLogs(triage.logger),
-            self.assertRaises(publishing.PublishingError),
-        ):
-            self.run_report(receipt)
-        parent = TEMPLATE, 700
-        self.assertEqual(self.edges["parent"], {(parent, (NOTOLI, 36))})
-        self.assertEqual(self.fields[parent][1], "P2")
-        self.run_report(receipt)
-        self.assertEqual(self.parent_posts, 1)
 
     def test_strongest_app_match_wins_over_the_first_sister_in_search_order(self):
         receipt = self.report(NOTOLI, 37)

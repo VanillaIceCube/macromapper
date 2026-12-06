@@ -32,7 +32,7 @@ The Django task receives the receipt ID and reads the report from GitHub. It ver
 5. Check Development on eligible issues. A published, directly referenced branch or an implementing PR can establish a match. After checking `linkedBranches`, record the verified branch URL on the issue when the public GitHub API cannot attach the existing branch. Keep manually linked branches. The worker never creates a branch.
 6. Add the source’s “Child of” link once GitHub confirms the hierarchy. A refused write is logged while independent work continues. The worker retries operations it could not confirm, checking for existing issues and links before writing. It posts no separate triage comment.
 
-**Concurrent reports.** The app workers use the temporary `clerk-kent-parent-creation` label in Agent Hub to take turns creating parents. Clerk Kent needs Issues write access there. If `FEEDBACK_SEARCH_REPOS` omits Agent Hub, the workers use the owning repository. The workers never apply the label to an issue. They can clear an abandoned lock after five minutes. If GitHub refuses the lock, the worker skips creation and continues independent steps. If a create response is lost, the next attempt looks for the submission marker before posting again.
+**Concurrent reports.** Before creating a parent, Clerk Kent checks recent issues, including those GitHub search has yet to index. Two apps can still create separate parents if both check before either posts. During daily triage, move the reports to one parent and mark the other as a duplicate.
 
 ### Run and recover the worker
 

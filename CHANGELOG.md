@@ -6,7 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
-- MacroMapper feedback keeps its original issue URL when Clerk Kent creates or reuses a shared parent and links confirmed sister issues. [Feedback triage](docs/FEEDBACK.md#automatic-triage)
+- MacroMapper feedback keeps its original issue URL when Clerk Kent creates or reuses a shared parent and links confirmed sister issues. Simultaneous reports can create duplicate parents for daily triage to resolve. [Feedback triage](docs/FEEDBACK.md#automatic-triage)
 
 ## 2026-12-05
 

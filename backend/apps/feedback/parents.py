@@ -1,20 +1,14 @@
-"""Select the owning issue and serialize parent creation across app workers."""
+"""Find, recover or create the owning issue for a feedback report."""
 
 import logging
-import re
-import time
 from datetime import datetime, timedelta
 from urllib.parse import urlencode
-from uuid import uuid4
 
 from django.conf import settings
 
 from . import classification, links, publishing
 
 logger = logging.getLogger(__name__)
-PARENT_LOCK = "clerk-kent-parent-creation"
-LEASE_SECONDS = 300
-LOCK_PREFIX = "feedback-shared-parent-v1"
 
 
 def marker(reference):
@@ -107,54 +101,6 @@ def _recent_issues(repository, since, token):
     )
 
 
-def _release_lock(lock, token):
-    try:
-        publishing.graphql(
-            token,
-            "mutation FeedbackReleaseParentLock($id:ID!) {"
-            "deleteLabel(input:{id:$id}){clientMutationId}}",
-            {"id": lock["node_id"]},
-        )
-    except publishing.Rejected as error:
-        # A different worker can already have removed an expired lease.
-        if error.status != 404:
-            raise
-
-
-def _acquire_lock(repo, token):
-    path = f"repos/{repo}/labels"
-    expiry = int(time.time()) + LEASE_SECONDS
-    claim = f"{LOCK_PREFIX} {expiry} {uuid4().hex}"
-    try:
-        locked = publishing.github(
-            path, token, {"name": PARENT_LOCK, "color": "ededed", "description": claim}
-        )
-    except publishing.PublishingError as exc:
-        if isinstance(exc, publishing.Rejected) and exc.status != 422:
-            raise
-        try:
-            locked = publishing.github(f"{path}/{PARENT_LOCK}", token)
-        except publishing.Rejected as read_error:
-            if read_error.status != 404:
-                raise
-            raise publishing.PublishingError(
-                "Could not confirm the parent creation lock."
-            ) from None
-    description = locked["description"] or ""
-    if description == claim:
-        return locked, expiry
-    match = re.fullmatch(rf"{LOCK_PREFIX} (\d+) [a-f0-9]{{32}}", description)
-    if not match:
-        raise publishing.Rejected(
-            "The parent creation label is reserved by a maintainer."
-        )
-    if int(match[1]) <= time.time():
-        _release_lock(locked, token)
-    raise publishing.PublishingError(
-        "Another worker is reconciling shared work in this repository."
-    )
-
-
 def _previous_post(issues, reference):
     # Even a closed or protected issue proves our POST was accepted.
     for issue in issues:
@@ -232,49 +178,23 @@ def _create_or_recover(report):
         .isoformat(timespec="seconds")
         .replace("+00:00", "Z")
     )
-    # A lost POST response leaves the lease in place. The original worker can
-    # recover its own issue immediately without waiting to acquire it again.
-    previous = _previous_post(_recent_issues(repo, since, token), report.reference)
+    recent = list(_recent_issues(repo, since, token))
+    previous = _previous_post(recent, report.reference)
     if previous:
         return links.issue_graph(report, (repo, previous["number"]))
 
-    hub = f"{report.account}/agent-hub"
-    lock_repo = hub if hub in report.repositories else repo
-    lock_token = (
-        token if lock_repo == repo else publishing.triage_token([lock_repo], write=True)
-    )
-    lock, expiry = _acquire_lock(lock_repo, lock_token)
-    pending_post = False
-    try:
-        recent = list(_recent_issues(repo, since, token))
-        previous = _previous_post(recent, report.reference)
-        if previous:
-            return links.issue_graph(report, (repo, previous["number"]))
-        match = _matching_parent(report, recent, since)
-        if match:
-            return match
-        if time.time() + 30 >= expiry:
-            raise publishing.PublishingError(
-                "The parent creation lock is about to expire."
-            )
+    # Two workers can still post at once. Daily triage reconciles those duplicates.
+    match = _matching_parent(report, recent, since)
+    if match:
+        return match
 
-        pending_post = True
-        created = publishing.github(f"repos/{repo}/issues", token, _parent_data(report))
-        if type(created.get("number")) is not int or created["number"] < 1:
-            raise publishing.PublishingError(
-                "GitHub did not confirm the shared parent number."
-            )
-        pending_post = False
-        publishing.restore_backlog(repo, created, token)
-        parent = links.issue_graph(report, (repo, created["number"]))
-        if not parent:
-            raise publishing.PublishingError("GitHub did not confirm the new parent.")
-        return parent
-    except publishing.Rejected:
-        pending_post = False
-        raise
-    finally:
-        # Timeouts can mean GitHub accepted a write. Keep the lease in that case.
-        if not pending_post:
-            with report.step("release parent lock"):
-                _release_lock(lock, lock_token)
+    created = publishing.github(f"repos/{repo}/issues", token, _parent_data(report))
+    if type(created.get("number")) is not int or created["number"] < 1:
+        raise publishing.PublishingError(
+            "GitHub did not confirm the shared parent number."
+        )
+    publishing.restore_backlog(repo, created, token)
+    parent = links.issue_graph(report, (repo, created["number"]))
+    if not parent:
+        raise publishing.PublishingError("GitHub did not confirm the new parent.")
+    return parent

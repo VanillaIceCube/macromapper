@@ -49,7 +49,6 @@ class FeedbackTestCase(SimpleTestCase):
         self.issues = {}
         self.edges = defaultdict(set)
         self.fields = defaultdict(dict)
-        self.lock = {}
         self.confirmed_branches = set()
         self.linked_branches = set()
         self.development_events = defaultdict(list)
@@ -243,11 +242,6 @@ class FeedbackTestCase(SimpleTestCase):
             self.assertNotIn((first, second), self.edges["blocked"])
             self.edges["blocked"].add((first, second))
             return {"addBlockedBy": {"issue": {"id": values["first"]}}}
-        if "FeedbackReleaseParentLock" in query:
-            for repo, lock in list(self.lock.items()):
-                if lock["node_id"] == values["id"]:
-                    del self.lock[repo]
-            return {"deleteLabel": {}}
         self.fail(f"Unexpected GraphQL call {query}")
 
     def github_request(self, path, token, data=None, method=None):
@@ -281,12 +275,7 @@ class FeedbackTestCase(SimpleTestCase):
         if data is not None:
             self.assertTrue(write)
             self.writes.append(path)
-        if resource == "labels":
-            if data:
-                if repo in self.lock:
-                    raise publishing.Rejected("Already exists", status=422)
-                self.lock[repo] = data | {"node_id": data["description"]}
-            return deepcopy(self.lock[repo])
+        self.assertEqual(resource, "issues")
         if not parts:
             return self.repo_issues(repo, data)
         key = repo, int(parts[0])
