@@ -4,6 +4,10 @@ All notable changes to this project are documented in this file.
 
 ## 2026-12-06
 
+### Fixed
+
+- The Meal Diary responds to a shorter pull and keeps its content steady while the refresh indicator moves. The navigation drawer opens with a shorter left swipe.
+
 ### Changed
 
 - MacroMapper feedback keeps its original issue URL when Clerk Kent creates or reuses a shared parent and links confirmed sister issues. Simultaneous reports can create duplicate parents for daily triage to resolve. [Feedback triage](docs/FEEDBACK.md#automatic-triage)

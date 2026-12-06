@@ -12,6 +12,7 @@ import {
   Box,
   Button,
   Chip,
+  Collapse,
   Container,
   Dialog,
   DialogActions,
@@ -68,6 +69,7 @@ export default function DiaryPage({
   drawerGestureRef,
 }) {
   const isPhone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
+  const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const [date, setDate] = useState(localDate);
   const [data, setData] = useState({ meals: [], totals: [] });
   const [loading, setLoading] = useState(true);
@@ -167,25 +169,25 @@ export default function DiaryPage({
     <Box ref={gestureRef} className="atlas-contours" sx={{ minHeight: 'calc(100vh - 65px)' }}>
       <Container maxWidth="lg" sx={{ py: { xs: 2.5, sm: 4.5 } }}>
         <PullToRefreshIndicator {...pull} />
+        <Collapse in={Boolean(error)} timeout={reduceMotion ? 0 : 160} unmountOnExit>
+          <Alert
+            severity="error"
+            sx={{ mb: { xs: 2.5, sm: 3 } }}
+            action={
+              <Button
+                color="inherit"
+                size="small"
+                startIcon={<RefreshIcon />}
+                onClick={refreshDiary}
+              >
+                Try again
+              </Button>
+            }
+          >
+            {error}
+          </Alert>
+        </Collapse>
         <Stack spacing={{ xs: 2.5, sm: 3 }}>
-          {error && (
-            <Alert
-              severity="error"
-              action={
-                <Button
-                  color="inherit"
-                  size="small"
-                  startIcon={<RefreshIcon />}
-                  onClick={refreshDiary}
-                >
-                  Try again
-                </Button>
-              }
-            >
-              {error}
-            </Alert>
-          )}
-
           <Box component="section" aria-labelledby="daily-totals-heading">
             <Stack
               direction="row"
