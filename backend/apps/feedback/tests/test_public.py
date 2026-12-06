@@ -10,10 +10,19 @@ from rest_framework.test import APITestCase
 from .. import publishing
 from ..models import Feedback, PublicFeedbackReceipt
 
+PLANNED_ISSUE = {
+    "number": 41,
+    "status": {"category": "planned"},
+    "updated_at": "2026-12-04T12:00:00Z",
+    "labels": [{"name": "user-feedback"}],
+}
+
 
 @override_settings(
     FEEDBACK_ENABLED=True,
     FEEDBACK_PUBLIC_ENABLED=True,
+    FEEDBACK_GITHUB_APP_ID="123",
+    FEEDBACK_GITHUB_PRIVATE_KEY="test",
     FEEDBACK_APP_VERSION="1.8.2",
     FEEDBACK_REPOSITORY="owner/demo",
 )
@@ -136,6 +145,12 @@ class PublicFeedbackTests(APITestCase):
             [
                 {"number": 10, "body": marker, "user": {"login": "other"}},
                 {
+                    "number": 11,
+                    "body": marker,
+                    "user": {"login": "clerk-kent-bookkeeper[bot]"},
+                    "pull_request": {"url": "https://example.test/pull/11"},
+                },
+                {
                     "number": 41,
                     "body": marker,
                     "user": {"login": "clerk-kent-bookkeeper[bot]"},
@@ -147,23 +162,48 @@ class PublicFeedbackTests(APITestCase):
 
     @patch.object(publishing, "github")
     def test_owner_assignment_preserves_backlog(self, github):
-        created = {
-            "number": 41,
-            "status": {"category": "planned"},
-            "updated_at": "2026-12-04T12:00:00Z",
-        }
-        github.side_effect = [
-            created,
-            {**created, "labels": [{"name": "user-feedback"}]},
-            {},
-        ]
+        github.side_effect = [PLANNED_ISSUE, PLANNED_ISSUE, {}]
         self.assertEqual(self.post().status_code, 201)
         self.assertEqual(github.call_args.args[2], {"status": "Backlog"})
         self.assertEqual(github.call_args.kwargs, {"method": "PATCH"})
 
-    @override_settings(
-        FEEDBACK_GITHUB_APP_ID="123", FEEDBACK_GITHUB_PRIVATE_KEY="private"
-    )
+    @patch.object(publishing, "github")
+    def test_backlog_reconciliation_respects_later_edits_and_protected_labels(
+        self, github
+    ):
+        for change in (
+            {"updated_at": "2026-12-04T12:05:00Z"},
+            {"labels": [{"name": "Codex"}]},
+            {"status": {"category": "completed"}},
+        ):
+            with self.subTest(change=change):
+                github.reset_mock()
+                github.side_effect = [PLANNED_ISSUE, {**PLANNED_ISSUE, **change}]
+                self.assertEqual(self.post(submission_id=str(uuid4())).status_code, 201)
+                self.assertEqual(github.call_count, 2)
+
+    @patch.object(publishing, "github")
+    def test_backlog_failure_keeps_the_confirmed_issue(self, github):
+        for responses in (
+            [PLANNED_ISSUE, publishing.PublishingError()],
+            [PLANNED_ISSUE, PLANNED_ISSUE, publishing.Rejected()],
+        ):
+            with self.subTest(requests=len(responses)):
+                github.reset_mock()
+                github.side_effect = responses
+                submission = str(uuid4())
+                with self.assertLogs(publishing.logger, level="WARNING"):
+                    response = self.post(submission_id=submission)
+                self.assertEqual(response.status_code, 201)
+                self.assertEqual(
+                    response.json()["issue_url"],
+                    "https://github.com/owner/demo/issues/41",
+                )
+                replay = self.post(submission_id=submission)
+                self.assertEqual(replay.status_code, 200)
+                self.assertEqual(replay.json(), response.json())
+                self.assertEqual(github.call_count, len(responses))
+
     def test_discovery_requires_authentication_and_configured_publishing(self):
         config = reverse("public-feedback-config")
         self.assertEqual(self.client.get(config).json(), {"repository": "owner/demo"})
@@ -174,6 +214,9 @@ class PublicFeedbackTests(APITestCase):
         ):
             with self.settings(**options):
                 self.assertEqual(self.client.get(config).json(), {"repository": None})
+                self.assertEqual(self.post().status_code, 404)
+        self.token.assert_not_called()
+        self.assertFalse(PublicFeedbackReceipt.objects.exists())
         self.client.force_authenticate(None)
         self.assertEqual(self.client.get(config).status_code, 401)
 

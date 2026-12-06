@@ -1,8 +1,10 @@
 import json
+import logging
 import re
 import time
 from datetime import timedelta
-from urllib.error import HTTPError, URLError
+from http.client import HTTPException
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
@@ -11,6 +13,9 @@ from django.conf import settings
 from django.utils.text import Truncator
 
 from .models import Feedback
+
+logger = logging.getLogger(__name__)
+PROTECTED_LABELS = {"codex", "jules"}
 
 
 class PublishingError(Exception):
@@ -47,7 +52,7 @@ def github(path, token, data=None, method=None):
         raise PublishingError(
             f"GitHub did not confirm the request (HTTP {exc.code})."
         ) from None
-    except (OSError, URLError, ValueError) as exc:
+    except (OSError, HTTPException, ValueError) as exc:
         raise PublishingError(
             "GitHub configuration, connection or response could not be verified."
         ) from exc
@@ -138,6 +143,21 @@ def client_context(user_agent):
     return browser, device
 
 
+def fenced_text(text):
+    """Keep mentions and Markdown inert even when the report contains code fences."""
+    longest = max((len(run) for run in re.findall(r"`+", text)), default=0)
+    fence = "`" * max(3, longest + 1)
+    return f"{fence}\n{text}\n{fence}"
+
+
+def matches_receipt(issue, reference):
+    return (
+        not issue.get("pull_request")
+        and (issue.get("user") or {}).get("login") == settings.FEEDBACK_GITHUB_BOT
+        and (issue.get("body") or "").endswith(f"<!-- public-feedback:{reference} -->")
+    )
+
+
 def create_issue(receipt, values, user_agent, token):
     description = values["description"]
     plain = " ".join(description.split())
@@ -148,12 +168,10 @@ def create_issue(receipt, values, user_agent, token):
         browser, device = client_context(user_agent)
         source = f"Submitted from {browser} on {device}"
     kind = Feedback.Kind(values["kind"]).label.lower()
-    # A longer code fence preserves arbitrary text without executing GitHub mentions or embeds.
-    fence = "`" * max([3, *(len(run) + 1 for run in re.findall(r"`+", description))])
     version = settings.FEEDBACK_APP_VERSION or "unknown"
     body = (
-        f"## Summary\n\n{fence}\n{summary}\n{fence}\n\n"
-        f"## Original feedback\n\n{fence}\n{description}\n{fence}\n\n"
+        f"## Summary\n\n{fenced_text(summary)}\n\n"
+        f"## Original feedback\n\n{fenced_text(description)}\n\n"
         f"*Submitted as {kind} in {settings.FEEDBACK_APP_NAME} · App version {version}*  \n"
         f"*{source}*\n\n"
         f"<!-- public-feedback:{receipt.reference} -->"
@@ -169,29 +187,40 @@ def create_issue(receipt, values, user_agent, token):
             "assignees": [receipt.repository.split("/")[0]],
         },
     )
-    if type(result.get("number")) is not int or result["number"] < 1:
-        raise PublishingError()
-    if (result.get("status") or {}).get("category") == "planned":
-        # Owner assignment can automatically move a new issue to Todo. Never issue a second
-        # create if subsequent reconciliation of the new issue fails.
-        path = f"repos/{receipt.repository}/issues/{result['number']}"
-        try:
-            current = github(path, token)
-            protected = any(
-                label["name"].lower() in {"codex", "jules"}
-                for label in current.get("labels", [])
-            )
-            if (
-                not protected
-                and current.get("updated_at") == result.get("updated_at")
-                and (current.get("status") or {}).get("category") == "planned"
-            ):
-                github(path, token, {"status": "Backlog"}, method="PATCH")
-        except PublishingError as exc:
-            raise PublishingError(
-                "The issue was posted, but status confirmation failed."
-            ) from exc
-    return result["number"]
+    number = result.get("number") if isinstance(result, dict) else None
+    if type(number) is not int or number < 1:
+        raise PublishingError("GitHub did not confirm an issue number.")
+    try:
+        _restore_backlog(receipt.repository, result, token)
+    except PublishingError:
+        # A status failure cannot undo the issue. Keep the link and never retry the POST.
+        logger.warning(
+            "Could not restore Backlog for %s#%s.", receipt.repository, number
+        )
+    return number
+
+
+def _is_planned(issue):
+    status = issue.get("status") if isinstance(issue, dict) else None
+    return isinstance(status, dict) and status.get("category") == "planned"
+
+
+def _restore_backlog(repository, created, token):
+    # Assigning the owner can move a new issue to Todo. Leave subsequent edits alone.
+    if not _is_planned(created) or not created.get("updated_at"):
+        return
+    path = f"repos/{repository}/issues/{created['number']}"
+    current = github(path, token)
+    if not _is_planned(current) or current.get("updated_at") != created["updated_at"]:
+        return
+    labels = current.get("labels")
+    if not isinstance(labels, list) or any(
+        not isinstance(label, dict)
+        or str(label.get("name")).lower() in PROTECTED_LABELS
+        for label in labels
+    ):
+        return
+    github(path, token, {"status": "Backlog"}, method="PATCH")
 
 
 def find_published_issue(receipt, token):
@@ -203,13 +232,10 @@ def find_published_issue(receipt, token):
         }
     )
     result = github(f"search/issues?{query}", token)
-    marker = f"<!-- public-feedback:{receipt.reference} -->"
 
     def matching_number(issues):
         for issue in issues:
-            if (issue.get("body") or "").endswith(marker) and issue.get("user", {}).get(
-                "login"
-            ) == settings.FEEDBACK_GITHUB_BOT:
+            if matches_receipt(issue, receipt.reference):
                 return issue["number"]
         return None
 

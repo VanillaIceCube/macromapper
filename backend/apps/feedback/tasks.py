@@ -36,6 +36,13 @@ def publication_confirmed(receipt):
         enqueue_triage(receipt.pk)
 
 
+@transaction.atomic
+def _reschedule(owned, receipt_id, delay):
+    # The operator or publisher may already have replaced or disarmed this job.
+    if owned.update(triage_task_id=None):
+        enqueue_triage(receipt_id, run_after=timezone.now() + delay)
+
+
 @task(takes_context=True, queue_name="feedback")
 def triage_feedback(context, receipt_id):
     owned = PublicFeedbackReceipt.objects.filter(
@@ -44,26 +51,25 @@ def triage_feedback(context, receipt_id):
         publish_started=True,
         triaged_at__isnull=True,
     )
+    if not settings.FEEDBACK_TRIAGE_ENABLED:
+        _reschedule(owned, receipt_id, timedelta(hours=1))
+        return
+
     with transaction.atomic():
         if not owned.update(triage_attempts=F("triage_attempts") + 1):
             return
         receipt = owned.get()
     try:
-        if not settings.FEEDBACK_TRIAGE_ENABLED:
-            # Preserve already queued work while the operator has triage paused.
-            delay = timedelta(hours=1)
-        else:
-            if receipt.issue_number is None:
-                token = publishing.installation_token(receipt.repository)
-                number = publishing.find_published_issue(receipt, token)
-                if number is None:
-                    raise publishing.PublishingError("Waiting for GitHub publication.")
-                if not owned.update(issue_number=number):
-                    return
-                receipt.issue_number = number
-            triage.run(receipt)
-            owned.update(triaged_at=timezone.now())
-            return
+        if receipt.issue_number is None:
+            token = publishing.installation_token(receipt.repository)
+            number = publishing.find_published_issue(receipt, token)
+            if number is None:
+                raise publishing.PublishingError("Waiting for GitHub publication.")
+            if not owned.update(issue_number=number):
+                return
+            receipt.issue_number = number
+        triage.run(receipt)
+        owned.update(triaged_at=timezone.now())
     except Exception as error:
         delay = timedelta(
             seconds=min(3600, 15 * 2 ** min(receipt.triage_attempts - 1, 8))
@@ -74,10 +80,7 @@ def triage_feedback(context, receipt_id):
             type(error).__name__,
             receipt.triage_attempts,
         )
-
-    with transaction.atomic():
-        if owned.update(triage_task_id=None):
-            enqueue_triage(receipt_id, run_after=timezone.now() + delay)
+        _reschedule(owned, receipt_id, delay)
 
 
 def recover_worker(worker_id):

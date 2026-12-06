@@ -8,10 +8,14 @@ All notable changes to this project are documented in this file.
 
 - Connected MCP clients can open the feedback board and post public GitHub issues with the account owner’s feedback permission.
 
+### Fixed
+
+- Feedback now returns the issue link even if GitHub cannot restore Backlog. Retrying an unchanged report opens the same issue.
+
 ### Changed
 
 - Release checks now compare shared deployment files with Infrastructure's `main`. The app manifest no longer needs a commit update. [Release checks](deploy/README.md#release-checks)
-- Public feedback returns its GitHub link immediately. A host-supervised Django Tasks worker handles classification, retries and interrupted jobs. Production releases pause this worker before backing up SQLite. [Worker setup](deploy/production/workers/)
+- Public feedback returns its GitHub link immediately. A Django worker handles classification and retries. Production pauses the worker before backing up SQLite and checks for missing credentials before stopping the app. [Feedback setup](docs/FEEDBACK.md#production-release)
 - Feedback routes, serializers and intake tests now live in the feedback app. The MCP feedback tools and their transport test live with the other connector tools. [Backend architecture](docs/ARCHITECTURE.md#backend)
 - The feedback form shows characters remaining below Description starting at 1,500 of 2,000 characters.
 - The Send feedback and Settings icons align with the navigation rows and use the same 20 px size.

@@ -23,7 +23,6 @@ STOP_WORDS = frozenset(
     "only please report should some something that their them then there these they this user "
     "want when where which with would".split()
 )
-PROTECTED = {"codex", "jules"}
 RECEIPT_MARKER = "<!-- feedback-triage-v1 "
 ORIGINAL_HEADING = "\n\n## Original feedback\n\n"
 PARENT_QUERY = """
@@ -60,11 +59,9 @@ def _labels(issue):
 def _source_allowed(issue, reference):
     labels = _labels(issue)
     return (
-        not issue.get("pull_request")
-        and not labels.intersection(PROTECTED)
+        publishing.matches_receipt(issue, reference)
+        and not labels.intersection(publishing.PROTECTED_LABELS)
         and "user-feedback" in labels
-        and issue["user"]["login"] == settings.FEEDBACK_GITHUB_BOT
-        and (issue.get("body") or "").endswith(f"<!-- public-feedback:{reference} -->")
     )
 
 
@@ -110,7 +107,7 @@ def _search(issue, source, repositories, token):
                 and key != source
                 and item["state"] == "open"
                 and not item.get("pull_request")
-                and not _labels(item).intersection(PROTECTED)
+                and not _labels(item).intersection(publishing.PROTECTED_LABELS)
                 and item["created_at"] <= issue["created_at"]
             ):
                 candidates[key] = {
@@ -253,7 +250,7 @@ def _canonical_parent(candidate, repositories, source, token):
         ):
             return None
         labels = {label["name"].lower() for label in issue["labels"]["nodes"]}
-        if labels.intersection(PROTECTED):
+        if labels.intersection(publishing.PROTECTED_LABELS):
             return None
         canonical = issue.get("duplicateOf") or (
             "user-feedback" in labels and issue.get("parent")
@@ -276,7 +273,7 @@ def _saved_proposal(path, token):
                 "body"
             ].startswith(RECEIPT_MARKER):
                 continue
-            # The previous Actions implementation wrote unpadded base64url JSON.
+            # Saved receipts use unpadded base64url so retries can reuse the original decision.
             encoded = comment["body"][len(RECEIPT_MARKER) :].partition(" -->")[0]
             try:
                 saved = json.loads(
@@ -380,7 +377,7 @@ def run(receipt):
         ) from None
 
 
-def _triage(receipt):
+def _search_repositories(receipt):
     repo = receipt.repository.lower()
     slugs = [slug.strip().lower() for slug in settings.FEEDBACK_SEARCH_REPOS]
     if (
@@ -394,58 +391,47 @@ def _triage(receipt):
         )
     owner = repo.split("/")[0]
     repositories = list(dict.fromkeys(f"{owner}/{slug}" for slug in slugs))
-    source = (repo, receipt.issue_number)
     if (
         repo not in repositories
         or type(receipt.issue_number) is not int
         or receipt.issue_number < 1
     ):
         raise publishing.PublishingError("Invalid feedback triage source.")
-    path = f"repos/{repo}/issues/{receipt.issue_number}"
-    token = publishing.triage_token([repo], write=True)
-    issue = publishing.github(path, token)
-    if not _source_allowed(issue, receipt.reference):
-        return
-    saved = _saved_proposal(path, token)
-    resuming = saved is not None
-    if saved is None:
-        search_token = publishing.triage_token(repositories, write=False)
-        candidates = _search(issue, source, repositories, search_token)
-        plan = _classify(issue, candidates)
-        parent = None
-        if plan["parent"]:
-            selected = candidates[plan["parent"] - 1]
-            parent = _canonical_parent(selected, repositories, source, search_token)
-        saved = {
-            "plan": plan,
-            "parent": {"repo": parent["repo"], "number": parent["number"]}
-            if parent
-            else None,
-            "originalTitle": issue["title"],
-            "bodyHash": hashlib.sha256(issue["body"].encode()).hexdigest(),
-        }
-        decision = (
-            f"Selected parent: {parent['repo']}#{parent['number']}."
-            if parent
-            else "Standalone feedback."
-        )
-        encoded = (
-            base64.urlsafe_b64encode(json.dumps(saved, separators=(",", ":")).encode())
-            .decode()
-            .rstrip("=")
-        )
-        if not _source_allowed(publishing.github(path, token), receipt.reference):
-            return
-        publishing.github(
-            f"{path}/comments",
-            token,
-            {"body": f"{RECEIPT_MARKER}{encoded} -->\n{decision}"},
-        )
+    return repositories
 
+
+def _propose(issue, source, repositories):
+    search_token = publishing.triage_token(repositories, write=False)
+    candidates = _search(issue, source, repositories, search_token)
+    plan = _classify(issue, candidates)
+    parent = None
+    if plan["parent"]:
+        selected = candidates[plan["parent"] - 1]
+        parent = _canonical_parent(selected, repositories, source, search_token)
+    saved = {
+        "plan": plan,
+        "parent": {"repo": parent["repo"], "number": parent["number"]}
+        if parent
+        else None,
+        "originalTitle": issue["title"],
+        "bodyHash": hashlib.sha256(issue["body"].encode()).hexdigest(),
+    }
+    decision = (
+        f"Selected parent: {parent['repo']}#{parent['number']}."
+        if parent
+        else "Standalone feedback."
+    )
+    encoded = (
+        base64.urlsafe_b64encode(json.dumps(saved, separators=(",", ":")).encode())
+        .decode()
+        .rstrip("=")
+    )
+    return saved, f"{RECEIPT_MARKER}{encoded} -->\n{decision}"
+
+
+def _issue_changes(issue, saved):
+    """Apply the proposal only to fields a maintainer has left untouched."""
     plan = saved["plan"]
-    issue = publishing.github(path, token)
-    if not _source_allowed(issue, receipt.reference):
-        return
     changes = {}
     if not issue.get("type"):
         changes["type"] = plan["type"]
@@ -454,16 +440,37 @@ def _triage(receipt):
     if hashlib.sha256(issue["body"].encode()).hexdigest() == saved["bodyHash"]:
         prefix, heading, original = issue["body"].partition(ORIGINAL_HEADING)
         if prefix and heading:
-            summary = plan["summary"].strip()
-            fence = "`" * max(
-                [3, *(len(run) + 1 for run in re.findall(r"`+", summary))]
-            )
-            body = f"## Summary\n\n{fence}\n{summary}\n{fence}{heading}{original}"
+            summary = publishing.fenced_text(plan["summary"].strip())
+            body = f"## Summary\n\n{summary}{heading}{original}"
             if body != issue["body"]:
                 changes["body"] = body
+    return changes
+
+
+def _triage(receipt):
+    repositories = _search_repositories(receipt)
+    repo = receipt.repository.lower()
+    source = (repo, receipt.issue_number)
+    path = f"repos/{repo}/issues/{receipt.issue_number}"
+    token = publishing.triage_token([repo], write=True)
+    issue = publishing.github(path, token)
+    if not _source_allowed(issue, receipt.reference):
+        return
+    saved = _saved_proposal(path, token)
+    resuming = saved is not None
+    if saved is None:
+        saved, comment = _propose(issue, source, repositories)
+        if not _source_allowed(publishing.github(path, token), receipt.reference):
+            return
+        publishing.github(f"{path}/comments", token, {"body": comment})
+
+    issue = publishing.github(path, token)
+    if not _source_allowed(issue, receipt.reference):
+        return
+    changes = _issue_changes(issue, saved)
     if changes:
         publishing.github(path, token, changes, method="PATCH")
-    _fill_fields(repo, path, receipt.reference, plan, token)
+    _fill_fields(repo, path, receipt.reference, saved["plan"], token)
     parent = saved["parent"]
     if parent and parent["repo"] in repositories:
         _attach(parent, source, path, receipt.reference, token, resuming=resuming)

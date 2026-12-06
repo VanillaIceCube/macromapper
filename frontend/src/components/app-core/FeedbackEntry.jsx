@@ -29,66 +29,64 @@ import styles from './FeedbackEntry.module.css';
 const descriptionLimit = 2000;
 const counterThreshold = 1500;
 
+const emptyDraft = { kind: 'general', description: '' };
+
 export default function FeedbackEntry() {
-  const [open, setOpen] = useState(false);
   const [repository, setRepository] = useState(null);
-  useEffect(() => {
-    let active = true;
-    loadFeedbackRepository()
-      .then((value) => {
-        if (active) setRepository(value);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-    };
-  }, []);
-  const [kind, setKind] = useState('general');
-  const [description, setDescription] = useState('');
-  const [status, setStatus] = useState('editing');
-  const [error, setError] = useState('');
-  const [invalid, setInvalid] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(emptyDraft);
+  const [submission, setSubmission] = useState({ status: 'editing' });
   const submissionIdRef = useRef(null);
-  const sendingRef = useRef(false);
   const descriptionInputRef = useRef(null);
-  const [issueUrl, setIssueUrl] = useState('');
+  const { kind, description } = draft;
+  const sending = submission.status === 'sending';
+  const invalid = submission.status === 'invalid';
+
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      const destination = await loadFeedbackRepository(controller.signal).catch(() => null);
+      if (!controller.signal.aborted) setRepository(destination);
+    }
+    load();
+    return () => controller.abort();
+  }, []);
+
+  function updateDraft(nextDraft) {
+    setDraft(nextDraft);
+    setSubmission({ status: 'editing' });
+    // The backend rejects a reused submission ID if the draft has changed.
+    submissionIdRef.current = null;
+  }
 
   function close() {
-    if (sendingRef.current) return;
-    setOpen(false);
+    if (!sending) setOpen(false);
   }
 
   async function send(event) {
     event.preventDefault();
-    if (sendingRef.current) return;
+    if (sending) return;
     if (!description.trim()) {
-      setInvalid(true);
+      setSubmission({ status: 'invalid' });
       descriptionInputRef.current?.focus();
       return;
     }
-    sendingRef.current = true;
-    setStatus('sending');
-    setError('');
+    setSubmission({ status: 'sending' });
     try {
       submissionIdRef.current ??= crypto.randomUUID();
-      setIssueUrl(
-        await submitFeedback({
-          submissionId: submissionIdRef.current,
-          kind,
-          description,
-          repository,
-        }),
-      );
-      setStatus('sent');
+      const issueUrl = await submitFeedback({
+        submissionId: submissionIdRef.current,
+        kind,
+        description,
+        repository,
+      });
+      setSubmission({ status: 'sent', issueUrl });
     } catch (err) {
-      setStatus('editing');
-      setError(
+      const error =
         err.message === 'rate-limit'
           ? 'Feedback limit reached. Your draft is here. Try again later.'
-          : 'Couldn’t send feedback. Your draft is here. Try again.',
-      );
-    } finally {
-      sendingRef.current = false;
+          : 'Couldn’t send feedback. Your draft is here. Try again.';
+      setSubmission({ status: 'failed', error });
     }
   }
 
@@ -107,13 +105,7 @@ export default function FeedbackEntry() {
         type="button"
         aria-haspopup="dialog"
         onClick={() => {
-          setKind('general');
-          setDescription('');
-          setInvalid(false);
-          setError('');
-          submissionIdRef.current = null;
-          setIssueUrl('');
-          setStatus('editing');
+          updateDraft(emptyDraft);
           setOpen(true);
         }}
       >
@@ -137,17 +129,17 @@ export default function FeedbackEntry() {
             className={styles.closeButton}
             aria-label="Close feedback"
             onClick={close}
-            disabled={status === 'sending'}
+            disabled={sending}
           >
             <CloseIcon />
           </IconButton>
         </Box>
-        {status === 'sent' ? (
+        {submission.status === 'sent' ? (
           <>
             <DialogContent className={styles.content}>
               <Alert severity="success" role="status">
                 Feedback posted.{' '}
-                <Link href={issueUrl} target="_blank" rel="noreferrer">
+                <Link href={submission.issueUrl} target="_blank" rel="noreferrer">
                   View your issue
                 </Link>
               </Alert>
@@ -166,11 +158,8 @@ export default function FeedbackEntry() {
                   select
                   label="Feedback Type"
                   value={kind}
-                  disabled={status === 'sending'}
-                  onChange={(event) => {
-                    setKind(event.target.value);
-                    submissionIdRef.current = null;
-                  }}
+                  disabled={sending}
+                  onChange={(event) => updateDraft({ ...draft, kind: event.target.value })}
                 >
                   <MenuItem value="general">General Feedback</MenuItem>
                   <MenuItem value="bug">Bug Report</MenuItem>
@@ -184,7 +173,7 @@ export default function FeedbackEntry() {
                   inputRef={descriptionInputRef}
                   value={description}
                   error={invalid}
-                  disabled={status === 'sending'}
+                  disabled={sending}
                   helperText={invalid ? 'Enter a description.' : counter}
                   slotProps={{
                     htmlInput: {
@@ -198,11 +187,7 @@ export default function FeedbackEntry() {
                         : { textAlign: 'end', fontVariantNumeric: 'tabular-nums' },
                     },
                   }}
-                  onChange={(event) => {
-                    setDescription(event.target.value);
-                    setInvalid(false);
-                    submissionIdRef.current = null;
-                  }}
+                  onChange={(event) => updateDraft({ ...draft, description: event.target.value })}
                 />
                 <Typography
                   id="feedback-destination"
@@ -216,11 +201,11 @@ export default function FeedbackEntry() {
                   </Link>
                   .
                 </Typography>
-                {error && <Alert severity="error">{error}</Alert>}
+                {submission.error && <Alert severity="error">{submission.error}</Alert>}
               </Stack>
             </DialogContent>
             <DialogActions className={styles.actions}>
-              <Button onClick={close} disabled={status === 'sending'}>
+              <Button onClick={close} disabled={sending}>
                 Cancel
               </Button>
               <Button
@@ -228,9 +213,9 @@ export default function FeedbackEntry() {
                 type="submit"
                 variant="contained"
                 disableElevation
-                disabled={status === 'sending'}
+                disabled={sending}
               >
-                {status === 'sending' ? 'Posting…' : 'Post Feedback'}
+                {sending ? 'Posting…' : 'Post Feedback'}
               </Button>
             </DialogActions>
           </Box>

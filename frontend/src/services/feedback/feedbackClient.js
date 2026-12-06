@@ -13,8 +13,9 @@ export function feedbackBoardUrl(repository) {
     : issuesUrl;
 }
 
-export async function loadFeedbackRepository() {
+export async function loadFeedbackRepository(signal) {
   const response = await apiFetch('/api/feedback/public/config/', {
+    signal,
     referrerPolicy: 'no-referrer',
   });
   if (!response.ok || response.redirected) return null;

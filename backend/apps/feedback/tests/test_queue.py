@@ -75,6 +75,8 @@ class FeedbackQueueMigrationTests(TransactionTestCase):
 @override_settings(
     FEEDBACK_ENABLED=True,
     FEEDBACK_PUBLIC_ENABLED=True,
+    FEEDBACK_GITHUB_APP_ID="123",
+    FEEDBACK_GITHUB_PRIVATE_KEY="test",
     FEEDBACK_TRIAGE_ENABLED=True,
     FEEDBACK_REPOSITORY="owner/demo",
     FEEDBACK_SEARCH_REPOS=["demo", "other"],
@@ -212,6 +214,18 @@ class FeedbackWorkerTests(TestCase):
         self.assertEqual(self.post().status_code, 201)
         self.assertFalse(DBTaskResult.objects.exists())
         self.run_triage.assert_not_called()
+
+    def test_pausing_queued_work_preserves_the_first_attempt(self):
+        self.post()
+        with self.settings(FEEDBACK_TRIAGE_ENABLED=False):
+            self.run_worker()
+        self.run_triage.assert_not_called()
+        self.assertEqual(PublicFeedbackReceipt.objects.get().triage_attempts, 0)
+        self.assertGreater(self.queued_job().run_after, timezone.now())
+        retry_issue(33)
+        self.run_worker()
+        self.run_triage.assert_called_once()
+        self.assertEqual(PublicFeedbackReceipt.objects.get().triage_attempts, 1)
 
     def test_enqueue_failure_rolls_back_claim_before_github_write(self):
         with patch.object(

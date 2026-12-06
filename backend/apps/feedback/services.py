@@ -67,15 +67,7 @@ def published_issue(repository, number):
     }
 
 
-def post_public_feedback(user, data, *, user_agent):
-    if not settings.FEEDBACK_ENABLED or not settings.FEEDBACK_PUBLIC_ENABLED:
-        raise NotFound("Public feedback is unavailable.")
-    throttle = FeedbackThrottle()
-    if not throttle.allow_request(SimpleNamespace(user=user), None):
-        raise Throttled(wait=throttle.wait())
-    serializer = PublicFeedbackSerializer(data=data)
-    serializer.is_valid(raise_exception=True)
-    values = serializer.validated_data
+def _submission_receipt(user, values):
     digest = salted_hmac(
         "public-feedback",
         values["kind"] + "\\0" + values["description"],
@@ -88,32 +80,52 @@ def post_public_feedback(user, data, *, user_agent):
     )
     if receipt.payload_digest != digest or receipt.repository != values["repository"]:
         raise SubmissionConflict()
+    return receipt
+
+
+@transaction.atomic
+def _claim_publication(receipt):
+    claimed = PublicFeedbackReceipt.objects.filter(
+        pk=receipt.pk, publish_started=False
+    ).update(publish_started=True)
+    if claimed and settings.FEEDBACK_TRIAGE_ENABLED:
+        # Schedule recovery before contacting GitHub in case the web process dies after posting.
+        enqueue_triage(receipt.pk, run_after=timezone.now() + timedelta(minutes=2))
+    return bool(claimed)
+
+
+def _publish_or_recover(receipt, values, user_agent):
+    token = publishing.installation_token(receipt.repository)
+    if not _claim_publication(receipt):
+        number = publishing.find_published_issue(receipt, token)
+        if not number:
+            raise PublicationPending()
+        return number, False
+
+    try:
+        return publishing.create_issue(receipt, values, user_agent, token), True
+    except publishing.Rejected:
+        # Only a definite refusal makes it safe to attempt another POST.
+        PublicFeedbackReceipt.objects.filter(pk=receipt.pk).update(
+            publish_started=False, triage_task_id=None
+        )
+        raise
+
+
+def post_public_feedback(user, data, *, user_agent):
+    if not public_repository():
+        raise NotFound("Public feedback is unavailable.")
+    throttle = FeedbackThrottle()
+    if not throttle.allow_request(SimpleNamespace(user=user), None):
+        raise Throttled(wait=throttle.wait())
+    serializer = PublicFeedbackSerializer(data=data)
+    serializer.is_valid(raise_exception=True)
+    values = serializer.validated_data
+    receipt = _submission_receipt(user, values)
     if receipt.issue_number:
         return published_issue(receipt.repository, receipt.issue_number), False
     try:
-        token = publishing.installation_token(receipt.repository)
-        receipts = PublicFeedbackReceipt.objects.filter(pk=receipt.pk)
-        with transaction.atomic():
-            claimed = receipts.filter(publish_started=False).update(
-                publish_started=True
-            )
-            if claimed and settings.FEEDBACK_TRIAGE_ENABLED:
-                # A worker can recover the issue even if the web process dies after the GitHub write.
-                enqueue_triage(
-                    receipt.pk, run_after=timezone.now() + timedelta(minutes=2)
-                )
-        if claimed:
-            try:
-                number = publishing.create_issue(receipt, values, user_agent, token)
-            except publishing.Rejected:
-                PublicFeedbackReceipt.objects.filter(pk=receipt.pk).update(
-                    publish_started=False, triage_task_id=None
-                )
-                raise
-        else:
-            number = publishing.find_published_issue(receipt, token)
-            if not number:
-                raise PublicationPending()
+        number, created = _publish_or_recover(receipt, values, user_agent)
     except publishing.PublishingError as exc:
         logger.warning(
             "Public feedback receipt %s is awaiting publication confirmation: %s",
@@ -122,7 +134,8 @@ def post_public_feedback(user, data, *, user_agent):
         )
         raise PublicationPending() from exc
     with transaction.atomic():
+        receipts = PublicFeedbackReceipt.objects.filter(pk=receipt.pk)
         receipts.update(issue_number=number)
         if settings.FEEDBACK_TRIAGE_ENABLED:
             publication_confirmed(receipts.get())
-    return published_issue(receipt.repository, number), claimed
+    return published_issue(receipt.repository, number), created
