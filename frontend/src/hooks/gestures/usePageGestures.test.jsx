@@ -1,4 +1,5 @@
 import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { REFRESH_PULL_PX, usePageGestures } from './usePageGestures';
 function setTouchViewport({ width = 375, maxTouchPoints = 1, scrollY = 0 } = {}) {
   Object.defineProperty(window, 'innerWidth', {
@@ -35,10 +36,17 @@ function touchEvent(type, { target = screen.getByTestId('gesture-surface'), x = 
             },
           ],
   });
-  event.preventDefault = vi.fn();
+  vi.spyOn(event, 'preventDefault');
   return event;
 }
-function PullHarness({ enabled = true, active = true, onRefresh, onOpenDrawer, drawerGestureRef }) {
+function PullHarness({
+  enabled = true,
+  active = true,
+  onRefresh,
+  onOpenDrawer,
+  drawerGestureRef,
+  onActivate,
+}) {
   const { gestureRef, isRefreshing, isPulling, refreshReady } = usePageGestures({
     enabled,
     active,
@@ -52,9 +60,25 @@ function PullHarness({ enabled = true, active = true, onRefresh, onOpenDrawer, d
       <span data-testid="ready">{refreshReady ? 'ready' : 'idle'}</span>
       <span data-testid="refreshing">{isRefreshing ? 'refreshing' : 'idle'}</span>
       <input aria-label="name" />
-      <button type="button" data-page-gesture-start>
+      <button type="button" onClick={onActivate}>
+        <svg data-testid="action-icon" aria-hidden="true" />
         Open item
       </button>
+      <div role="button" tabIndex={0}>
+        Custom action
+      </div>
+      <div data-page-gestures-ignore>
+        <button type="button">Drag handle</button>
+      </div>
+      <div draggable="true">
+        <button type="button">Draggable action</button>
+      </div>
+      <div role="menu">
+        <button type="button">Menu action</button>
+      </div>
+      <div role="dialog">
+        <button type="button">Dialog action</button>
+      </div>
     </div>
   );
 }
@@ -252,28 +276,92 @@ describe('usePageGestures', () => {
     });
     expect(onRefresh).not.toHaveBeenCalled();
   });
-  test('allows gestures from controls that opt into pull refresh starts', async () => {
+  test.each(['Open item', 'action-icon', 'Custom action'])(
+    'claims drawer swipes and refresh pulls starting on %s',
+    async (name) => {
+      const onRefresh = vi.fn();
+      const onOpenDrawer = vi.fn();
+      render(<PullHarness onRefresh={onRefresh} onOpenDrawer={onOpenDrawer} />);
+      const target =
+        name === 'action-icon' ? screen.getByTestId(name) : screen.getByRole('button', { name });
+
+      for (const movement of [{ x: 30 }, { y: REFRESH_PULL_PX }]) {
+        const move = touchEvent('touchmove', { ...movement, target });
+        const release = touchEvent('touchend', { target });
+        await act(async () => {
+          target.dispatchEvent(touchEvent('touchstart', { target }));
+          target.dispatchEvent(move);
+          target.dispatchEvent(release);
+        });
+        expect(move.defaultPrevented).toBe(true);
+        expect(release.defaultPrevented).toBe(true);
+      }
+
+      expect(onOpenDrawer).toHaveBeenCalledOnce();
+      expect(onRefresh).toHaveBeenCalledOnce();
+    },
+  );
+
+  test('allows touch taps and keyboard activation on an ordinary button', async () => {
+    const onActivate = vi.fn();
     const onRefresh = vi.fn();
-    render(<PullHarness onRefresh={onRefresh} />);
-    const refreshStartButton = screen.getByRole('button', {
-      name: /open item/i,
+    const onOpenDrawer = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <PullHarness onActivate={onActivate} onRefresh={onRefresh} onOpenDrawer={onOpenDrawer} />,
+    );
+    const target = screen.getByRole('button', { name: 'Open item' });
+    const release = touchEvent('touchend', { target });
+    act(() => {
+      target.dispatchEvent(touchEvent('touchstart', { target }));
+      target.dispatchEvent(touchEvent('touchmove', { x: 97, target }));
+      target.dispatchEvent(release);
     });
-    await act(async () => {
-      refreshStartButton.dispatchEvent(
-        touchEvent('touchstart', {
-          target: refreshStartButton,
-          y: 0,
-        }),
-      );
-      window.dispatchEvent(
-        touchEvent('touchmove', {
-          y: 90,
-        }),
-      );
-      window.dispatchEvent(touchEvent('touchend'));
-      await Promise.resolve();
+    expect(release.defaultPrevented).toBe(false);
+    await user.click(target);
+    await user.keyboard('{Enter}');
+    expect(onActivate).toHaveBeenCalledTimes(2);
+    expect(onOpenDrawer).not.toHaveBeenCalled();
+    expect(onRefresh).not.toHaveBeenCalled();
+  });
+
+  test.each(['Drag handle', 'Draggable action', 'Menu action', 'Dialog action'])(
+    'respects a blocked ancestor of %s',
+    (name) => {
+      const onRefresh = vi.fn();
+      const onOpenDrawer = vi.fn();
+      render(<PullHarness onRefresh={onRefresh} onOpenDrawer={onOpenDrawer} />);
+      const target = screen.getByRole('button', { name });
+
+      for (const movement of [{ x: 30 }, { y: REFRESH_PULL_PX }]) {
+        const move = touchEvent('touchmove', { ...movement, target });
+        const release = touchEvent('touchend', { target });
+        act(() => {
+          target.dispatchEvent(touchEvent('touchstart', { target }));
+          target.dispatchEvent(move);
+          target.dispatchEvent(release);
+        });
+        expect(move.defaultPrevented).toBe(false);
+        expect(release.defaultPrevented).toBe(false);
+      }
+      expect(onOpenDrawer).not.toHaveBeenCalled();
+      expect(onRefresh).not.toHaveBeenCalled();
+    },
+  );
+
+  test('suppresses activation when a claimed swipe reverses back to its button', () => {
+    const onOpenDrawer = vi.fn();
+    render(<PullHarness onOpenDrawer={onOpenDrawer} />);
+    const target = screen.getByRole('button', { name: 'Open item' });
+    const release = touchEvent('touchend', { target });
+    act(() => {
+      target.dispatchEvent(touchEvent('touchstart', { target }));
+      target.dispatchEvent(touchEvent('touchmove', { x: 30, target }));
+      target.dispatchEvent(touchEvent('touchmove', { x: 100, target }));
+      target.dispatchEvent(release);
     });
-    expect(onRefresh).toHaveBeenCalledTimes(1);
+    expect(release.defaultPrevented).toBe(true);
+    expect(onOpenDrawer).not.toHaveBeenCalled();
   });
 
   test.each([

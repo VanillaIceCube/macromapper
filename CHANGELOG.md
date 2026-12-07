@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Fixed
 
+- On mobile, the Meal Diary action and overflow buttons support drawer swipes and pull-to-refresh. Tapping still opens the selected action.
 - The Meal Diary responds to a shorter pull and keeps its content steady while the refresh indicator moves. The navigation drawer opens with a shorter left swipe.
 
 ### Changed

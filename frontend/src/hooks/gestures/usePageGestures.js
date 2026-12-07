@@ -10,20 +10,22 @@ export const REFRESH_PULL_PX = 56;
 
 const BLOCKED_START = [
   'a[href]',
-  'button',
   'input',
   'textarea',
   'select',
-  'label',
+  'label:not([data-page-gesture-start])',
   'summary',
   '[contenteditable]:not([contenteditable="false"])',
   '[draggable="true"]',
-  '[role="button"]',
+  '[role="alertdialog"]',
   '[role="checkbox"]',
+  '[role="combobox"]',
   '[role="dialog"]',
+  '[role="listbox"]',
   '[role="menu"]',
   '[role="slider"]',
   '[role="switch"]',
+  '[data-page-gestures-ignore]',
 ].join(',');
 
 function isMobileTouchViewport() {
@@ -80,9 +82,7 @@ export function usePageGestures({
     const target = event.target;
     if (!enabled || !surface?.contains(target) || !isMobileTouchViewport()) return;
     if (event.defaultPrevented || event.touches.length !== 1) return;
-    if (target.closest?.('[data-page-gestures-ignore]')) return;
-    const blocked = target.closest?.(BLOCKED_START);
-    if (blocked && !blocked.hasAttribute('data-page-gesture-start')) return;
+    if (target.closest?.(BLOCKED_START)) return;
 
     const touch = event.touches[0];
     const { scrolledDown, canScrollHorizontally } = getScrollState(target, surface);
@@ -158,8 +158,10 @@ export function usePageGestures({
     }
   });
 
-  const finishTouch = useEffectEvent(() => {
+  const finishTouch = useEffectEvent((event) => {
     const gesture = clearTouch();
+    // A claimed drag can end on its starting button after reversing direction.
+    if (gesture?.action && event.cancelable) event.preventDefault();
     if (gesture?.action === 'drawer') {
       const shouldOpen = enabled && gesture.ready;
       drawerGestureRef?.current?.settle(shouldOpen);
@@ -221,7 +223,7 @@ export function usePageGestures({
     const drawer = drawerGestureRef?.current;
     window.addEventListener('touchstart', startTouch, { passive: true });
     window.addEventListener('touchmove', moveTouch, { passive: false });
-    window.addEventListener('touchend', finishTouch, { passive: true });
+    window.addEventListener('touchend', finishTouch, { passive: false });
     window.addEventListener('touchcancel', cancelTouch, { passive: true });
     return () => {
       window.removeEventListener('touchstart', startTouch);
