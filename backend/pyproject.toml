@@ -12,7 +12,7 @@ dependencies = [
     "openai==3.61.0",
     "pydantic==2.14.4",
     "whitenoise==6.12.0",
-    "django-oauth-toolkit==3.4.1",
+    "django-oauth-toolkit==3.4.2",
     "mcp==2.3.0",
     "httpx2==2.17.1",
     "uvicorn==0.55.0",
