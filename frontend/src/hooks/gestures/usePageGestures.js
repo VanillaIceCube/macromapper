@@ -3,11 +3,13 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 const MOBILE_MAX_WIDTH = 768;
 const BROWSER_EDGE_PX = 24;
 const INTENT_DISTANCE_PX = 6;
+const TAP_TOLERANCE_PX = 10;
 const DIRECTION_DECISION_PX = 24;
 const DIRECTION_RATIO = 1.35;
 const DRAWER_SWIPE_PX = 60;
 export const REFRESH_PULL_PX = 56;
 
+const TAP_TARGET = 'button, [role="button"], label[data-page-gesture-start]';
 const BLOCKED_START = [
   'a[href]',
   'input',
@@ -97,6 +99,7 @@ export function usePageGestures({
         x: touch.clientX,
         y: touch.clientY,
         id: touch.identifier,
+        startedOnTapTarget: Boolean(target.closest?.(TAP_TARGET)),
         canOpenDrawer,
         canRefresh,
         action: null,
@@ -126,6 +129,8 @@ export function usePageGestures({
     if (!gesture.action) {
       const distance = Math.max(Math.abs(x), Math.abs(y));
       if (distance < INTENT_DISTANCE_PX) return;
+      // Leave small movements on a control available for the browser's native click.
+      if (gesture.startedOnTapTarget && distance <= TAP_TOLERANCE_PX) return;
       const horizontal = Math.abs(x) >= Math.abs(y) * DIRECTION_RATIO;
       const vertical = Math.abs(y) >= Math.abs(x) * DIRECTION_RATIO;
       if (gesture.canOpenDrawer && horizontal && leftwardDistance > 0) {

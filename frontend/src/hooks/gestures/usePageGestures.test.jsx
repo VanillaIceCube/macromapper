@@ -67,6 +67,10 @@ function PullHarness({
       <div role="button" tabIndex={0}>
         Custom action
       </div>
+      <label htmlFor="checklist-item" data-page-gesture-start>
+        Checklist item
+      </label>
+      <input id="checklist-item" type="checkbox" />
       <div data-page-gestures-ignore>
         <button type="button">Drag handle</button>
       </div>
@@ -302,6 +306,42 @@ describe('usePageGestures', () => {
     },
   );
 
+  test.each([
+    ['button', () => screen.getByRole('button', { name: 'Open item' })],
+    ['nested icon', () => screen.getByTestId('action-icon')],
+    ['ARIA button', () => screen.getByRole('button', { name: 'Custom action' })],
+    ['opted-in checkbox label', () => screen.getByText('Checklist item')],
+  ])('keeps moves and releases native within 10 pixels of a %s', (_name, getTarget) => {
+    const onRefresh = vi.fn();
+    const onOpenDrawer = vi.fn();
+    const drawer = { reveal: vi.fn(), settle: vi.fn() };
+    render(
+      <PullHarness
+        onRefresh={onRefresh}
+        onOpenDrawer={onOpenDrawer}
+        drawerGestureRef={{ current: drawer }}
+      />,
+    );
+    const target = getTarget();
+
+    for (const movement of [{ x: 90 }, { y: 10 }]) {
+      const move = touchEvent('touchmove', { ...movement, target });
+      const release = touchEvent('touchend', { target });
+      act(() => {
+        target.dispatchEvent(touchEvent('touchstart', { target }));
+        target.dispatchEvent(move);
+        target.dispatchEvent(release);
+      });
+      expect(move.defaultPrevented).toBe(false);
+      expect(release.defaultPrevented).toBe(false);
+    }
+
+    expect(screen.getByTestId('pulling')).toHaveTextContent('idle');
+    expect(drawer.reveal).not.toHaveBeenCalled();
+    expect(onOpenDrawer).not.toHaveBeenCalled();
+    expect(onRefresh).not.toHaveBeenCalled();
+  });
+
   test('allows touch taps and keyboard activation on an ordinary button', async () => {
     const onActivate = vi.fn();
     const onRefresh = vi.fn();
@@ -314,7 +354,7 @@ describe('usePageGestures', () => {
     const release = touchEvent('touchend', { target });
     act(() => {
       target.dispatchEvent(touchEvent('touchstart', { target }));
-      target.dispatchEvent(touchEvent('touchmove', { x: 97, target }));
+      target.dispatchEvent(touchEvent('touchmove', { x: 90, target }));
       target.dispatchEvent(release);
     });
     expect(release.defaultPrevented).toBe(false);
@@ -349,19 +389,26 @@ describe('usePageGestures', () => {
     },
   );
 
-  test('suppresses activation when a claimed swipe reverses back to its button', () => {
+  test.each([
+    ['left swipe', { x: 89 }],
+    ['downward pull', { y: 11 }],
+  ])('suppresses activation when a claimed %s reverses back to its button', (_name, movement) => {
     const onOpenDrawer = vi.fn();
-    render(<PullHarness onOpenDrawer={onOpenDrawer} />);
+    const onRefresh = vi.fn();
+    render(<PullHarness onOpenDrawer={onOpenDrawer} onRefresh={onRefresh} />);
     const target = screen.getByRole('button', { name: 'Open item' });
+    const move = touchEvent('touchmove', { ...movement, target });
     const release = touchEvent('touchend', { target });
     act(() => {
       target.dispatchEvent(touchEvent('touchstart', { target }));
-      target.dispatchEvent(touchEvent('touchmove', { x: 30, target }));
-      target.dispatchEvent(touchEvent('touchmove', { x: 100, target }));
+      target.dispatchEvent(move);
+      target.dispatchEvent(touchEvent('touchmove', { target }));
       target.dispatchEvent(release);
     });
+    expect(move.defaultPrevented).toBe(true);
     expect(release.defaultPrevented).toBe(true);
     expect(onOpenDrawer).not.toHaveBeenCalled();
+    expect(onRefresh).not.toHaveBeenCalled();
   });
 
   test.each([
