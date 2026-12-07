@@ -3,27 +3,31 @@ import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react'
 const MOBILE_MAX_WIDTH = 768;
 const BROWSER_EDGE_PX = 24;
 const INTENT_DISTANCE_PX = 6;
+const TAP_TOLERANCE_PX = 10;
 const DIRECTION_DECISION_PX = 24;
 const DIRECTION_RATIO = 1.35;
 const DRAWER_SWIPE_PX = 60;
 export const REFRESH_PULL_PX = 56;
 
+const TAP_TARGET = 'button, [role="button"], label[data-page-gesture-start]';
 const BLOCKED_START = [
   'a[href]',
-  'button',
   'input',
   'textarea',
   'select',
-  'label',
+  'label:not([data-page-gesture-start])',
   'summary',
   '[contenteditable]:not([contenteditable="false"])',
   '[draggable="true"]',
-  '[role="button"]',
+  '[role="alertdialog"]',
   '[role="checkbox"]',
+  '[role="combobox"]',
   '[role="dialog"]',
+  '[role="listbox"]',
   '[role="menu"]',
   '[role="slider"]',
   '[role="switch"]',
+  '[data-page-gestures-ignore]',
 ].join(',');
 
 function isMobileTouchViewport() {
@@ -80,9 +84,7 @@ export function usePageGestures({
     const target = event.target;
     if (!enabled || !surface?.contains(target) || !isMobileTouchViewport()) return;
     if (event.defaultPrevented || event.touches.length !== 1) return;
-    if (target.closest?.('[data-page-gestures-ignore]')) return;
-    const blocked = target.closest?.(BLOCKED_START);
-    if (blocked && !blocked.hasAttribute('data-page-gesture-start')) return;
+    if (target.closest?.(BLOCKED_START)) return;
 
     const touch = event.touches[0];
     const { scrolledDown, canScrollHorizontally } = getScrollState(target, surface);
@@ -97,6 +99,7 @@ export function usePageGestures({
         x: touch.clientX,
         y: touch.clientY,
         id: touch.identifier,
+        startedOnTapTarget: Boolean(target.closest?.(TAP_TARGET)),
         canOpenDrawer,
         canRefresh,
         action: null,
@@ -126,6 +129,8 @@ export function usePageGestures({
     if (!gesture.action) {
       const distance = Math.max(Math.abs(x), Math.abs(y));
       if (distance < INTENT_DISTANCE_PX) return;
+      // Leave small movements on a control available for the browser's native click.
+      if (gesture.startedOnTapTarget && distance <= TAP_TOLERANCE_PX) return;
       const horizontal = Math.abs(x) >= Math.abs(y) * DIRECTION_RATIO;
       const vertical = Math.abs(y) >= Math.abs(x) * DIRECTION_RATIO;
       if (gesture.canOpenDrawer && horizontal && leftwardDistance > 0) {
@@ -158,8 +163,10 @@ export function usePageGestures({
     }
   });
 
-  const finishTouch = useEffectEvent(() => {
+  const finishTouch = useEffectEvent((event) => {
     const gesture = clearTouch();
+    // A claimed drag can end on its starting button after reversing direction.
+    if (gesture?.action && event.cancelable) event.preventDefault();
     if (gesture?.action === 'drawer') {
       const shouldOpen = enabled && gesture.ready;
       drawerGestureRef?.current?.settle(shouldOpen);
@@ -221,7 +228,7 @@ export function usePageGestures({
     const drawer = drawerGestureRef?.current;
     window.addEventListener('touchstart', startTouch, { passive: true });
     window.addEventListener('touchmove', moveTouch, { passive: false });
-    window.addEventListener('touchend', finishTouch, { passive: true });
+    window.addEventListener('touchend', finishTouch, { passive: false });
     window.addEventListener('touchcancel', cancelTouch, { passive: true });
     return () => {
       window.removeEventListener('touchstart', startTouch);
