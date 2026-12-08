@@ -64,17 +64,17 @@ class ReviewedHandoffAdmin(admin.ModelAdmin):
 
     def get_fields(self, request, obj=None):
         if obj:
-            return (
+            return [
                 "feedback",
                 "repository",
                 "approved_by",
                 "approved_at",
                 "approved_text",
-            )
-        return ("destination", *HandoffApprovalForm.Meta.fields, "approve")
+            ]
+        return ["destination", *HandoffApprovalForm.Meta.fields, "approve"]
 
     def get_readonly_fields(self, request, obj=None):
-        return self.get_fields(request, obj) if obj else ("destination",)
+        return self.get_fields(request, obj) if obj else ["destination"]
 
     @admin.display(description="Publication destination")
     def destination(self, obj):
