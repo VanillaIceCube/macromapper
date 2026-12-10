@@ -22,7 +22,6 @@ REPO = "VanillaIceCube/macromapper"
 
 @unittest.skipUnless(settings.MCP_ENABLED, "Requires the enabled MCP profile")
 @override_settings(
-    FEEDBACK_ENABLED=True,
     FEEDBACK_PUBLIC_ENABLED=True,
     FEEDBACK_REPOSITORY=REPO,
     FEEDBACK_GITHUB_APP_ID="test",

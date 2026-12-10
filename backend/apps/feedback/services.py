@@ -38,8 +38,7 @@ class PublicationPending(APIException):
 
 def public_repository():
     if (
-        settings.FEEDBACK_ENABLED
-        and settings.FEEDBACK_PUBLIC_ENABLED
+        settings.FEEDBACK_PUBLIC_ENABLED
         and settings.FEEDBACK_GITHUB_APP_ID
         and settings.FEEDBACK_GITHUB_PRIVATE_KEY
     ):
