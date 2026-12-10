@@ -20,9 +20,9 @@ const invalidFields = [
       (value) => [field, value],
     ),
   ),
-  ...['board_name', 'list_name', 'target_path'].flatMap((field) =>
-    [{ name: 'Unexpected object' }, ['Unexpected array'], 42].map((value) => [field, value]),
-  ),
+  ['target_path', {}],
+  ['target_path', []],
+  ['target_path', 42],
   ['id', {}],
   ['id', []],
   ['id', true],
@@ -222,15 +222,13 @@ test.each([
 );
 
 test.each([undefined, null, ''])(
-  'accepts optional empty navigation and location fields (%s)',
+  'accepts a notification without a destination (%s)',
   async (value) => {
     const compatible = {
       ...item,
       title: '',
       message: '',
       target_path: value,
-      board_name: value,
-      list_name: value,
       actor_details: { id: 2, display_name: 'Reader' },
     };
     api.fetchNotifications.mockResolvedValueOnce(response([compatible]));

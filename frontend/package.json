@@ -10,6 +10,7 @@
     "@emotion/styled": "^11.14.1",
     "@mui/icons-material": "^9.6.0",
     "@mui/material": "^9.5.0",
+    "@mui/utils": "^9.6.0",
     "@mui/x-date-pickers": "^9.19.0",
     "date-fns": "^4.4.0",
     "react": "^19.3.1",

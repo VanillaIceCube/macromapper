@@ -1,4 +1,4 @@
-"""Private intake and public feedback publication for the API and MCP tools."""
+"""Public feedback publication for the API and MCP tools."""
 
 import logging
 from datetime import timedelta
@@ -12,7 +12,7 @@ from rest_framework.exceptions import APIException, NotFound, Throttled
 from rest_framework.throttling import UserRateThrottle
 
 from . import publishing
-from .models import Feedback, PublicFeedbackReceipt
+from .models import PublicFeedbackReceipt
 from .serializers import PublicFeedbackSerializer
 from .tasks import enqueue_triage, publication_confirmed
 
@@ -36,23 +36,9 @@ class PublicationPending(APIException):
     )
 
 
-def save_private_feedback(user, *, submission_id, **values):
-    feedback, created = Feedback.objects.get_or_create(
-        user=user,
-        submission_id=submission_id,
-        defaults={**values, "app_version": settings.FEEDBACK_APP_VERSION},
-    )
-    if not created and any(
-        getattr(feedback, key) != value for key, value in values.items()
-    ):
-        raise SubmissionConflict()
-    return created
-
-
 def public_repository():
     if (
-        settings.FEEDBACK_ENABLED
-        and settings.FEEDBACK_PUBLIC_ENABLED
+        settings.FEEDBACK_PUBLIC_ENABLED
         and settings.FEEDBACK_GITHUB_APP_ID
         and settings.FEEDBACK_GITHUB_PRIVATE_KEY
     ):

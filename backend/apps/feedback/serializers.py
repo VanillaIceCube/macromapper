@@ -1,19 +1,12 @@
 from django.conf import settings
 from rest_framework import serializers
 
-from .models import Feedback
-
-
-class PrivateFeedbackSerializer(serializers.Serializer):
-    submission_id = serializers.UUIDField()
-    kind = serializers.ChoiceField(choices=Feedback.Kind)
-    description = serializers.CharField(max_length=2000)
-    page = serializers.ChoiceField(choices=Feedback.Page, default=Feedback.Page.OTHER)
+from .models import FeedbackKind
 
 
 class PublicFeedbackSerializer(serializers.Serializer):
     submission_id = serializers.UUIDField()
-    kind = serializers.ChoiceField(choices=Feedback.Kind)
+    kind = serializers.ChoiceField(choices=FeedbackKind)
     description = serializers.CharField(max_length=2000, trim_whitespace=False)
     repository = serializers.CharField(max_length=160)
 

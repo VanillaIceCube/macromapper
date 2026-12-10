@@ -73,7 +73,6 @@ class FeedbackQueueMigrationTests(TransactionTestCase):
 
 
 @override_settings(
-    FEEDBACK_ENABLED=True,
     FEEDBACK_PUBLIC_ENABLED=True,
     FEEDBACK_GITHUB_APP_ID="123",
     FEEDBACK_GITHUB_PRIVATE_KEY="test",
