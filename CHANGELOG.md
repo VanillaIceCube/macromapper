@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Release checks allow the shared gateway to serve Sabo on its own network. Application containers stay on their existing networks.
 - `DJANGO_FEEDBACK_PUBLIC_ENABLED` now controls public feedback on its own. Background triage remains independent.
 - The frontend declares `@mui/utils` directly for its accessible labels.
 - Notifications now ignore extra board and list metadata while still checking the destination before navigation.
