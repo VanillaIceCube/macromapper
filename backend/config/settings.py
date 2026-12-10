@@ -121,7 +121,7 @@ FEEDBACK_SEARCH_REPOS = [
     slug.strip().lower()
     for slug in (
         os.getenv("FEEDBACK_SEARCH_REPOS")
-        or "notoli,macromapper,fullstack-template,infrastructure,agent-hub"
+        or "mera-mera-no-mi-chest,notoli,macromapper,fullstack-template,infrastructure,agent-hub"
     ).split(",")
 ]
 FEEDBACK_GITHUB_BOT = "clerk-kent-bookkeeper[bot]"
