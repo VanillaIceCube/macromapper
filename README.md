@@ -9,6 +9,8 @@ the reusable catalog, and AI meal review are available today. Activity tracking
 and goals are planned. The app provides nutrition information rather than
 medical or prescriptive dietary advice.
 
+This JudeVerse app shares its [FullStackTemplate](https://github.com/VanillaIceCube/fullstack-template) foundation with [Notoli](https://github.com/VanillaIceCube/notoli) and [Mera Mera no Mi Chest](https://github.com/VanillaIceCube/mera-mera-no-mi-chest).
+
 ## 🎬 Demo
 
 https://github.com/user-attachments/assets/1826d0be-a377-4e01-b717-4e6ab733ca91

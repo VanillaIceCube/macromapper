@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-09
+
+### Changed
+
+- Clerk Kent can link Mera Mera no Mi Chest issues to related feedback across JudeVerse applications.
+
 ## 2026-12-06
 
 ### Fixed

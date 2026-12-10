@@ -17,10 +17,18 @@ from .. import classification, publishing, triage
 OWNER = "vanillaicecube"
 NOTOLI = f"{OWNER}/notoli"
 MACRO = f"{OWNER}/macromapper"
+MERA = f"{OWNER}/mera-mera-no-mi-chest"
 TEMPLATE = f"{OWNER}/fullstack-template"
 INFRA = f"{OWNER}/infrastructure"
 HUB = f"{OWNER}/agent-hub"
-SLUGS = ["notoli", "macromapper", "fullstack-template", "infrastructure", "agent-hub"]
+SLUGS = [
+    "notoli",
+    "macromapper",
+    "mera-mera-no-mi-chest",
+    "fullstack-template",
+    "infrastructure",
+    "agent-hub",
+]
 BOT = "clerk-kent-bookkeeper[bot]"
 NOW = "2026-12-06T20:00:00Z"
 PLAN = {
