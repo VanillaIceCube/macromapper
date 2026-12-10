@@ -13,7 +13,7 @@ import jwt
 from django.conf import settings
 from django.utils.text import Truncator
 
-from .models import Feedback
+from .models import FeedbackKind
 
 logger = logging.getLogger(__name__)
 PROTECTED_LABELS = {"codex", "jules"}
@@ -239,7 +239,7 @@ def create_issue(receipt, values, user_agent, token):
     if user_agent is not None:
         browser, device = client_context(user_agent)
         source = f"Submitted from {browser} on {device}"
-    kind = Feedback.Kind(values["kind"]).label.lower()
+    kind = FeedbackKind(values["kind"]).label.lower()
     version = settings.FEEDBACK_APP_VERSION or "unknown"
     body = (
         f"## Summary\n\n{quoted_text(summary)}\n\n"

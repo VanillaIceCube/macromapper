@@ -1,10 +1,6 @@
 from django.urls import path
 
-from .views import (
-    FeedbackIntake,
-    PublicFeedbackConfiguration,
-    PublicFeedbackIntake,
-)
+from .views import PublicFeedbackConfiguration, PublicFeedbackIntake
 
 urlpatterns = [
     path(
@@ -17,5 +13,4 @@ urlpatterns = [
         PublicFeedbackIntake.as_view(),
         name="public-feedback-intake",
     ),
-    path("feedback/", FeedbackIntake.as_view(), name="feedback-intake"),
 ]

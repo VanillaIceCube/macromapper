@@ -146,10 +146,10 @@ class PublicFeedbackTests(APITestCase):
         self.assertEqual(self.post().status_code, 401)
         self.token.assert_not_called()
 
-    def test_legacy_endpoint_never_publishes(self):
-        self.url = reverse("feedback-intake")
-        self.assertEqual(self.post().status_code, 201)
-        self.assertEqual(Feedback.objects.count(), 1)
+    def test_retired_private_endpoint_cannot_save_or_publish(self):
+        response = self.client.post("/api/feedback/", self.payload, format="json")
+        self.assertEqual(response.status_code, 404)
+        self.assertFalse(Feedback.objects.exists())
         self.token.assert_not_called()
         self.assertFalse(PublicFeedbackReceipt.objects.exists())
 

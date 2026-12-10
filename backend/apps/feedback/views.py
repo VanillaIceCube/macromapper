@@ -1,34 +1,9 @@
-from django.conf import settings
-from rest_framework import status
-from rest_framework.exceptions import NotFound
 from rest_framework.parsers import JSONParser
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .serializers import PrivateFeedbackSerializer
-from .services import (
-    FeedbackThrottle,
-    post_public_feedback,
-    public_repository,
-    save_private_feedback,
-)
-
-
-class FeedbackIntake(APIView):
-    permission_classes = [IsAuthenticated]
-    throttle_classes = [FeedbackThrottle]
-    parser_classes = [JSONParser]
-
-    def post(self, request):
-        if not settings.FEEDBACK_ENABLED:
-            raise NotFound()
-        serializer = PrivateFeedbackSerializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        created = save_private_feedback(request.user, **serializer.validated_data)
-        return Response(
-            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK
-        )
+from .services import post_public_feedback, public_repository
 
 
 class PublicFeedbackConfiguration(APIView):

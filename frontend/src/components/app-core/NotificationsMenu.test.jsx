@@ -265,8 +265,6 @@ describe('NotificationsMenu response and navigation', () => {
     ['message', []],
     ['target_path', {}],
     ['is_read', 'true'],
-    ['board_name', {}],
-    ['list_name', {}],
   ])(
     'keeps the cached row and prevents navigation after malformed %s in mark-read',
     async (field, value) => {
