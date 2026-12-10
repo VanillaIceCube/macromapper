@@ -12,7 +12,6 @@ const emptyState = (version) => ({
 });
 const fallbackError = (_response, fallback) => fallback;
 
-// Validate only fields used by the shared headers; other server metadata stays opaque.
 function isNotification(item) {
   if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
   const validId =
@@ -23,9 +22,7 @@ function isNotification(item) {
     typeof item.title !== 'string' ||
     typeof item.message !== 'string' ||
     typeof item.is_read !== 'boolean' ||
-    ['board_name', 'list_name', 'target_path'].some(
-      (field) => item[field] != null && typeof item[field] !== 'string',
-    )
+    (item.target_path != null && typeof item.target_path !== 'string')
   )
     return false;
   if (!item.target_path) return true;

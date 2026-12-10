@@ -263,7 +263,7 @@ dismissal, Meal Log button hit areas, and long client IDs on Connected Apps in t
 
 ## 🛠️ Maintenance
 
-Use `package.json` for supported dependency ranges and `package-lock.json` for installed versions. Keep shared React dependencies aligned across the three apps and product-specific packages in their owning app. [Package manifest](package.json) · [Lockfile](package-lock.json)
+Use `package.json` for supported dependency ranges and `package-lock.json` for installed versions. Keep shared React dependencies aligned across FullStackTemplate and its applications and product-specific packages in their owning app. [Package manifest](package.json) · [Lockfile](package-lock.json)
 
 The flat ESLint configuration uses Vitest globals, matching the configured test
 runner.

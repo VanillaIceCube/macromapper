@@ -104,7 +104,6 @@ TASKS = {
     }
 }
 
-FEEDBACK_ENABLED = (os.getenv("DJANGO_FEEDBACK_ENABLED") or "1") == "1"
 FEEDBACK_PUBLIC_ENABLED = os.getenv("DJANGO_FEEDBACK_PUBLIC_ENABLED", "0") == "1"
 FEEDBACK_APP_NAME = "MacroMapper"
 FEEDBACK_GITHUB_APP_ID = os.getenv("CLERK_KENT_APP_ID", "")
@@ -121,7 +120,7 @@ FEEDBACK_SEARCH_REPOS = [
     slug.strip().lower()
     for slug in (
         os.getenv("FEEDBACK_SEARCH_REPOS")
-        or "notoli,macromapper,fullstack-template,infrastructure,agent-hub"
+        or "mera-mera-no-mi-chest,notoli,macromapper,fullstack-template,infrastructure,agent-hub"
     ).split(",")
 ]
 FEEDBACK_GITHUB_BOT = "clerk-kent-bookkeeper[bot]"

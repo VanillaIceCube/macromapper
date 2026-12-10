@@ -9,7 +9,7 @@ dependencies = [
     "djangorestframework-simplejwt==5.5.1",
     "gunicorn==27.0.1",
     "python-dotenv==1.2.4",
-    "openai==3.63.0",
+    "openai==3.65.0",
     "pydantic==2.14.4",
     "whitenoise==6.12.0",
     "django-oauth-toolkit==3.4.2",
@@ -23,7 +23,6 @@ dependencies = [
 
 [dependency-groups]
 dev = [
-    "pyyaml==6.0.4",
     "ruff==0.17.6",
 ]
 

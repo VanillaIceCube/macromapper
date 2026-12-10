@@ -56,6 +56,7 @@ class Report:
             repo,
             f"{self.account}/notoli",
             f"{self.account}/macromapper",
+            f"{self.account}/mera-mera-no-mi-chest",
         } & set(repositories)
         self.app_repos.discard(self.owner_repo)
         parent = saved["parent"]

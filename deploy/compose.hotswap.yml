@@ -21,7 +21,6 @@ services:
       - --no-proxy-headers
     env_file: .env
     environment:
-      DJANGO_FEEDBACK_ENABLED:
       DJANGO_MCP_ENABLED:
       DJANGO_DEBUG: "1"
       # Stable local sessions; production still requires an explicit private key.

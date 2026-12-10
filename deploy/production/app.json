@@ -37,7 +37,8 @@
     "allowed_networks": [
       "notoli_backend_private",
       "notoli_default",
-      "macromapper-ingress"
+      "macromapper-ingress",
+      "mera-mera-no-mi-chest-ingress"
     ],
     "addresses": {
       "macromapper-ingress": "172.20.0.3"

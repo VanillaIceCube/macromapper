@@ -2,6 +2,21 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-09
+
+### Changed
+
+- Release checks allow the shared gateway to serve Sabo on its own network. Application containers stay on their existing networks.
+- `DJANGO_FEEDBACK_PUBLIC_ENABLED` now controls public feedback on its own. Background triage remains independent.
+- The frontend declares `@mui/utils` directly for its accessible labels.
+- Notifications now ignore extra board and list metadata while still checking the destination before navigation.
+- Clerk Kent can link Mera Mera no Mi Chest issues to related feedback across JudeVerse applications.
+
+### Removed
+
+- Removed PyYAML from the backend development environment.
+- Removed the private feedback submission endpoint. Existing reports and approved handoffs remain available in Django admin. Public GitHub feedback is unchanged.
+
 ## 2026-12-06
 
 ### Fixed

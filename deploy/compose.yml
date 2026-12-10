@@ -50,7 +50,6 @@ services:
           create_host_path: false
     env_file: .env
     environment:
-      DJANGO_FEEDBACK_ENABLED:
       DJANGO_MCP_ENABLED:
       DJANGO_SQLITE_PATH: /backend/db.sqlite3
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,backend,macromapper.localhost

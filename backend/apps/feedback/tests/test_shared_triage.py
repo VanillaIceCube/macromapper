@@ -2,7 +2,7 @@ from types import SimpleNamespace
 from unittest.mock import patch
 
 from .. import branches, parents, publishing, triage
-from .helpers import HUB, INFRA, MACRO, NOTOLI, PLAN, TEMPLATE, FeedbackTestCase
+from .helpers import HUB, INFRA, MACRO, MERA, NOTOLI, PLAN, TEMPLATE, FeedbackTestCase
 
 
 class SharedTriageTests(FeedbackTestCase):
@@ -135,6 +135,17 @@ class SharedTriageTests(FeedbackTestCase):
         )
         self.assertNotIn("Native Development", self.issues[blocker]["body"])
         self.assertEqual(self.parent_posts, 0)
+
+    def test_links_existing_mera_companion_to_shared_feedback(self):
+        parent = self.entry(TEMPLATE, 446)
+        mera = self.entry(MERA, 7)
+        self.search = [parent, mera]
+        self.model.return_value = PLAN | {"parent": 1, "sisters": [2]}
+
+        self.run_report(self.report(NOTOLI, 1199))
+
+        self.assertIn((parent, mera), self.edges["parent"])
+        self.assertIn(((NOTOLI, 1199), mera), self.edges["peer"])
 
     def test_denied_peer_does_not_stop_fields_or_other_links(self):
         receipt = self.report(NOTOLI, 1199)

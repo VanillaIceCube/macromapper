@@ -4,12 +4,13 @@ from django.conf import settings
 from django.db import models
 
 
-class Feedback(models.Model):
-    class Kind(models.TextChoices):
-        BUG = "bug", "Bug report"
-        FEATURE = "feature", "Feature request"
-        GENERAL = "general", "General feedback"
+class FeedbackKind(models.TextChoices):
+    BUG = "bug", "Bug report"
+    FEATURE = "feature", "Feature request"
+    GENERAL = "general", "General feedback"
 
+
+class Feedback(models.Model):
     class Status(models.TextChoices):
         NEW = "new", "New"
         REVIEWED = "reviewed", "Reviewed"
@@ -25,7 +26,7 @@ class Feedback(models.Model):
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     submission_id = models.UUIDField(editable=False)
-    kind = models.CharField(max_length=10, choices=Kind)
+    kind = models.CharField(max_length=10, choices=FeedbackKind)
     description = models.TextField(max_length=2000)
     page = models.CharField(max_length=12, choices=Page, default=Page.OTHER)
     app_version = models.CharField(max_length=64, blank=True)
