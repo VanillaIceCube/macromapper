@@ -2,10 +2,8 @@
 
 import hashlib
 import json
-from datetime import UTC, datetime
 from decimal import Decimal
 
-from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.db import connection, transaction
 from django.db.models import Count, Prefetch, Q, Sum
@@ -16,9 +14,7 @@ from rest_framework.exceptions import ValidationError
 from apps.estimates import services as proposal_services
 from apps.estimates import spending
 from apps.estimates.models import AIBudget, MealProposal
-from apps.estimates.serializers import (
-    MealProposalSerializer,
-)
+from apps.estimates.serializers import MealProposalSerializer
 from apps.foods import services as food_services
 from apps.foods.models import FoodComponent, FoodItem, FoodItemVersion, SourceReference
 from apps.foods.serializers import FoodItemSerializer
@@ -52,34 +48,20 @@ def usd(amount):
 
 
 def budget_summary(policy, now, *, show_amounts):
-    amounts = spending.budget_amounts(policy, now)
-    remaining = max(
-        0, int(policy.monthly_usd * spending.USD) - amounts["spent"] - amounts["held"]
-    )
-    try:
-        available = not policy.reasoning_error and bool(
-            spending.reservation_cost(
-                policy.effective_model,
-                web_search=True,
-                available=remaining,
-                held=amounts["held"],
-            )
-        )
-    except spending.SpendingLimit:
-        available = False
+    balance = spending.budget_balance(policy, now)
     data = {
         "budget_type": "shared" if policy.user_id is None else "personal",
         "model": policy.effective_model,
         "reasoning": policy.reasoning or "model_default",
-        "available_for_estimate": available,
+        "available_for_estimate": bool(balance.reservation(web_search=True)),
         "resets_at": spending.month_range(now)[1].isoformat(),
     }
     if show_amounts:
         data.update(
             monthly_limit_usd=str(policy.monthly_usd),
-            estimated_spend_usd=usd(amounts["spent"]),
-            reserved_usd=usd(amounts["held"]),
-            remaining_usd=usd(remaining),
+            estimated_spend_usd=usd(balance.spent),
+            reserved_usd=usd(balance.held),
+            remaining_usd=usd(balance.remaining),
         )
     return data
 
@@ -89,18 +71,6 @@ def get_ai_budget(raw):
     return result(
         budget_summary(policy, timezone.now(), show_amounts=policy.user_id is not None)
     )
-
-
-def usage_month(month, now):
-    if month is None:
-        return now
-    try:
-        start = datetime.strptime(month, "%Y-%m").replace(tzinfo=UTC)
-    except (TypeError, ValueError):
-        raise ValidationError("Expected a UTC month in YYYY-MM format.") from None
-    if start > now or start.strftime("%Y-%m") != month:
-        raise ValidationError("Choose the current month or an earlier month.")
-    return start
 
 
 def usage_summary(usage, when):
@@ -124,7 +94,7 @@ def usage_summary(usage, when):
 @transaction.atomic
 def get_ai_usage(raw, month=None):
     actor = principal(raw).user
-    when = usage_month(month, timezone.now())
+    when = spending.usage_month(month, timezone.now())
     # Keep the account's history across changes between shared and personal funding.
     usage = spending.monthly_usage(when).filter(account_id=actor.pk)
     return result(usage_summary(usage, when))
@@ -139,7 +109,7 @@ def get_ai_spending_report(raw, month=None, limit=10, offset=0):
         raise PermissionDenied
     validate_page(limit, offset)
     now = timezone.now()
-    when = usage_month(month, now)
+    when = spending.usage_month(month, now)
     usage = spending.monthly_usage(when)
     data = usage_summary(usage, when)
     if (when.year, when.month) == (now.year, now.month):
@@ -155,19 +125,18 @@ def get_ai_spending_report(raw, month=None, limit=10, offset=0):
     data["personal_spend_usd"] = usd(pools["personal_spend"])
     ranked = (
         usage.values("account_id")
-        .annotate(spent=Sum("cost_nusd", default=0), **split)
+        .annotate(
+            username=spending.usage_username(),
+            spent=Sum("cost_nusd", default=0),
+            **split,
+        )
         .order_by("-spent", "account_id")
     )
     rows = list(ranked[offset : offset + limit + 1])
-    names = dict(
-        get_user_model()
-        .objects.filter(pk__in=[row["account_id"] for row in rows[:limit]])
-        .values_list("pk", "username")
-    )
     data["users"] = [
         {
             "account_id": row["account_id"],
-            "username": names.get(row["account_id"]),
+            "username": row["username"],
             "estimated_spend_usd": usd(row["spent"]),
             "shared_spend_usd": usd(row["shared_spend"]),
             "personal_spend_usd": usd(row["personal_spend"]),

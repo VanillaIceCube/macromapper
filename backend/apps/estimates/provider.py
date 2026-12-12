@@ -533,10 +533,14 @@ class OpenAIMealEstimationProvider:
             max_retries=0,
         )
 
-    def _parse(self, **kwargs):
+    def _remaining_time(self):
         remaining = self.deadline - time.monotonic()
         if remaining <= 0:
             raise EstimationProviderError("The meal estimation time limit was reached.")
+        return remaining
+
+    def _parse(self, **kwargs):
+        self._remaining_time()
         slots = _PROVIDER_SLOTS
         if not slots.acquire(blocking=False):
             raise EstimationProviderError("The meal estimation service is busy.")
@@ -547,13 +551,10 @@ class OpenAIMealEstimationProvider:
                 self.model = entry.model
             elif self.uses_app_key:
                 raise EstimationProviderError("An authenticated account is required.")
-            remaining = self.deadline - time.monotonic()
-            if remaining <= 0:
-                raise EstimationProviderError(
-                    "The meal estimation time limit was reached."
-                )
+            else:
+                kwargs.setdefault("model", self.model)
             future = _PROVIDER_EXECUTOR.submit(
-                self.client.responses.parse, timeout=remaining, **kwargs
+                self.client.responses.parse, timeout=self._remaining_time(), **kwargs
             )
         except BaseException:
             slots.release()
@@ -585,14 +586,12 @@ class OpenAIMealEstimationProvider:
             ) from error
         if entry is not None:
             settle(entry, response)
-        if time.monotonic() >= self.deadline:
-            raise EstimationProviderError("The meal estimation time limit was reached.")
+        self._remaining_time()
         return response
 
     def extract_intents(self, description: str) -> dict:
         try:
             response = self._parse(
-                model=self.model,
                 input=[
                     {"role": "system", "content": INTENT_EXTRACTION_SYSTEM_PROMPT},
                     {
@@ -643,7 +642,6 @@ class OpenAIMealEstimationProvider:
         ):
             try:
                 research = self._parse(
-                    model=self.model,
                     tools=[{"type": "web_search"}],
                     tool_choice="required",
                     include=["web_search_call.action.sources"],
@@ -720,7 +718,6 @@ class OpenAIMealEstimationProvider:
     def estimate(self, description: str) -> dict:
         try:
             response = self._parse(
-                model=self.model,
                 tools=[{"type": "web_search"}],
                 tool_choice="required",
                 include=["web_search_call.action.sources"],
@@ -772,7 +769,6 @@ class OpenAIMealEstimationProvider:
         }
         try:
             response = self._parse(
-                model=self.model,
                 tools=[{"type": "web_search"}],
                 include=["web_search_call.action.sources"],
                 input=[

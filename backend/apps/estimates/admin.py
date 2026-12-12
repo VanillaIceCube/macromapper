@@ -1,19 +1,19 @@
-from datetime import datetime
 from decimal import Decimal
 
 from django.contrib import admin
 from django.contrib.auth import get_user_model
-from django.db.models import Case, F, OuterRef, Q, Sum, When, Window
+from django.db.models import Case, F, Q, Sum, When, Window
 from django.db.models.functions import RowNumber
 from django.http import Http404
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
+from . import spending
 from .models import AIBudget, AIUsage, MealProposal, MealProposalRevision
-from .spending import USD, SpendingLimit, month_range, monthly_usage, reservation_cost
 
 
 def dollars(amount):
-    return f"${Decimal(amount or 0) / USD:,.2f}"
+    return f"${Decimal(amount or 0) / spending.USD:,.2f}"
 
 
 @admin.register(AIBudget)
@@ -50,45 +50,40 @@ class AIBudgetAdmin(admin.ModelAdmin):
     def effective_model(self, obj):
         return obj.effective_model
 
-    @admin.display(description="Reasoning")
-    def reasoning_label(self, obj):
-        return obj.get_reasoning_display()
-
     def get_list_display(self, request):
         rows = (
-            monthly_usage(timezone.now())
+            spending.monthly_usage(timezone.now())
             .values(owner=Case(When(shared=False, then=F("account_id"))))
-            .annotate(
-                spent=Sum("cost_nusd", default=0),
-                held=Sum("reserved_nusd", filter=Q(cost_nusd=None), default=0),
-            )
+            .annotate(**spending.BUDGET_TOTALS)
         )
         amounts = {row["owner"]: row for row in rows}
 
+        def balance(obj):
+            row = amounts.get(obj.user_id)
+            if not row:
+                return spending.Balance(obj)
+            return spending.Balance(obj, row["spent"], row["held"])
+
         @admin.display(description="Spent this month")
         def spent(obj):
-            return dollars(amounts.get(obj.user_id, {}).get("spent"))
+            return dollars(balance(obj).spent)
 
         @admin.display(description="Reserved")
         def reserved(obj):
-            return dollars(amounts.get(obj.user_id, {}).get("held"))
+            return dollars(balance(obj).held)
 
         @admin.display(description="Status")
         def status(obj):
-            row = amounts.get(obj.user_id, {})
-            held = row.get("held", 0)
-            available = int(obj.monthly_usd * USD) - row.get("spent", 0) - held
-            if available <= 0:
+            funds = balance(obj)
+            if not funds.remaining:
                 return "Paused"
             if obj.reasoning_error:
                 return "Check reasoning"
-            try:
-                reservation = reservation_cost(
-                    obj.effective_model, web_search=True, available=available, held=held
-                )
-            except SpendingLimit:
+            if obj.effective_model not in spending.PRICES:
                 return "Unknown price"
-            return "Active" if reservation else "Insufficient for search"
+            if not funds.reservation(web_search=True):
+                return "Insufficient for search"
+            return "Active"
 
         return (
             "budget",
@@ -97,7 +92,7 @@ class AIBudgetAdmin(admin.ModelAdmin):
             "monthly_usd",
             status,
             "effective_model",
-            "reasoning_label",
+            "reasoning",
         )
 
 
@@ -106,7 +101,7 @@ class UsageMonth(admin.SimpleListFilter):
     parameter_name = "month"
 
     def lookups(self, request, model_admin):
-        start, _ = month_range(timezone.now())
+        start, _ = spending.month_range(timezone.now())
         months = AIUsage.objects.filter(started_at__lt=start).dates(
             "started_at", "month", order="DESC"
         )
@@ -120,17 +115,13 @@ class UsageMonth(admin.SimpleListFilter):
 
     @staticmethod
     def selected(request):
-        value = request.GET.get("month")
         try:
-            when = datetime.strptime(value, "%Y-%m") if value else timezone.now()
-        except ValueError:
+            return spending.usage_month(request.GET.get("month"), timezone.now())
+        except ValidationError:
             raise Http404 from None
-        if when.date() > timezone.now().date():
-            raise Http404
-        return when
 
     def queryset(self, request, queryset):
-        start, end = month_range(self.selected(request))
+        start, end = spending.month_range(self.selected(request))
         return queryset.filter(started_at__gte=start, started_at__lt=end)
 
 
@@ -143,7 +134,7 @@ class AIUsageAdmin(admin.ModelAdmin):
 
     def changelist_view(self, request, extra_context=None):
         month = UsageMonth.selected(request)
-        totals = monthly_usage(month).aggregate(
+        totals = spending.monthly_usage(month).aggregate(
             shared=Sum("cost_nusd", filter=Q(shared=True)),
             total=Sum("cost_nusd"),
         )
@@ -163,9 +154,7 @@ class AIUsageAdmin(admin.ModelAdmin):
             .get_queryset(request)
             .annotate(
                 position=Window(RowNumber(), partition_by="account_id", order_by="pk"),
-                username=get_user_model()
-                .objects.filter(pk=OuterRef("account_id"))
-                .values("username")[:1],
+                username=spending.usage_username(),
                 pool=Window(
                     Sum("cost_nusd", filter=Q(shared=True)), partition_by="account_id"
                 ),
