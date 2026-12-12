@@ -2,6 +2,14 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-12
+
+### Added
+
+- Administrators can set monthly meal AI budgets for the shared pool or individual users, choose models including GPT-6 Luna, GPT-6.1 Terra, GPT-6.2 Sol and GPT-6.3 Astra, adjust reasoning through Max where supported, and review estimated spending by month. [Setup instructions](docs/SETUP.md#application-credentials)
+- When a meal estimate exceeds the available AI allowance, the meal editor identifies the individual or community limit and shows when it resets. Manual logging remains available.
+- Connected users can check their AI budget and monthly usage through [read-only MCP tools](backend/apps/mcp/README.md#ai-spending). Authorized administrators can grant a connection separate access to spending reports across accounts.
+
 ## 2026-12-09
 
 ### Changed

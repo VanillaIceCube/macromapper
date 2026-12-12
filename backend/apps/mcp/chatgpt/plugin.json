@@ -2,7 +2,7 @@
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "macromapper",
   "version": "0.1.0",
-  "description": "Read MacroMapper meals, foods, proposals, and notifications using your existing account.",
+  "description": "Review your MacroMapper meals, foods, proposals, notifications, AI budget and usage.",
   "author": {
     "name": "Jude Andrew Alaba",
     "url": "https://github.com/VanillaIceCube"
@@ -19,7 +19,7 @@
       "interface": {
         "displayName": "MacroMapper",
         "shortDescription": "Review meals and nutrition",
-        "longDescription": "Read your MacroMapper meals, food catalog, proposals, and notifications. With your feedback permission, you can also post a public GitHub issue. Connecting requires your MacroMapper account and explicit OAuth consent. Nutrition information is not medical or prescriptive dietary advice.",
+        "longDescription": "Read your MacroMapper meals, food catalog, proposals and notifications. Check your AI allowance and monthly usage. With your feedback permission, you can also post a public GitHub issue. Connecting requires your MacroMapper account and explicit OAuth consent. Nutrition information is not medical or prescriptive dietary advice.",
         "developerName": "Jude Andrew Alaba",
         "category": "Productivity",
         "capabilities": [

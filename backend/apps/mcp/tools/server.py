@@ -15,11 +15,12 @@ from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
 from pydantic import Field, JsonValue
 
+from apps.estimates.spending import SpendingLimit
 from apps.mcp.framework.errors import ConnectionPermissionDenied, connection_error
 
 from . import operations, services
 from .feedback import register_feedback_tools
-from .permissions import scopes_for
+from .permissions import REPORT_SCOPES, scopes_for
 from .schemas import ExecutionResult, Result, SettingsChanges
 
 Action = Literal[tuple(operations.OPERATIONS)]
@@ -38,6 +39,7 @@ PaidAction = Literal[
 ID = Annotated[int, Field(strict=True, gt=0)]
 Limit = Annotated[int, Field(strict=True, ge=1, le=20)]
 Offset = Annotated[int, Field(strict=True, ge=0, le=1000)]
+Month = Annotated[str, Field(pattern=r"^[0-9]{4}-(0[1-9]|1[0-2])$")]
 _WORKERS = ThreadPoolExecutor(max_workers=4, thread_name_prefix="macromapper-mcp")
 _SLOTS = BoundedSemaphore(4)
 logger = logging.getLogger(__name__)
@@ -82,6 +84,8 @@ async def call(function, *args):
         raise ToolError("MCP permission denied.") from None
     except operations.OperationError as error:
         raise ToolError(error.guidance) from None
+    except SpendingLimit as error:
+        raise ToolError(str(error.detail)) from None
     except Exception as error:
         reference = uuid4().hex[:12]
         # Exception messages/tracebacks may contain meal data or provider details.
@@ -115,6 +119,7 @@ def create_server():
         destructive=False,
         external=False,
         account_settings=False,
+        required_scopes=None,
     ):
         return server.tool(
             structured_output=True,
@@ -128,7 +133,8 @@ def create_server():
                 "securitySchemes": [
                     {
                         "type": "oauth2",
-                        "scopes": scopes_for(
+                        "scopes": required_scopes
+                        or scopes_for(
                             write=write, paid=paid, account_settings=account_settings
                         ),
                     }
@@ -157,6 +163,23 @@ def create_server():
             None,
             settings.model_dump(),
         )
+
+    @tool()
+    async def get_ai_budget() -> Result:
+        """Check your current allowance, model, reasoning, budget availability for an estimate and UTC reset. Only personal budgets include dollar amounts. No AI call."""
+        return await call(services.read, "get_ai_budget")
+
+    @tool()
+    async def get_ai_usage(month: Month | None = None) -> Result:
+        """Read your estimated AI spend, requests and web searches by model for a UTC month (YYYY-MM, defaults to current). Requests include unconfirmed calls, which are excluded from spend. No AI call."""
+        return await call(services.read, "get_ai_usage", month)
+
+    @tool(required_scopes=REPORT_SCOPES)
+    async def get_ai_spending_report(
+        month: Month | None = None, limit: Limit = 10, offset: Offset = 0
+    ) -> Result:
+        """Authorized admins only. Read estimated AI spend by pool, model and user for one UTC month (YYYY-MM, defaults to current). Users page by descending spend. Totals cover all pages. Call once per month to compare. No AI call."""
+        return await call(services.read, "get_ai_spending_report", month, limit, offset)
 
     @tool()
     async def operation_schema(action: Action) -> Result:

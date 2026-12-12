@@ -11,12 +11,14 @@ from typing import Literal
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import URLValidator
-from openai import OpenAI
+from openai import APIStatusError, OpenAI
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from apps.foods.evidence import nutrition_evidence, source_matches
 from apps.foods.models import FoodItemVersion
 from apps.foods.portions import canonical_generic_name, portion_options_for_serving
+
+from .spending import SpendingLimit, reserve, settle
 
 
 class EstimationProviderError(Exception):
@@ -516,7 +518,9 @@ def _web_results(response):
 class OpenAIMealEstimationProvider:
     name = "OpenAI"
 
-    def __init__(self, *, client=None):
+    def __init__(self, *, actor=None, client=None):
+        self.actor = actor
+        self.uses_app_key = client is None
         if not settings.OPENAI_API_KEY and client is None:
             raise EstimationProviderError(
                 "Meal estimation is not configured. Add an OpenAI API key or use a catalog food."
@@ -536,23 +540,51 @@ class OpenAIMealEstimationProvider:
         slots = _PROVIDER_SLOTS
         if not slots.acquire(blocking=False):
             raise EstimationProviderError("The meal estimation service is busy.")
+        entry = None
         try:
+            if self.actor is not None:
+                entry = reserve(self.actor, kwargs)
+                self.model = entry.model
+            elif self.uses_app_key:
+                raise EstimationProviderError("An authenticated account is required.")
+            remaining = self.deadline - time.monotonic()
+            if remaining <= 0:
+                raise EstimationProviderError(
+                    "The meal estimation time limit was reached."
+                )
             future = _PROVIDER_EXECUTOR.submit(
                 self.client.responses.parse, timeout=remaining, **kwargs
             )
         except BaseException:
             slots.release()
+            if entry is not None:
+                entry.delete()  # The request never reached the executor.
             raise
         future.add_done_callback(lambda _: slots.release())
         try:
             # SDK timeouts bound individual network operations, not wall time.
             # This wait bounds the entire call, including slow response reads.
             response = future.result(timeout=max(0, self.deadline - time.monotonic()))
+        except APIStatusError as error:
+            # Release only definitive rejections. Ambiguous failures stay held.
+            if entry is not None and error.status_code in {
+                400,
+                401,
+                403,
+                404,
+                422,
+                429,
+            }:
+                entry.delete()
+            raise
         except FutureTimeoutError as error:
-            future.cancel()
+            if future.cancel() and entry is not None:
+                entry.delete()
             raise EstimationProviderError(
                 "The meal estimation time limit was reached."
             ) from error
+        if entry is not None:
+            settle(entry, response)
         if time.monotonic() >= self.deadline:
             raise EstimationProviderError("The meal estimation time limit was reached.")
         return response
@@ -587,7 +619,7 @@ class OpenAIMealEstimationProvider:
                 "provider_model": self.model,
                 "provider_response_id": response.id,
             }
-        except EstimationProviderError:
+        except (EstimationProviderError, SpendingLimit):
             raise
         except Exception as error:
             raise EstimationProviderError(
@@ -717,7 +749,7 @@ class OpenAIMealEstimationProvider:
                 "provider_model": self.model,
                 "provider_response_id": response.id,
             }
-        except EstimationProviderError:
+        except (EstimationProviderError, SpendingLimit):
             raise
         except Exception as error:
             raise EstimationProviderError(
@@ -792,7 +824,7 @@ class OpenAIMealEstimationProvider:
                 "provider_model": self.model,
                 "provider_response_id": response.id,
             }
-        except EstimationProviderError:
+        except (EstimationProviderError, SpendingLimit):
             raise
         except Exception as error:
             raise EstimationProviderError(
@@ -800,5 +832,5 @@ class OpenAIMealEstimationProvider:
             ) from error
 
 
-def get_estimation_provider():
-    return OpenAIMealEstimationProvider()
+def get_estimation_provider(actor):
+    return OpenAIMealEstimationProvider(actor=actor)

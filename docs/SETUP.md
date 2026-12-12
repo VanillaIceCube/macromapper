@@ -41,18 +41,15 @@ MacroMapper uses the FullStackTemplate application baseline for Actions permissi
 
 ### Reviewer credentials
 
-This repo owns the **MacroMapper · AI Reviewers** project. Set `OPENAI_REVIEWERS_PROJECT_ID` to its project ID. Keep the three reviewers’ private keys and OpenAI keys in both this repo’s Actions and Dependabot secret stores. The template lists the exact variable names, secrets and reviewer permissions. [Reviewer identities](https://github.com/VanillaIceCube/fullstack-template/blob/main/docs/SETUP.md#reviewer-identities)
+Set `OPENAI_REVIEWERS_PROJECT_ID` to the existing **MacroMapper** OpenAI project ID. Keep the three reviewers’ private keys and individual OpenAI keys in both this repo’s Actions and Dependabot secret stores. RoboCop also handles security alerts. [Reviewer identities](https://github.com/VanillaIceCube/fullstack-template/blob/main/docs/SETUP.md#reviewer-identities)
 
 ### Application credentials
 
-Meal estimation uses separate local and production keys, independent of the reviewer project.
+Use one server-side meal estimation key in **MacroMapper** for all accounts. The [deployment workflow](../.github/workflows/ci-deploy.yml) reads the Actions secret `MACROMAPPER_OPENAI_API_KEY`. Keep reviewer keys and [Clerk Kent feedback triage](FEEDBACK.md) separate. Use mocks for development. Never copy the production key to a workstation or browser.
 
-| OpenAI project | Exact key display name | Destination |
-| --- | --- | --- |
-| `MacroMapper Production` | `Prod · Application · AI Estimate` | Actions repository secret `MACROMAPPER_OPENAI_API_KEY` used by `ci-deploy.yml` |
-| `MacroMapper Development` | `Local · Application · AI Estimate` | `MACROMAPPER_OPENAI_API_KEY` in ignored `backend/.env` (native) or `deploy/.env` (Docker) |
-
-After changing the local key, restart the native backend or recreate the Docker backend. Production reads its new key on the next authorized app release. Verify a non-catalog estimate in the affected environment and check usage in its OpenAI project before retiring the previous key. [Local estimation setup](../deploy/README.md#-local-estimation-key) · [Production setup](../deploy/README.md#production-configuration)
+1. During an authorized rollout, verify the project, key inventory and workflow consumers before changing any secret. Production reads the configured key on the next app release.
+2. In **Django admin → Estimates → AI budgets**, confirm the shared monthly limit is **$5**. Choose **Add AI budget**, select the verified owner's account and save a separate **$5** limit before opening paid traffic. Confirm the two rows. Admin privileges alone confer no separate allowance. [Monthly accounting](../backend/README.md#monthly-ai-spending)
+3. With explicit approval for paid tests, check an owner estimate and a shared estimate. Confirm the same key in OpenAI usage and different budget rows in Django. Verify reviewers, alerts and feedback still use their own credentials before any separately authorized key retirement.
 
 ### Main branch required checks
 
