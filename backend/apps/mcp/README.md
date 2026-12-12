@@ -54,7 +54,12 @@ rechecks the active token, scopes and current user's ownership; caller-supplied
 user IDs cannot select another account. REST JWTs cannot call MCP.
 
 - `macromapper:read` is required and the only default grant. It reads accessible
-  foods and the account's meals, totals, proposals and notifications.
+  foods and the account's meals, totals, proposals, notifications, AI budget and AI usage.
+- `macromapper:spending-report` allows authorized staff to read spending across accounts.
+  It requires the read scope and both Django permissions `estimates.view_aiusage` and
+  `estimates.view_aibudget`. Each request rechecks staff status and permissions.
+  Connect an administrative client with this optional scope and fresh consent.
+  Keep it out of the public client's default scopes.
 - `macromapper:settings` permits reading and updating your account settings from a connected client. Existing connections require fresh consent.
 - `macromapper:write` delegates creation, edits and permanent deletion to the
   client, with the same validation and ownership rules as the application.
@@ -70,7 +75,7 @@ Paid work reserves the request before contacting the provider and releases datab
 
 ### Available capabilities
 
-The registry exposes 20 tools covering 20 closed mutation actions. Use
+The registry exposes 23 tools covering 20 closed mutation actions. Use
 `food_item_id` for catalog food references in meal items and composite components.
 Call `operation_schema(action)` before a change to get allowed fields, required
 values, bounds, scopes, `execution_tool`, `requires_confirmation` and the compatibility
@@ -89,8 +94,21 @@ application's writable serializers.
 | Meals | `meal_diary`, `get_meal`, `nutrition_totals` | Create named meals/drafts; edit fields or replace items through `meal.update`/`meal.draft_update` | Delete |
 | Proposals | `list_proposals` (summaries), `get_proposal` (current-item pages) | Edit fields/items; accept a reviewed proposal into a new meal | Delete |
 | Paid estimation | Read proposals before acceptance | All four estimate/follow-up/adjustment actions, with separate estimate scope | None by default; optional preparation remains available |
+| [AI spending](#ai-spending) | `get_ai_budget`, `get_ai_usage`, admin-only `get_ai_spending_report` | — | — |
 | Account settings | `get_settings` | `update_settings` with a request UUID and an empty settings object | — |
 | Notifications | `list_notifications`, `get_notification` | Read/unread flags; mark all current entries read | Delete one or clear the prepared selection; later arrivals are excluded |
+
+### AI spending
+
+These reads use the [monthly usage ledger](../../README.md#monthly-ai-spending) without calling OpenAI or changing budgets. Edit budgets in Django admin. USD values are decimal strings. Spending is estimated from reported usage. Unconfirmed calls count toward requests and stay separate from spending.
+
+- `get_ai_budget()` returns the current funding source, effective model, reasoning setting, whether a new estimate can start and the next UTC reset. Personal budgets include the limit, recorded spending and remaining balance. Shared users see availability without pool amounts.
+- `get_ai_usage(month?)` returns the caller's requests, unconfirmed calls, web searches and spend by model across both funding sources. The account comes from the active token.
+- `get_ai_spending_report(month?, limit?, offset?)` returns totals by model, shared and personal spend, and accounts ranked by spend. Pages default to 10 users and allow up to 20. Follow `next_offset` while `has_more` is true. Totals span all pages. Only the current month includes the shared budget and remaining balance.
+
+Use a UTC calendar month such as `2026-12` or omit it for the current month. To compare months, request each separately.
+
+### Changes and approval
 
 `execute_change(request_id, action, changes, target_id?)` accepts only this closed
 non-removal allowlist. Unknown/read-only fields and ownership changes fail validation.

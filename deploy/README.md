@@ -142,7 +142,7 @@ If needed, add `127.0.0.1 macromapper.localhost` to your local hosts file.
 
 ### Local estimation key
 
-Set `MACROMAPPER_OPENAI_API_KEY` in ignored `deploy/.env` and recreate the backend. The local example allows 45 seconds per estimate. Catalog and manual diary work need no key. [Development and production keys](../docs/SETUP.md#application-credentials)
+Leave `MACROMAPPER_OPENAI_API_KEY` unset for ordinary local work and mock paid calls in tests. Catalog and manual diary work need no key. For expressly approved live development, use only an operator-approved development credential in ignored `deploy/.env` and recreate the backend. The local example allows 45 seconds per estimate. [Application credentials and budget setup](../docs/SETUP.md#application-credentials)
 
 <a id="vite-build-interface"></a>
 
@@ -232,7 +232,7 @@ Production disables debug, sets explicit hosts and origins, mounts the private S
 
 `macromapper.judeandrewalaba.com` uses `macromapper-backend` and `macromapper-frontend` on `macromapper-ingress` and `macromapper_default`. The trusted gateway peer is `172.20.0.3`.
 
-`OPENAI_MEAL_ESTIMATION_MODEL` defaults to `gpt-5.6-luna`. `OPENAI_MEAL_ESTIMATION_TIMEOUT` accepts a positive budget of up to 110 seconds and defaults to 110. The local and production proxies allow 120 seconds. Confirm the Infrastructure vhost and the effective Cloudflare timeout support that budget before rollout. [Backend estimate behavior](../backend/README.md#meal-estimate-settings) · [Cloudflare connection limits](https://developers.cloudflare.com/fundamentals/reference/connection-limits/)
+`OPENAI_MEAL_ESTIMATION_MODEL` defaults to `gpt-5.6-luna` and applies to budgets set to **Server default**. Explicit [admin model choices](../backend/README.md#monthly-ai-spending) take effect without redeploying. `OPENAI_MEAL_ESTIMATION_TIMEOUT` accepts a positive budget of up to 110 seconds and defaults to 110. The local and production proxies allow 120 seconds. Confirm the Infrastructure vhost and the effective Cloudflare timeout support that budget before rollout. [Backend estimate behavior](../backend/README.md#meal-estimate-settings) · [Cloudflare connection limits](https://developers.cloudflare.com/fundamentals/reference/connection-limits/)
 
 During release verification, run a delayed estimate alongside an authenticated API read. A controlled provider timeout should return JSON 503, leave the worker running and create no late proposal.
 

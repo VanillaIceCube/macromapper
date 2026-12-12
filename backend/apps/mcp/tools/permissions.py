@@ -8,6 +8,7 @@ READ = "macromapper:read"
 WRITE = "macromapper:write"
 ESTIMATE = "macromapper:estimate"
 SETTINGS = "macromapper:settings"
+REPORT_SCOPES = [READ, "macromapper:spending-report"]
 
 
 def lock_actor(user):

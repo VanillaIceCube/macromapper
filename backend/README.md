@@ -45,10 +45,10 @@ Local runs load `backend/.env` and use `backend/db.sqlite3` unless `DJANGO_SQLIT
 
 <a id="meal-estimate-settings"></a>
 
-Catalog and manual diary workflows need no AI key. Local estimates use a separate
-`MACROMAPPER_OPENAI_API_KEY` from the `MacroMapper Development` project; never
-reuse reviewer or production credentials. `OPENAI_MEAL_ESTIMATION_MODEL` selects
-the model. See [local estimation setup](../deploy/README.md#-local-estimation-key).
+Catalog and manual diary workflows need no AI key. All paid meal requests use
+one server-side `MACROMAPPER_OPENAI_API_KEY`. Mock the provider locally.
+`OPENAI_MEAL_ESTIMATION_MODEL` supplies the server default when a budget has
+no explicit model. See [application credentials](../docs/SETUP.md#application-credentials).
 
 `OPENAI_MEAL_ESTIMATION_TIMEOUT` is a shared wall-clock budget for intent
 extraction and estimation, default/max 110 seconds. SDK retries are disabled;
@@ -57,6 +57,28 @@ Late results cannot publish records. Provider waits occur outside database
 transactions; publication, proposal and revision writes commit together afterward.
 A missing/unavailable provider returns a safe 503 while preserving the draft.
 Blank-name meal saves fall back to a sequential name if generation fails.
+
+### Monthly AI spending
+
+In Django admin, open **Estimates → AI budgets**. The shared pool starts at $5 per calendar month. **Add AI budget** moves future calls to an independent budget for the selected account. Set $0 to pause AI. Delete an individual budget to return that user to the shared pool. Previous charges stay in their original pool, even if a limit is removed and re-added.
+
+Open **Estimates → Monthly AI spending** and filter by month to see the shared pool total and each user's shared, individual and combined costs. This report is read-only. Accounting begins with the migration. Earlier bills cannot be reconstructed from proposals.
+
+**Server default** follows `OPENAI_MEAL_ESTIMATION_MODEL` (GPT-5.6 Luna unless overridden). Choose a specific model for a budget to override the server on its next request. **Model default** omits the reasoning parameter. **None** explicitly disables reasoning. All [supported models](https://developers.openai.com/api/docs/models) allow Low, Medium, High and Extra high.
+
+| Model | None | Max |
+| --- | --- | --- |
+| GPT-6 Luna, GPT-6.1 Terra, GPT-5.6 Luna | Yes | Yes |
+| GPT-6.2 Sol, GPT-6.3 Astra | No | Yes |
+| GPT-5.4 mini | Yes | No |
+
+Admin rejects unsupported combinations. Before changing the server default, check budgets that inherit it. An incompatible reasoning choice prevents paid requests until corrected.
+
+One meal can make several requests for intent, estimation and source research. Before each paid call, REST and MCP [check recorded spending](apps/estimates/spending.py) for the current UTC month. **Paused** means the limit is $0. **Exhausted** means recorded spending has reached or exceeded a positive limit. Both block new calls with HTTP 429 or an MCP tool error. Manual logging and catalog matches remain available.
+
+Any positive balance allows a call. A final request or several overlapping requests can exceed the limit. MacroMapper records each returned cost in full. Pending requests, timeouts and missing usage count as unconfirmed requests and do not reduce the available balance. Definite rejections are discarded. The month resets at midnight UTC on the first.
+
+Estimates use [standard OpenAI prices](https://developers.openai.com/api/docs/pricing) for input, cached input, cache writes, output and web searches. Update rates and tests before enabling another model. The report rounds for display and excludes unrelated project charges. MacroMapper leaves output length and tool calls to OpenAI.
 
 ## 🗺️ API routes
 

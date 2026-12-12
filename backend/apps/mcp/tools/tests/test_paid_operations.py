@@ -15,12 +15,13 @@ from django.contrib.auth import get_user_model
 from django.core.exceptions import PermissionDenied
 from django.db import connection
 from django.http import Http404
-from django.test import TransactionTestCase
+from django.test import TransactionTestCase, override_settings
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
-from apps.estimates.models import MealProposal
+from apps.estimates.models import AIBudget, MealProposal
 from apps.estimates.services import _catalog_food, create_proposal
+from apps.estimates.spending import SpendingLimit
 from apps.estimates.tests.helpers import ai_estimate
 from apps.foods.models import FoodItem
 from apps.meals.models import MealEntry
@@ -33,6 +34,20 @@ from .helpers import MCPToolFixtures
 
 @skipUnless(settings.MCP_ENABLED, "Run the enabled app-owned OAuth profile")
 class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
+    @override_settings(OPENAI_API_KEY="test")
+    def test_paused_individual_limit_stops_mcp_before_inference(self):
+        AIBudget.objects.get_or_create(user=None)
+        AIBudget.objects.create(user=self.user, monthly_usd=0)
+        request = self.request(
+            "proposal.estimate",
+            payload={"description": "unfamiliar recipe", "entry_date": "2026-10-30"},
+        )
+        with patch("apps.estimates.provider.OpenAI") as sdk:
+            with self.assertRaisesRegex(SpendingLimit, "paused for your account"):
+                self.execute(request)
+            sdk.return_value.responses.parse.assert_not_called()
+        self.assertFalse(MealProposal.objects.exists())
+
     def test_oversized_paid_estimate_returns_receipt_for_committed_proposal(self):
         estimate = deepcopy(ai_estimate())
         estimate["items"] = []

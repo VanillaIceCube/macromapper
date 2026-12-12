@@ -10,7 +10,7 @@ from django.conf import settings
 from django.test import TransactionTestCase
 
 from .. import operations
-from ..permissions import ESTIMATE, READ, SETTINGS, WRITE
+from ..permissions import ESTIMATE, READ, REPORT_SCOPES, SETTINGS, WRITE
 from .helpers import MCPToolFixtures
 
 
@@ -36,13 +36,15 @@ class MCPToolTransportTests(MCPToolFixtures, TransactionTestCase):
         }
         scoped = self.client.get(
             "/auth/mcp/authorize/",
-            query | {"scope": " ".join([READ, WRITE, ESTIMATE, SETTINGS])},
+            query | {"scope": " ".join([*REPORT_SCOPES, WRITE, ESTIMATE, SETTINGS])},
         )
         self.assertEqual(scoped.status_code, 200, scoped.content)
         permissions = {
             item["scope"]: item["description"] for item in scoped.json()["permissions"]
         }
-        self.assertEqual(set(permissions), {READ, WRITE, ESTIMATE, SETTINGS})
+        self.assertEqual(set(permissions), {*REPORT_SCOPES, WRITE, ESTIMATE, SETTINGS})
+        self.assertIn("own AI budget and usage", permissions[READ])
+        self.assertIn("all users", permissions["macromapper:spending-report"])
         self.assertIn(
             "Read and update your MacroMapper account settings", permissions[SETTINGS]
         )
@@ -89,7 +91,7 @@ class MCPToolTransportTests(MCPToolFixtures, TransactionTestCase):
         }
         escalated = self.client.post(
             "/auth/mcp/token/",
-            urlencode(refresh | {"scope": " ".join([READ, WRITE, ESTIMATE])}),
+            urlencode(refresh | {"scope": " ".join([*REPORT_SCOPES, WRITE, ESTIMATE])}),
             content_type="application/x-www-form-urlencoded",
         )
         self.assertEqual(escalated.status_code, 400, escalated.content)
@@ -106,8 +108,10 @@ class MCPToolTransportTests(MCPToolFixtures, TransactionTestCase):
         import httpx2
         from django.core.asgi import get_asgi_application
 
+        from apps.estimates.models import AIBudget
         from apps.mcp.framework.asgi import create_application
 
+        AIBudget.objects.get_or_create(user=None)
         application = create_application(get_asgi_application())
 
         async def exercise():
@@ -156,7 +160,7 @@ class MCPToolTransportTests(MCPToolFixtures, TransactionTestCase):
                     )
                     listing = (await rpc("tools/list")).json()["result"]["tools"]
                     tools = {tool["name"]: tool for tool in listing}
-                    self.assertEqual(len(tools), 20)
+                    self.assertEqual(len(tools), 23)
                     self.assertNotIn("preview_change", tools)
                     self.assertIn("execute_change", tools)
                     self.assertIn("execute_paid_change", tools)
@@ -247,6 +251,46 @@ class MCPToolTransportTests(MCPToolFixtures, TransactionTestCase):
                     set_scopes = sync_to_async(
                         type(self.token).objects.filter(pk=self.token.pk).update
                     )
+                    await set_scopes(scope=READ)
+                    for name in (
+                        "get_ai_budget",
+                        "get_ai_usage",
+                        "get_ai_spending_report",
+                    ):
+                        self.assertTrue(tools[name]["annotations"]["readOnlyHint"])
+                        self.assertFalse(tools[name]["annotations"]["openWorldHint"])
+                        self.assertEqual(
+                            tools[name]["_meta"]["securitySchemes"][0]["scopes"],
+                            REPORT_SCOPES
+                            if name == "get_ai_spending_report"
+                            else [READ],
+                        )
+                    budget = (await tool("get_ai_budget", {}))["structuredContent"][
+                        "data"
+                    ]
+                    self.assertEqual(budget["budget_type"], "shared")
+                    self.assertNotIn("remaining_usd", budget)
+                    usage = await tool("get_ai_usage", {"month": "2020-05"})
+                    self.assertEqual(usage["structuredContent"]["data"]["requests"], 0)
+                    self.assertTrue(
+                        (await tool("get_ai_usage", {"month": "2020-13"}))["isError"]
+                    )
+                    report = "get_ai_spending_report"
+                    denied = await tool(report, {})
+                    self.assertIn(
+                        "macromapper:spending-report",
+                        denied["_meta"]["mcp/www_authenticate"][0],
+                    )
+                    await set_scopes(scope=" ".join(REPORT_SCOPES))
+                    self.assertTrue((await tool(report, {}))["isError"])
+                    change_role = sync_to_async(
+                        type(self.user).objects.filter(pk=self.user.pk).update
+                    )
+                    await change_role(is_staff=True, is_superuser=True)
+                    full = (await tool(report, {}))["structuredContent"]["data"]
+                    self.assertEqual(full["shared_budget"]["remaining_usd"], "5")
+                    await change_role(is_staff=False, is_superuser=False)
+                    self.assertTrue((await tool(report, {}))["isError"])
                     await set_scopes(scope=" ".join([READ, SETTINGS]))
                     self.assertEqual(
                         (await tool("get_settings", {}))["structuredContent"]["data"],

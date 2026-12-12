@@ -2,17 +2,19 @@
 
 import hashlib
 import json
+from decimal import Decimal
 
-from django.db import connection
-from django.db.models import Prefetch
+from django.core.exceptions import PermissionDenied
+from django.db import connection, transaction
+from django.db.models import Count, Prefetch, Q, Sum
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.estimates import services as proposal_services
-from apps.estimates.models import MealProposal
-from apps.estimates.serializers import (
-    MealProposalSerializer,
-)
+from apps.estimates import spending
+from apps.estimates.models import AIBudget, MealProposal
+from apps.estimates.serializers import MealProposalSerializer
 from apps.foods import services as food_services
 from apps.foods.models import FoodComponent, FoodItem, FoodItemVersion, SourceReference
 from apps.foods.serializers import FoodItemSerializer
@@ -25,7 +27,7 @@ from apps.notifications.models import Notification
 from apps.notifications.serializers import NotificationSerializer
 from apps.settings import services as settings_services
 
-from .permissions import READ, SETTINGS, principal
+from .permissions import READ, REPORT_SCOPES, SETTINGS, principal
 from .results import json_value, result
 
 SERIALIZERS = {
@@ -39,6 +41,114 @@ SERIALIZERS = {
 def get_settings(raw):
     token = principal(raw, required=[READ, SETTINGS])
     return result(settings_services.get_settings(token.user))
+
+
+def usd(amount):
+    return format(Decimal(amount) / spending.USD, "f")
+
+
+def budget_summary(policy, now, *, show_amounts):
+    balance = spending.budget_balance(policy, now)
+    data = {
+        "budget_type": "shared" if policy.user_id is None else "personal",
+        "model": policy.effective_model,
+        "reasoning": policy.reasoning or "model_default",
+        "available_for_estimate": balance.status == "Active",
+        "resets_at": spending.month_range(now)[1].isoformat(),
+    }
+    if show_amounts:
+        data.update(
+            monthly_limit_usd=str(policy.monthly_usd),
+            estimated_spend_usd=usd(balance.spent),
+            remaining_usd=usd(balance.remaining),
+        )
+    return data
+
+
+def get_ai_budget(raw):
+    policy = spending.budget_for(principal(raw).user)
+    return result(
+        budget_summary(policy, timezone.now(), show_amounts=policy.user_id is not None)
+    )
+
+
+def usage_summary(usage, when):
+    totals = {
+        "requests": Count("pk"),
+        "unconfirmed_requests": Count("pk", filter=Q(cost_nusd=None)),
+        "web_searches": Sum("searches", default=0),
+        "spent": Sum("cost_nusd", default=0),
+    }
+    summary = usage.aggregate(**totals)
+    summary["estimated_spend_usd"] = usd(summary.pop("spent"))
+    summary["month"] = when.strftime("%Y-%m")
+    models = usage.values("model").annotate(**totals).order_by("-requests", "model")
+    summary["by_model"] = []
+    for row in models[:21]:
+        row["estimated_spend_usd"] = usd(row.pop("spent"))
+        summary["by_model"].append(row)
+    return summary
+
+
+@transaction.atomic
+def get_ai_usage(raw, month=None):
+    actor = principal(raw).user
+    when = spending.usage_month(month, timezone.now())
+    # Keep the account's history across changes between shared and personal funding.
+    usage = spending.monthly_usage(when).filter(account_id=actor.pk)
+    return result(usage_summary(usage, when))
+
+
+@transaction.atomic
+def get_ai_spending_report(raw, month=None, limit=10, offset=0):
+    actor = principal(raw, required=REPORT_SCOPES).user
+    if not actor.is_staff or not actor.has_perms(
+        ["estimates.view_aiusage", "estimates.view_aibudget"]
+    ):
+        raise PermissionDenied
+    validate_page(limit, offset)
+    now = timezone.now()
+    when = spending.usage_month(month, now)
+    usage = spending.monthly_usage(when)
+    data = usage_summary(usage, when)
+    if (when.year, when.month) == (now.year, now.month):
+        data["shared_budget"] = budget_summary(
+            AIBudget.objects.get(user=None), now, show_amounts=True
+        )
+    split = {
+        "shared_spend": Sum("cost_nusd", filter=Q(shared=True), default=0),
+        "personal_spend": Sum("cost_nusd", filter=Q(shared=False), default=0),
+    }
+    pools = usage.aggregate(**split)
+    data["shared_spend_usd"] = usd(pools["shared_spend"])
+    data["personal_spend_usd"] = usd(pools["personal_spend"])
+    ranked = (
+        usage.values("account_id")
+        .annotate(
+            username=spending.usage_username(),
+            spent=Sum("cost_nusd", default=0),
+            **split,
+        )
+        .order_by("-spent", "account_id")
+    )
+    rows = list(ranked[offset : offset + limit + 1])
+    data["users"] = [
+        {
+            "account_id": row["account_id"],
+            "username": row["username"],
+            "estimated_spend_usd": usd(row["spent"]),
+            "shared_spend_usd": usd(row["shared_spend"]),
+            "personal_spend_usd": usd(row["personal_spend"]),
+        }
+        for row in rows[:limit]
+    ]
+    more = len(rows) > limit
+    page = result(data, has_more=more and offset + limit <= 1000)
+    if page["has_more"]:
+        page["next_offset"] = offset + limit
+    elif more:
+        page["truncated"] = True
+    return page
 
 
 def records_for(kind, actor, query=None, *, retrieve=False):
@@ -145,7 +255,7 @@ def catalog_state(food_ids, version_ids, owner):
     }
 
 
-def list_records(raw, kind, query, limit, offset):
+def validate_page(limit, offset):
     if (
         type(limit) is not int
         or not 1 <= limit <= 20
@@ -153,6 +263,10 @@ def list_records(raw, kind, query, limit, offset):
         or not 0 <= offset <= 1000
     ):
         raise ValidationError("Invalid bounded page.")
+
+
+def list_records(raw, kind, query, limit, offset):
+    validate_page(limit, offset)
     token = principal(raw)
     queryset = records_for(kind, token.user, query)
     if kind == "notifications" and "is_read" in query:
