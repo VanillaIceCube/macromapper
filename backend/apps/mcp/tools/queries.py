@@ -53,14 +53,13 @@ def budget_summary(policy, now, *, show_amounts):
         "budget_type": "shared" if policy.user_id is None else "personal",
         "model": policy.effective_model,
         "reasoning": policy.reasoning or "model_default",
-        "available_for_estimate": bool(balance.reservation(web_search=True)),
+        "available_for_estimate": balance.status == "Active",
         "resets_at": spending.month_range(now)[1].isoformat(),
     }
     if show_amounts:
         data.update(
             monthly_limit_usd=str(policy.monthly_usd),
             estimated_spend_usd=usd(balance.spent),
-            reserved_usd=usd(balance.held),
             remaining_usd=usd(balance.remaining),
         )
     return data

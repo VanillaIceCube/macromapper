@@ -18,7 +18,7 @@ from apps.foods.evidence import nutrition_evidence, source_matches
 from apps.foods.models import FoodItemVersion
 from apps.foods.portions import canonical_generic_name, portion_options_for_serving
 
-from .spending import SpendingLimit, reserve, settle
+from .spending import SpendingLimit, settle, start_request
 
 
 class EstimationProviderError(Exception):
@@ -547,7 +547,7 @@ class OpenAIMealEstimationProvider:
         entry = None
         try:
             if self.actor is not None:
-                entry = reserve(self.actor, kwargs)
+                entry = start_request(self.actor, kwargs)
                 self.model = entry.model
             elif self.uses_app_key:
                 raise EstimationProviderError("An authenticated account is required.")
@@ -567,7 +567,7 @@ class OpenAIMealEstimationProvider:
             # This wait bounds the entire call, including slow response reads.
             response = future.result(timeout=max(0, self.deadline - time.monotonic()))
         except APIStatusError as error:
-            # Release only definitive rejections. Ambiguous failures stay held.
+            # Keep uncertain outcomes visible, but discard confirmed rejections.
             if entry is not None and error.status_code in {
                 400,
                 401,

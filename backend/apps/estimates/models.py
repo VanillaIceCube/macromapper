@@ -89,7 +89,7 @@ class AIBudget(models.Model):
 
 
 class AIUsage(models.Model):
-    """One reservation per Responses request. Amounts use integer billionths of USD."""
+    """One row per Responses request. A null cost means usage is unconfirmed."""
 
     # Deleting a user or an override must never replenish a pool.
     account_id = models.PositiveBigIntegerField()
@@ -97,7 +97,6 @@ class AIUsage(models.Model):
     started_at = models.DateTimeField(default=timezone.now)
     operation = models.CharField(max_length=64)
     model = models.CharField(max_length=60)
-    reserved_nusd = models.PositiveBigIntegerField()
     cost_nusd = models.PositiveBigIntegerField(null=True)
     input_tokens = models.PositiveIntegerField(default=0)
     cached_tokens = models.PositiveIntegerField(default=0)

@@ -43,7 +43,6 @@ class AISpendingTests(MCPToolFixtures, TestCase):
             started_at=when or self.now,
             operation="EstimatedMeal",
             model=model,
-            reserved_nusd=5 * USD,
             cost_nusd=amount,
             searches=0 if amount is None else 2,
         )
@@ -57,10 +56,14 @@ class AISpendingTests(MCPToolFixtures, TestCase):
                 "budget_type": "shared",
                 "model": "gpt-6-luna",
                 "reasoning": "model_default",
-                "available_for_estimate": False,
+                "available_for_estimate": True,
                 "resets_at": "2027-01-01T00:00:00+00:00",
             },
         )
+        self.record(self.other, 5 * USD)
+        exhausted = services.read(self.raw, "get_ai_budget")["data"]
+        self.assertFalse(exhausted["available_for_estimate"])
+        self.assertNotIn("remaining_usd", exhausted)
         policy = AIBudget.objects.create(
             user=self.user,
             model="gpt-6.1-terra",
@@ -74,12 +77,13 @@ class AISpendingTests(MCPToolFixtures, TestCase):
         self.assertEqual(budget["reasoning"], "max")
         self.assertEqual(budget["estimated_spend_usd"], "0.012345678")
         self.assertEqual(budget["remaining_usd"], "4.987654322")
+        self.assertNotIn("reserved_usd", budget)
         policy.monthly_usd = 0
         policy.save()
         paused = services.read(self.raw, "get_ai_budget")["data"]
         self.assertFalse(paused["available_for_estimate"])
         self.assertEqual(paused["remaining_usd"], "0")
-        self.assertEqual(AIUsage.objects.count(), 2)
+        self.assertEqual(AIUsage.objects.count(), 3)
 
     @patch("apps.estimates.provider.OpenAI")
     def test_own_usage_includes_both_funding_sources_and_only_this_accounts_calls(

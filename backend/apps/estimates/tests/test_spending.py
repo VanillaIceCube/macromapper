@@ -1,14 +1,10 @@
-from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from decimal import Decimal
-from threading import Barrier
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 import httpx2
-from django.contrib.auth import get_user_model
-from django.db import OperationalError, connections
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from openai import APIStatusError
 
@@ -19,7 +15,7 @@ from ..provider import (
     OpenAIMealEstimationProvider,
     get_estimation_provider,
 )
-from ..spending import USD, SpendingLimit, reserve, settle
+from ..spending import USD, SpendingLimit, settle, start_request
 from .helpers import ProposalFixtures, shared_food
 
 
@@ -86,10 +82,9 @@ class SpendingTests(ProposalFixtures, TestCase):
     def test_server_default_and_explicit_reasoning_with_multiple_searches(self):
         policy = AIBudget.objects.create(user=self.user, reasoning="none")
         payload = request()
-        entry = reserve(self.user, payload)
+        entry = start_request(self.user, payload)
         self.assertEqual(payload["model"], "gpt-5.4-mini")
         self.assertEqual(payload["reasoning"], {"effort": "none"})
-        self.assertEqual(entry.reserved_nusd, 790_000_000)
         result = response()
         result.output = [SimpleNamespace(type="web_search_call") for _ in range(5)]
         settle(entry, result)
@@ -100,7 +95,7 @@ class SpendingTests(ProposalFixtures, TestCase):
         policy.reasoning = "xhigh"
         policy.save()
         payload = {"text_format": EstimatedMeal}
-        reserve(self.user, payload)
+        start_request(self.user, payload)
         self.assertEqual(payload["model"], "gpt-5.6-luna")
         self.assertEqual(payload["reasoning"], {"effort": "xhigh"})
         self.assertNotIn("max_output_tokens", payload)
@@ -127,12 +122,9 @@ class SpendingTests(ProposalFixtures, TestCase):
                 self.assertNotIn("max_output_tokens", payload)
                 self.assertEqual(AIUsage.objects.get(model=model).cost_nusd, cost)
 
-    def test_partial_hold_protects_pool_until_settlement_and_records_overrun(self):
+    def test_astra_records_full_long_context_cost_even_when_over_budget(self):
         AIBudget.objects.update(model="gpt-6.3-astra")
-        entry = reserve(self.user, request())
-        self.assertEqual(entry.reserved_nusd, 5 * USD)
-        with self.assertRaises(SpendingLimit):
-            reserve(self.other_user, request())
+        entry = start_request(self.user, request())
         result = response()
         result.usage.input_tokens = 300_300
         result.usage.output_tokens = 10_000
@@ -140,7 +132,7 @@ class SpendingTests(ProposalFixtures, TestCase):
         entry.refresh_from_db()
         self.assertEqual(entry.cost_nusd, 5_412_560_000)
         with self.assertRaisesRegex(SpendingLimit, "used up"):
-            reserve(self.other_user, request())
+            start_request(self.other_user, request())
 
     def test_admin_checks_reasoning_and_runtime_rechecks_server_default(self):
         self.login_admin()
@@ -158,13 +150,13 @@ class SpendingTests(ProposalFixtures, TestCase):
         self.assertEqual(self.client.post(edit, {**data, "model": ""}).status_code, 302)
         with self.settings(OPENAI_MEAL_ESTIMATION_MODEL="gpt-6.2-sol"):
             with self.assertRaises(SpendingLimit):
-                reserve(self.user, request())
+                start_request(self.user, request())
             self.assertFalse(AIUsage.objects.exists())
         for model in ("gpt-6-luna", "gpt-6.1-terra", "gpt-6.2-sol", "gpt-6.3-astra"):
             for effort in ("", "low", "medium", "high", "xhigh", "max"):
                 AIBudget(model=model, reasoning=effort).clean()
 
-    def test_provider_rejection_releases_hold_but_missing_usage_does_not(self):
+    def test_discard_rejections_and_keep_missing_usage_unconfirmed(self):
         client = Mock()
         client.responses.parse.side_effect = APIStatusError(
             "Rejected",
@@ -182,27 +174,34 @@ class SpendingTests(ProposalFixtures, TestCase):
         provider._parse(**request())
         self.assertIsNone(AIUsage.objects.get().cost_nusd)
 
-    def test_balance_below_reservation_blocks_search_even_before_cap(self):
-        AIBudget.objects.update(monthly_usd=Decimal("0.01"))
-        with self.assertRaisesRegex(
-            SpendingLimit, "remaining community AI allowance can't cover"
-        ):
-            reserve(self.user, request())
+    def test_admin_distinguishes_paused_active_and_exhausted(self):
         self.login_admin()
-        self.assertContains(
-            self.client.get(reverse("admin:estimates_aibudget_changelist")),
-            "Insufficient for search",
-        )
-        self.assertFalse(AIUsage.objects.exists())
+        url = reverse("admin:estimates_aibudget_changelist")
+        AIBudget.objects.update(monthly_usd=Decimal("0.01"))
+        entry = start_request(self.user, request())
+        active = self.client.get(url)
+        self.assertContains(active, ">Active<")
+        self.assertNotContains(active, "Reserved")
+        AIUsage.objects.filter(pk=entry.pk).update(cost_nusd=USD // 100)
+        exhausted = self.client.get(url)
+        self.assertContains(exhausted, ">Exhausted<")
+        self.assertNotContains(exhausted, ">Paused<")
+        with self.assertRaisesRegex(SpendingLimit, "used up"):
+            start_request(self.other_user, request())
+        AIBudget.objects.update(monthly_usd=0)
+        paused = self.client.get(url)
+        self.assertContains(paused, ">Paused<")
+        self.assertNotContains(paused, ">Exhausted<")
 
     def test_unknown_model_fails_closed(self):
         with self.settings(OPENAI_MEAL_ESTIMATION_MODEL="unknown"):
             with self.assertRaises(SpendingLimit):
-                reserve(self.user, request())
+                start_request(self.user, request())
         self.assertFalse(AIUsage.objects.exists())
 
-    def test_ambiguous_call_holds_pool_until_next_utc_month(self):
-        AIBudget.objects.update(monthly_usd=2)
+    def test_timeout_does_not_block_the_pool_and_confirmed_usage_resets_in_january(
+        self,
+    ):
         client = Mock()
         client.responses.parse.side_effect = TimeoutError
         provider = OpenAIMealEstimationProvider(actor=self.user, client=client)
@@ -212,18 +211,16 @@ class SpendingTests(ProposalFixtures, TestCase):
         ):
             with self.assertRaisesRegex(EstimationProviderError, "time limit"):
                 provider.estimate("test")
-            with self.assertRaisesRegex(
-                SpendingLimit, "remaining community AI allowance"
-            ):
-                reserve(self.other_user, request())
-            entry = AIUsage.objects.get()
-            self.assertIsNone(entry.cost_nusd)
-            self.assertGreater(entry.reserved_nusd, 0)
+            self.assertIsNone(AIUsage.objects.get().cost_nusd)
+            entry = start_request(self.other_user, request())
+            AIUsage.objects.filter(pk=entry.pk).update(cost_nusd=5 * USD)
+            with self.assertRaises(SpendingLimit):
+                start_request(self.user, request())
         with patch(
             "apps.estimates.spending.timezone.now",
             return_value=datetime(2027, 1, 1, tzinfo=UTC),
         ):
-            reserve(self.other_user, request())
+            start_request(self.user, request())
 
     @patch("apps.estimates.provider.OpenAI")
     def test_community_limit_reports_next_month_without_disclosing_other_users(
@@ -233,7 +230,7 @@ class SpendingTests(ProposalFixtures, TestCase):
             "apps.estimates.spending.timezone.now",
             return_value=datetime(2028, 2, 29, 23, 59, tzinfo=UTC),
         ):
-            entry = reserve(self.other_user, request())
+            entry = start_request(self.other_user, request())
             AIUsage.objects.filter(pk=entry.pk).update(cost_nusd=5 * USD)
             blocked = self.client.post(
                 "/api/meal-proposals/",
@@ -252,20 +249,17 @@ class SpendingTests(ProposalFixtures, TestCase):
         )
         sdk.return_value.responses.parse.assert_not_called()
 
-    def test_paused_and_insufficient_personal_limits_do_not_claim_exhaustion(self):
+    def test_paused_personal_budget_can_resume_with_one_cent(self):
         policy = AIBudget.objects.create(user=self.user, monthly_usd=0)
         with self.assertRaises(SpendingLimit) as paused:
-            reserve(self.user, request())
+            start_request(self.user, request())
         self.assertEqual(
             str(paused.exception.detail),
             "AI estimates are paused for your account. You can still log meals manually.",
         )
         policy.monthly_usd = Decimal("0.01")
         policy.save()
-        with self.assertRaisesRegex(
-            SpendingLimit, "Your remaining AI allowance can't cover"
-        ):
-            reserve(self.user, request())
+        self.assertFalse(start_request(self.user, request()).shared)
 
     @patch(
         "apps.estimates.spending.timezone.now",
@@ -274,7 +268,7 @@ class SpendingTests(ProposalFixtures, TestCase):
     @patch("apps.estimates.provider.OpenAI")
     def test_exhausted_user_cannot_borrow_or_spoof_and_draft_survives(self, sdk, clock):
         AIBudget.objects.create(user=self.user, monthly_usd=5)
-        entry = reserve(self.user, request())
+        entry = start_request(self.user, request())
         AIUsage.objects.filter(pk=entry.pk).update(cost_nusd=5 * USD)
         url = "/api/meal-proposals/"
         data = {
@@ -327,13 +321,13 @@ class SpendingTests(ProposalFixtures, TestCase):
         self.assertEqual(adjust.json(), blocked.json())
         self.assertEqual(MealProposal.objects.get().name, draft.data["name"])
         sdk.return_value.responses.parse.assert_not_called()
-        self.assertTrue(reserve(self.other_user, request()).shared)
+        self.assertTrue(start_request(self.other_user, request()).shared)
 
     def test_switching_assignment_keeps_spend_and_never_double_counts(self):
-        shared = reserve(self.user, request())
+        shared = start_request(self.user, request())
         AIUsage.objects.filter(pk=shared.pk).update(cost_nusd=USD)
         policy = AIBudget.objects.create(user=self.user, monthly_usd=2)
-        individual = reserve(self.user, request())
+        individual = start_request(self.user, request())
         AIUsage.objects.filter(pk=individual.pk).update(cost_nusd=2 * USD)
         policy.delete()
         self.login_admin()
@@ -344,7 +338,7 @@ class SpendingTests(ProposalFixtures, TestCase):
         self.assertEqual(report.context["cl"].result_count, 1)
         AIBudget.objects.create(user=self.user, monthly_usd=2)
         with self.assertRaises(SpendingLimit):
-            reserve(self.user, request())
+            start_request(self.user, request())
 
     def login_admin(self):
         self.user.is_staff = self.user.is_superuser = True
@@ -403,22 +397,23 @@ class SpendingTests(ProposalFixtures, TestCase):
         )
         delete = reverse("admin:estimates_aibudget_delete", args=[policy.pk])
         self.assertRedirects(self.client.post(delete, {"post": "yes"}), url)
-        self.assertTrue(reserve(self.other_user, request()).shared)
+        self.assertTrue(start_request(self.other_user, request()).shared)
 
     def test_month_filter_keeps_unconfirmed_costs_separate_and_usage_read_only(self):
         self.login_admin()
         url = reverse("admin:estimates_aiusage_changelist")
-        entry = reserve(self.user, request())
+        entry = start_request(self.user, request())
         AIUsage.objects.filter(pk=entry.pk).update(
             started_at=datetime(2020, 1, 4, tzinfo=UTC), cost_nusd=USD
         )
-        reserve(self.user, request())
+        start_request(self.user, request())
         current = self.client.get(url)
         self.assertNotContains(current, "$1.00")
-        self.assertContains(current, "$1.16")
+        self.assertContains(current, "Unconfirmed requests")
+        self.assertEqual(current.context["cl"].result_list[0].unconfirmed_count, 1)
         previous = self.client.get(url, {"month": "2020-01"})
         self.assertContains(previous, "Shared pool $1.00")
-        self.assertNotContains(previous, "$1.16")
+        self.assertEqual(previous.context["cl"].result_list[0].unconfirmed_count, 0)
         for action in ("change", "delete"):
             self.assertEqual(
                 self.client.post(
@@ -430,30 +425,16 @@ class SpendingTests(ProposalFixtures, TestCase):
             self.client.get(reverse("admin:estimates_aiusage_add")).status_code, 403
         )
 
-
-@override_settings(OPENAI_MEAL_ESTIMATION_MODEL="gpt-5.6-luna")
-class ReservationRaceTests(TransactionTestCase):
-    def test_two_workers_cannot_claim_one_remaining_reservation(self):
-        AIBudget.objects.update_or_create(user=None, defaults={"monthly_usd": 2})
-        users = [
-            get_user_model().objects.create_user(
-                username=name, email=f"{name}@example.com"
-            )
-            for name in ("a", "b")
-        ]
-        barrier = Barrier(2)
-
-        def attempt(user):
-            try:
-                barrier.wait(timeout=5)
-                reserve(user, request())
-                return True
-            except (SpendingLimit, OperationalError):
-                # Shared-cache SQLite can reject the second write immediately.
-                return False
-            finally:
-                connections.close_all()
-
-        with ThreadPoolExecutor(max_workers=2) as workers:
-            self.assertEqual(sum(workers.map(attempt, users)), 1)
-        self.assertEqual(AIUsage.objects.count(), 1)
+    def test_overlapping_calls_can_finish_but_the_next_call_is_blocked(self):
+        AIBudget.objects.update(monthly_usd=Decimal("0.01"), model="gpt-6-luna")
+        first = start_request(self.user, request())
+        second = start_request(self.other_user, request())
+        settle(first, response())
+        with self.assertRaises(SpendingLimit):
+            start_request(self.other_user, request())
+        settle(second, response())
+        settle(second, response())
+        self.assertEqual(AIUsage.objects.count(), 2)
+        self.assertEqual(
+            sum(row.cost_nusd for row in AIUsage.objects.all()), 20_274_000
+        )

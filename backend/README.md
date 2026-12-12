@@ -74,11 +74,11 @@ Open **Estimates → Monthly AI spending** and filter by month to see the shared
 
 Admin rejects unsupported combinations. Before changing the server default, check budgets that inherit it. An incompatible reasoning choice prevents paid requests until corrected.
 
-One meal can make several requests for intent, estimation and source research. REST and MCP [reserve funds](apps/estimates/spending.py) against the signed-in account's budget before each call. The writer lock ends before network I/O. MacroMapper leaves tool calls and output length to OpenAI.
+One meal can make several requests for intent, estimation and source research. Before each paid call, REST and MCP [check recorded spending](apps/estimates/spending.py) for the current UTC month. **Paused** means the limit is $0. **Exhausted** means recorded spending has reached or exceeded a positive limit. Both block new calls with HTTP 429 or an MCP tool error. Manual logging and catalog matches remain available.
 
-When funds cover the model's token ceilings and one fee for a search-enabled request, the app reserves that amount. Otherwise, it can hold the whole remaining balance for a single request if no other hold exists and the balance covers a reference request (2,000 input tokens, 1,000 output tokens and one search fee when applicable). These estimates never limit the provider's output or tool calls. On a $5 budget, Terra, Sol and Astra therefore allow one request at a time. A final request can exceed the balance. The app records the full cost and blocks further requests once the budget is exhausted.
+Any positive balance allows a call. A final request or several overlapping requests can exceed the limit. MacroMapper records each returned cost in full. Pending requests, timeouts and missing usage count as unconfirmed requests and do not reduce the available balance. Definite rejections are discarded. The month resets at midnight UTC on the first.
 
-Settlement uses [standard OpenAI prices](https://developers.openai.com/api/docs/pricing), including cached input, cache writes, output and web searches. Update the rates and tests before enabling another model. The report estimates USD from returned usage, rounded for display. It excludes unrelated project charges. Rejected requests release the hold. A timeout or missing usage stays reserved separately through the month to avoid spending the same funds twice. A new UTC month starts at midnight on the first. Insufficient allowance returns HTTP 429 or an MCP tool error. Catalog matches and manual logging remain available.
+Estimates use [standard OpenAI prices](https://developers.openai.com/api/docs/pricing) for input, cached input, cache writes, output and web searches. Update rates and tests before enabling another model. The report rounds for display and excludes unrelated project charges. MacroMapper leaves output length and tool calls to OpenAI.
 
 ## 🗺️ API routes
 

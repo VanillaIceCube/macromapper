@@ -4,8 +4,7 @@ from datetime import UTC, datetime
 from typing import NamedTuple
 
 from django.contrib.auth import get_user_model
-from django.db import transaction
-from django.db.models import F, OuterRef, Q, Sum
+from django.db.models import OuterRef, Sum
 from django.utils import timezone
 from rest_framework.exceptions import APIException, ValidationError
 
@@ -50,25 +49,17 @@ class SpendingLimit(APIException):
     default_code = "ai_budget"
 
 
-def allowance_message(balance, now):
-    shared = balance.policy.user_id is None
-    if not balance.policy.monthly_usd:
+def allowance_message(policy, now):
+    shared = policy.user_id is None
+    if not policy.monthly_usd:
         scope = "the community" if shared else "your account"
         return f"AI estimates are paused for {scope}. You can still log meals manually."
 
-    if balance.spent >= balance.policy.monthly_usd * USD:
-        reason = (
-            "The community AI allowance has been used up for this month."
-            if shared
-            else "You've reached your monthly AI allowance."
-        )
-    else:
-        allowance = (
-            "The remaining community AI allowance"
-            if shared
-            else "Your remaining AI allowance"
-        )
-        reason = f"{allowance} can't cover this request."
+    reason = (
+        "The community AI allowance has been used up for this month."
+        if shared
+        else "You've reached your monthly AI allowance."
+    )
     _, reset = month_range(now)
     return f"{reason} It resets on {reset:%B} {reset.day}. You can still log meals manually."
 
@@ -108,70 +99,57 @@ def usage_username():
 
 
 def budget_for(actor):
-    return AIBudget.objects.filter(user=actor).first() or AIBudget.objects.get(
-        user=None
-    )
-
-
-BUDGET_TOTALS = {
-    "spent": Sum("cost_nusd", default=0),
-    "held": Sum("reserved_nusd", filter=Q(cost_nusd=None), default=0),
-}
+    personal = AIBudget.objects.filter(user=actor).first()
+    if personal:
+        return personal
+    try:
+        return AIBudget.objects.get(user=None)
+    except AIBudget.DoesNotExist:
+        raise SpendingLimit(
+            "AI settings are unavailable. Log the meal manually."
+        ) from None
 
 
 class Balance(NamedTuple):
     policy: AIBudget
-    spent: int = 0
-    held: int = 0
+    spent: int
 
     @property
     def remaining(self):
-        return max(0, int(self.policy.monthly_usd * USD) - self.spent - self.held)
+        return max(0, int(self.policy.monthly_usd * USD) - self.spent)
 
-    def reservation(self, *, web_search):
-        model = self.policy.effective_model
-        if self.policy.reasoning_error or model not in PRICES:
-            return 0
-        short, long = PRICES[model]
-        fee = SEARCH if web_search else 0
-        ceiling = 272_000 if model == "gpt-5.4-mini" else 922_000
-        full = ceiling * long.extended_write + 128_000 * long.output + fee
-        remaining = self.remaining
-        if remaining >= full:
-            return full
-
-        # A full context can cost more than the monthly allowance. Let one
-        # request hold the balance if it covers a reference request.
-        estimate = 2_000 * short.input + 1_000 * short.output + fee
-        if self.held or remaining < estimate:
-            return 0
-        return remaining
+    @property
+    def status(self):
+        if not self.policy.monthly_usd:
+            return "Paused"
+        if not self.remaining:
+            return "Exhausted"
+        if self.policy.reasoning_error:
+            return "Check reasoning"
+        if self.policy.effective_model not in PRICES:
+            return "Unknown price"
+        return "Active"
 
 
 def budget_balance(policy, when):
     usage = monthly_usage(when).filter(shared=policy.user_id is None)
     if policy.user_id is not None:
         usage = usage.filter(account_id=policy.user_id)
-    return Balance(policy, **usage.aggregate(**BUDGET_TOTALS))
+    spent = usage.aggregate(total=Sum("cost_nusd", default=0))["total"]
+    return Balance(policy, spent)
 
 
-@transaction.atomic
-def reserve(actor, request):
-    # SQLite ignores SELECT FOR UPDATE. Take the writer lock before reading
-    # balances, and release it before waiting for the provider.
-    if not AIBudget.objects.filter(user=None).update(monthly_usd=F("monthly_usd")):
-        raise SpendingLimit("AI settings are unavailable. Log the meal manually.")
+def start_request(actor, request):
+    """Check recorded spend before each call. Concurrent calls can cross the limit."""
     policy = budget_for(actor)
-    model = policy.effective_model
     now = timezone.now()
-    balance = budget_balance(policy, now)
-    reservation = balance.reservation(web_search=bool(request.get("tools")))
-    if not reservation:
-        if policy.reasoning_error:
-            raise SpendingLimit("AI settings are unavailable. Log the meal manually.")
-        if model not in PRICES:
-            raise SpendingLimit("AI pricing is unavailable. Log the meal manually.")
-        raise SpendingLimit(allowance_message(balance, now))
+    if not budget_balance(policy, now).remaining:
+        raise SpendingLimit(allowance_message(policy, now))
+    model = policy.effective_model
+    if policy.reasoning_error:
+        raise SpendingLimit("AI settings are unavailable. Log the meal manually.")
+    if model not in PRICES:
+        raise SpendingLimit("AI pricing is unavailable. Log the meal manually.")
     request.update(model=model, service_tier="default")
     if policy.reasoning:
         request["reasoning"] = {"effort": policy.reasoning}
@@ -181,12 +159,11 @@ def reserve(actor, request):
         started_at=now,
         model=model,
         operation=request["text_format"].__name__,
-        reserved_nusd=reservation,
     )
 
 
 def settle(entry, response):
-    """Missing or ambiguous usage stays reserved, never counted as measured."""
+    """Only confirmed usage contributes to monthly spending."""
     usage = getattr(response, "usage", None)
     if usage is None:
         return

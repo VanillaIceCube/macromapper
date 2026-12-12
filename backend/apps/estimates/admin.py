@@ -2,7 +2,7 @@ from decimal import Decimal
 
 from django.contrib import admin
 from django.contrib.auth import get_user_model
-from django.db.models import Case, F, Q, Sum, When, Window
+from django.db.models import Case, Count, F, Q, Sum, When, Window
 from django.db.models.functions import RowNumber
 from django.http import Http404
 from django.utils import timezone
@@ -54,41 +54,21 @@ class AIBudgetAdmin(admin.ModelAdmin):
         rows = (
             spending.monthly_usage(timezone.now())
             .values(owner=Case(When(shared=False, then=F("account_id"))))
-            .annotate(**spending.BUDGET_TOTALS)
+            .annotate(spent=Sum("cost_nusd", default=0))
         )
-        amounts = {row["owner"]: row for row in rows}
-
-        def balance(obj):
-            row = amounts.get(obj.user_id)
-            if not row:
-                return spending.Balance(obj)
-            return spending.Balance(obj, row["spent"], row["held"])
+        amounts = {row["owner"]: row["spent"] for row in rows}
 
         @admin.display(description="Spent this month")
         def spent(obj):
-            return dollars(balance(obj).spent)
-
-        @admin.display(description="Reserved")
-        def reserved(obj):
-            return dollars(balance(obj).held)
+            return dollars(amounts.get(obj.user_id, 0))
 
         @admin.display(description="Status")
         def status(obj):
-            funds = balance(obj)
-            if not funds.remaining:
-                return "Paused"
-            if obj.reasoning_error:
-                return "Check reasoning"
-            if obj.effective_model not in spending.PRICES:
-                return "Unknown price"
-            if not funds.reservation(web_search=True):
-                return "Insufficient for search"
-            return "Active"
+            return spending.Balance(obj, amounts.get(obj.user_id, 0)).status
 
         return (
             "budget",
             spent,
-            reserved,
             "monthly_usd",
             status,
             "effective_model",
@@ -127,7 +107,7 @@ class UsageMonth(admin.SimpleListFilter):
 
 @admin.register(AIUsage)
 class AIUsageAdmin(admin.ModelAdmin):
-    list_display = ("account", "pool_spend", "individual_spend", "total", "reserved")
+    list_display = ("account", "pool_spend", "individual_spend", "total", "unconfirmed")
     list_display_links = None
     list_filter = (UsageMonth,)
     actions = None
@@ -161,8 +141,8 @@ class AIUsageAdmin(admin.ModelAdmin):
                 individual=Window(
                     Sum("cost_nusd", filter=Q(shared=False)), partition_by="account_id"
                 ),
-                held=Window(
-                    Sum("reserved_nusd", filter=Q(cost_nusd=None)),
+                unconfirmed_count=Window(
+                    Count("pk", filter=Q(cost_nusd=None)),
                     partition_by="account_id",
                 ),
             )
@@ -185,8 +165,9 @@ class AIUsageAdmin(admin.ModelAdmin):
     def total(self, obj):
         return dollars((obj.pool or 0) + (obj.individual or 0))
 
-    def reserved(self, obj):
-        return dollars(obj.held)
+    @admin.display(description="Unconfirmed requests")
+    def unconfirmed(self, obj):
+        return obj.unconfirmed_count
 
     def has_view_permission(self, request, obj=None):
         return obj is None and super().has_view_permission(request)

@@ -39,7 +39,6 @@ class Migration(migrations.Migration):
                 ("started_at", models.DateTimeField(default=django.utils.timezone.now)),
                 ("operation", models.CharField(max_length=64)),
                 ("model", models.CharField(max_length=60)),
-                ("reserved_nusd", models.PositiveBigIntegerField()),
                 ("cost_nusd", models.PositiveBigIntegerField(null=True)),
                 ("input_tokens", models.PositiveIntegerField(default=0)),
                 ("cached_tokens", models.PositiveIntegerField(default=0)),

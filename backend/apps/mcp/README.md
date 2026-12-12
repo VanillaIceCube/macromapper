@@ -102,7 +102,7 @@ application's writable serializers.
 
 These reads use the [monthly usage ledger](../../README.md#monthly-ai-spending) without calling OpenAI or changing budgets. Edit budgets in Django admin. USD values are decimal strings. Spending is estimated from reported usage. Unconfirmed calls count toward requests and stay separate from spending.
 
-- `get_ai_budget()` returns the current funding source, effective model, reasoning setting, whether the budget can fund a search-enabled estimate and the next UTC reset. Personal budgets include the limit, spend, reserved funds and remaining balance. Shared users see availability without pool amounts.
+- `get_ai_budget()` returns the current funding source, effective model, reasoning setting, whether a new estimate can start and the next UTC reset. Personal budgets include the limit, recorded spending and remaining balance. Shared users see availability without pool amounts.
 - `get_ai_usage(month?)` returns the caller's requests, unconfirmed calls, web searches and spend by model across both funding sources. The account comes from the active token.
 - `get_ai_spending_report(month?, limit?, offset?)` returns totals by model, shared and personal spend, and accounts ranked by spend. Pages default to 10 users and allow up to 20. Follow `next_offset` while `has_more` is true. Totals span all pages. Only the current month includes the shared budget and remaining balance.
 
