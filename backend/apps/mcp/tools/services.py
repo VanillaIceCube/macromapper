@@ -29,6 +29,9 @@ def read(raw, operation, *arguments):
     query = {
         "operation_schema": operations.operation_schema,
         "get_settings": queries.get_settings,
+        "get_ai_budget": queries.get_ai_budget,
+        "get_ai_usage": queries.get_ai_usage,
+        "get_ai_spending_report": queries.get_ai_spending_report,
         "list_records": queries.list_records,
         "get_record": queries.get_record,
         "get_meal": queries.get_meal,

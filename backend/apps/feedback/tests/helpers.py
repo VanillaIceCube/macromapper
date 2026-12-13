@@ -250,7 +250,7 @@ class FeedbackTestCase(SimpleTestCase):
             self.assertNotIn((first, second), self.edges["blocked"])
             self.edges["blocked"].add((first, second))
             return {"addBlockedBy": {"issue": {"id": values["first"]}}}
-        self.fail(f"Unexpected GraphQL call {query}")
+        raise self.failureException(f"Unexpected GraphQL call {query}")
 
     def github_request(self, path, token, data=None, method=None):
         permitted, write = token

@@ -250,7 +250,8 @@ OAUTH2_PROVIDER = oauth_settings(
     base_url=MCP_BASE_URL,
     scopes={
         MCP_FEEDBACK_SCOPE: "Post your feedback publicly on GitHub Issues",
-        "macromapper:read": "Read your meals, proposals, notifications and accessible foods",
+        "macromapper:read": "Read your meals, proposals, notifications, accessible foods and your own AI budget and usage",
+        "macromapper:spending-report": "Read all users' monthly AI spending and shared pool balances (authorized administrators only)",
         "macromapper:write": "Make additions and edits directly, including item replacements; archiving and permanent deletion require your separate approval in MacroMapper",
         "macromapper:settings": "Read and update your MacroMapper account settings",
         "macromapper:estimate": "Run paid AI work directly that can spend credits and publish shared food definitions (also requires read/write access); no separate per-action app approval",

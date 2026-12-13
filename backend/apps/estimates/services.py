@@ -1425,7 +1425,7 @@ def create_proposal(
     provider = None
     intent_name = ""
     if resolution["unmatched_description"]:
-        provider = get_estimation_provider()
+        provider = get_estimation_provider(owner)
         try:
             search_plan = None if holistic else provider.extract_intents(description)
         except (AttributeError, EstimationProviderError):
@@ -1495,7 +1495,7 @@ def create_proposal(
                 after_apply(proposal)
             return proposal
 
-    provider = provider or get_estimation_provider()
+    provider = provider or get_estimation_provider(owner)
     estimate = provider.estimate(resolution["unmatched_description"] or description)
     with transaction.atomic():
         if before_apply is not None:
@@ -2778,7 +2778,7 @@ def adjust_meal(owner, data, *, meal=None, get_provider=None):
     proposal = build_adjustment_proposal(owner, data, meal)
     keep_proposal = False
     try:
-        result = get_provider().follow_up(
+        result = get_provider(owner).follow_up(
             original_description="",
             meal_name=proposal.name,
             items=proposal.items,
@@ -2869,7 +2869,7 @@ def apply_follow_up(actor, proposal, data, result):
 
 def follow_up_proposal(actor, proposal, data, *, get_provider=None):
     require_proposal_owner(actor, proposal)
-    result = (get_provider or get_estimation_provider)().follow_up(
+    result = (get_provider or get_estimation_provider)(actor).follow_up(
         original_description=proposal.description,
         meal_name=data["name"],
         items=data["items"],
