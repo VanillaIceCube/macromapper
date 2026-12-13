@@ -27,6 +27,7 @@ const OAuthConsent = lazy(() =>
 function ApplicationSession({ showSnackbar }) {
   const isCurrentSession = useSessionGuard();
   const connectionsRoute = useMatch('/connections/*');
+  const connectionsTitle = connectionsRoute?.params['*'] ? 'Connected Apps' : 'Account';
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerGestureRef = useRef(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
@@ -49,7 +50,7 @@ function ApplicationSession({ showSnackbar }) {
     <>
       <NavigationBridge />
       <AppHeader
-        title={connectionsRoute ? 'Connected Apps' : 'Meal Diary'}
+        title={connectionsRoute ? connectionsTitle : 'Meal Diary'}
         titleComponent={connectionsRoute ? 'span' : 'h1'}
         setDrawerOpen={setDrawerOpen}
       />

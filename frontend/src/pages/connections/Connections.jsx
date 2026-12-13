@@ -1,7 +1,9 @@
+import ArrowBack from '@mui/icons-material/ArrowBack';
+import ConnectedAppRow from '../../components/app/ConnectedAppRow';
 import { useSessionGuard } from '../../hooks/authentication/useSession';
 import { useEffect, useState } from 'react';
-import { Alert, Box, Button, Paper, Stack, Typography } from '@mui/material';
-import { useLocation, useNavigate } from 'react-router';
+import { Alert, Box, Button, Divider, Paper, Stack, Typography } from '@mui/material';
+import { Link as RouterLink, useLocation } from 'react-router';
 import {
   decideActionApproval,
   decideConsent,
@@ -12,7 +14,7 @@ import {
   revokeConnection,
 } from '../../services/connections/connectionsClient';
 
-function ConnectionSurface({ title, children }) {
+function ConnectionSurface({ title, backLabel, children }) {
   return (
     <Stack
       component="main"
@@ -25,6 +27,17 @@ function ConnectionSurface({ title, children }) {
         overflowWrap: 'anywhere',
       }}
     >
+      {backLabel && (
+        <Button
+          component={RouterLink}
+          to="/"
+          startIcon={<ArrowBack />}
+          aria-label={`Back to ${backLabel}`}
+          sx={{ alignSelf: 'flex-start', minHeight: 44, textTransform: 'none', px: 1 }}
+        >
+          {backLabel}
+        </Button>
+      )}
       <Typography component="h1" variant="h4" sx={{ color: 'text.primary', fontWeight: 'bold' }}>
         {title}
       </Typography>
@@ -258,7 +271,6 @@ export function OAuthConsent() {
 
 export default function ConnectedApps() {
   const isCurrentSession = useSessionGuard();
-  const navigate = useNavigate();
   const [applications, setApplications] = useState(null);
   const [error, setError] = useState('');
   const [revoking, setRevoking] = useState(null);
@@ -294,27 +306,23 @@ export default function ConnectedApps() {
   };
 
   return (
-    <ConnectionSurface title="Connected Apps">
+    <ConnectionSurface title="Connected Apps" backLabel="MacroMapper">
       {error && <Alert severity="error">{error}</Alert>}
       {!applications && !error && <Typography role="status">Loading connected apps…</Typography>}
       {applications?.length === 0 && <Typography>No connected apps.</Typography>}
-      {applications?.map((app) => (
-        <Stack key={app.id} direction="row" sx={{ alignItems: 'center', gap: 1 }}>
-          <Box sx={{ flex: 1, minWidth: 0 }}>
-            <Typography sx={{ fontWeight: 'bold' }}>{app.name}</Typography>
-            <Typography variant="body2">{app.client_id}</Typography>
-          </Box>
-          <Button
-            sx={{ flexShrink: 0 }}
-            disabled={revoking !== null}
-            onClick={() => revoke(app.id)}
-            aria-label={`Revoke ${app.name}`}
-          >
-            Revoke
-          </Button>
+      {applications?.length > 0 && (
+        <Stack spacing={2} divider={<Divider />}>
+          {applications.map((app) => (
+            <ConnectedAppRow
+              key={app.id}
+              name={app.name}
+              clientId={app.client_id}
+              disabled={revoking !== null}
+              onRevoke={() => revoke(app.id)}
+            />
+          ))}
         </Stack>
-      ))}
-      <Button onClick={() => navigate('/')}>Back to application</Button>
+      )}
     </ConnectionSurface>
   );
 }
