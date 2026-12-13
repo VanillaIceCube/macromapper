@@ -147,6 +147,9 @@ test('failed approval displays the server error without following a callback', a
 
 test('Connected Apps lists and revokes an application', async () => {
   renderFlow('/connections');
+  expect(await screen.findByRole('heading', { level: 2, name: 'ChatGPT' })).toBeVisible();
+  expect(screen.getByText('Client ID')).toBeVisible();
+  expect(screen.getByRole('link', { name: 'Back to MacroMapper' })).toHaveAttribute('href', '/');
   const main = within(screen.getByRole('main'));
   const heading = main.getByRole('heading', { level: 1, name: 'Connected Apps' });
   expect(heading).toHaveStyle({ color: appTheme.palette.text.primary });
@@ -156,7 +159,7 @@ test('Connected Apps lists and revokes an application', async () => {
 });
 
 test.runIf(import.meta.env.MODE === 'phone')(
-  'phone connections keep Revoke in view beside a long client ID',
+  'phone connections wrap the client ID below the app name and Revoke',
   async () => {
     const clientId = 'client-' + 'a'.repeat(190);
     connections.loadConnections.mockResolvedValue({
@@ -165,6 +168,9 @@ test.runIf(import.meta.env.MODE === 'phone')(
     renderFlow('/connections');
     const identifier = await screen.findByText(clientId);
     const revoke = screen.getByRole('button', { name: 'Revoke Calendar integration' });
+    expect(identifier.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      revoke.getBoundingClientRect().bottom,
+    );
     expect(identifier.scrollWidth).toBeLessThanOrEqual(identifier.clientWidth);
     expect(revoke.getBoundingClientRect().right).toBeLessThanOrEqual(
       document.documentElement.clientWidth,

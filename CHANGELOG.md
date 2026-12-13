@@ -10,6 +10,10 @@ All notable changes to this project are documented in this file.
 - AI estimates can start while the monthly balance is positive. A final call or overlapping calls can exceed the limit. Admin distinguishes paused budgets from exhausted ones and shows unconfirmed requests separately. Manual logging remains available.
 - Connected users can check their AI budget and monthly usage through [read-only MCP tools](backend/apps/mcp/README.md#ai-spending). Authorized administrators can grant a connection separate access to spending reports across accounts.
 
+### Changed
+
+- Connected Apps now shows the full client ID below each app name, with Revoke beside the name so it stays in reach on narrow screens.
+
 ## 2026-12-09
 
 ### Changed
