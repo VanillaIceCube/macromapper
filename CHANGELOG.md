@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-14
+
+### Added
+
+- Each GitHub workflow has a matching test directly in [`.github/tests/`](.github/tests/). The [test command](docs/ARCHITECTURE.md#repository-root-and-github) runs them alongside Infrastructure’s shared CI checks.
+
+### Changed
+
+- Use [agent switches](docs/SETUP.md#agent-switches) for PR review publishing and triage. Public posting now uses `DJANGO_PUBLIC_FEEDBACK_ENABLED` in GitHub Actions and Django.
+- [Contributor guidance](AGENTS.md#simplify-the-change) now calls for updating callers together and letting outdated callers fail clearly.
+- The [workflow guide](docs/WORKFLOWS.md#new-github-issues) explains when Clerk Kent runs and how to finish triage on an existing issue.
+
 ## 2026-12-12
 
 ### Added
@@ -12,6 +24,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Each app or MCP feedback submission opens a GitHub issue and returns its link. Agent Hub handles triage. If a post times out, check GitHub before submitting again. [Release settings](docs/FEEDBACK.md#production-release)
 - Connected Apps now shows the full client ID below each app name, with Revoke beside the name so it stays in reach on narrow screens.
 
 ## 2026-12-09

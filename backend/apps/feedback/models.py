@@ -73,24 +73,3 @@ class ReviewedHandoff(models.Model):
 
     def __str__(self):
         return self.summary
-
-
-class PublicFeedbackReceipt(models.Model):
-    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
-    submission_id = models.UUIDField()
-    reference = models.UUIDField(default=uuid.uuid4, unique=True)
-    repository = models.CharField(max_length=160)
-    payload_digest = models.CharField(max_length=64)
-    publish_started = models.BooleanField(default=False)
-    issue_number = models.PositiveIntegerField(null=True)
-    triage_task_id = models.UUIDField(null=True)
-    triage_attempts = models.PositiveIntegerField(default=0)
-    triaged_at = models.DateTimeField(null=True)
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    class Meta:
-        constraints = [
-            models.UniqueConstraint(
-                fields=["user", "submission_id"], name="public_feedback_user_submission"
-            )
-        ]

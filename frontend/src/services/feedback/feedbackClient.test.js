@@ -15,7 +15,6 @@ test('posts only the original input and confirmed repository to the public endpo
   await expect(
     submitFeedback({
       repository,
-      submissionId: 'example',
       kind: 'bug',
       description: ' Useful! ',
       page: '/private',
@@ -27,7 +26,6 @@ test('posts only the original input and confirmed repository to the public endpo
     referrerPolicy: 'no-referrer',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      submission_id: 'example',
       kind: 'bug',
       description: ' Useful! ',
       repository,
@@ -36,7 +34,7 @@ test('posts only the original input and confirmed repository to the public endpo
 });
 
 test('rejects success without an issue number', async () => {
-  apiFetch.mockResolvedValueOnce({ status: 200, json: async () => ({}) });
+  apiFetch.mockResolvedValueOnce({ status: 201, json: async () => ({}) });
   await expect(submitFeedback({ description: 'Example', repository })).rejects.toThrow();
 });
 
