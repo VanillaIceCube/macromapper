@@ -21,7 +21,7 @@ REPO = "VanillaIceCube/macromapper"
 
 @unittest.skipUnless(settings.MCP_ENABLED, "Requires the enabled MCP profile")
 @override_settings(
-    FEEDBACK_PUBLIC_ENABLED=True,
+    PUBLIC_FEEDBACK_ENABLED=True,
     FEEDBACK_REPOSITORY=REPO,
     FEEDBACK_GITHUB_APP_ID="test",
     FEEDBACK_GITHUB_PRIVATE_KEY="test",
@@ -105,7 +105,7 @@ class FeedbackTransportTests(TransactionTestCase):
                 )
                 self.token.scope = " ".join(scopes)
                 await self.token.asave()
-                with self.settings(FEEDBACK_PUBLIC_ENABLED=False):
+                with self.settings(PUBLIC_FEEDBACK_ENABLED=False):
                     self.assertIsNone(
                         (await tool("get_feedback_board"))["structuredContent"][
                             "board_url"

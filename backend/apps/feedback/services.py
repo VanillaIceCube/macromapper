@@ -27,7 +27,7 @@ class PublicationFailed(APIException):
 
 def public_repository():
     if (
-        settings.FEEDBACK_PUBLIC_ENABLED
+        settings.PUBLIC_FEEDBACK_ENABLED
         and settings.FEEDBACK_GITHUB_APP_ID
         and settings.FEEDBACK_GITHUB_PRIVATE_KEY
     ):

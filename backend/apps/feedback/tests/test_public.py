@@ -18,7 +18,7 @@ PLANNED_ISSUE = {
 
 
 @override_settings(
-    FEEDBACK_PUBLIC_ENABLED=True,
+    PUBLIC_FEEDBACK_ENABLED=True,
     FEEDBACK_GITHUB_APP_ID="123",
     FEEDBACK_GITHUB_PRIVATE_KEY="test",
     FEEDBACK_APP_VERSION="1.8.2",
@@ -137,7 +137,7 @@ class PublicFeedbackTests(APITestCase):
         self.assertFalse(Feedback.objects.exists())
         self.token.assert_not_called()
 
-    @override_settings(FEEDBACK_PUBLIC_ENABLED=False)
+    @override_settings(PUBLIC_FEEDBACK_ENABLED=False)
     def test_disabled_public_intake(self):
         self.assertEqual(self.post().status_code, 404)
         self.token.assert_not_called()
@@ -186,7 +186,7 @@ class PublicFeedbackTests(APITestCase):
         config = reverse("public-feedback-config")
         self.assertEqual(self.client.get(config).json(), {"repository": "owner/demo"})
         for options in (
-            {"FEEDBACK_PUBLIC_ENABLED": False},
+            {"PUBLIC_FEEDBACK_ENABLED": False},
             {"FEEDBACK_GITHUB_PRIVATE_KEY": ""},
             {"FEEDBACK_GITHUB_APP_ID": ""},
         ):

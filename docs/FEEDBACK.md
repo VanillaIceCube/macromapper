@@ -12,11 +12,11 @@ GitHub stores the report. Django returns the issue number and URL without saving
 
 Run the feedback migrations, create the `user-feedback` label and install Clerk Kent with Issues write access on the public destination. The production manifest sets `DJANGO_FEEDBACK_REPOSITORY`. The release uses the source commit as the version unless `DJANGO_FEEDBACK_APP_VERSION` supplies a public release name.
 
-Public posting defaults to off. Configure the Actions variables `DJANGO_FEEDBACK_PUBLIC_ENABLED=1` and `CLERK_KENT_APP_ID`, and the multiline PEM secret `CLERK_KENT_PRIVATE_KEY`. The release checks the credentials before stopping the running app. The drawer reads `/api/feedback/public/config/` at runtime.
+Public posting defaults to off. Configure the Actions variables `DJANGO_PUBLIC_FEEDBACK_ENABLED=true` and `CLERK_KENT_APP_ID`, and the multiline PEM secret `CLERK_KENT_PRIVATE_KEY`. The release converts `true` to `1` for Django and uses `0` otherwise. It checks the credentials before stopping the running app. The drawer reads `/api/feedback/public/config/` at runtime.
 
 ## Automatic triage
 
-The [project workflow](../.github/workflows/triage-project.yml) passes the new issue to [Agent Hub](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/SETUP.md#github-issue-intake) with this repository’s `CLERK_KENT_OPENAI_API_KEY` and `OPENAI_REVIEWERS_PROJECT_ID`. Agent Hub handles classification and relationships for GitHub, app and MCP reports. Django returns the issue URL as soon as publication is confirmed. Only GitHub Actions needs the triage key.
+[Enable issue triage](SETUP.md#agent-switches) independently of public posting. The [project workflow](../.github/workflows/triage-project.yml) passes the new issue to [Agent Hub](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/SETUP.md#github-issue-intake) with this repository’s `CLERK_KENT_OPENAI_API_KEY` and `OPENAI_REVIEWERS_PROJECT_ID`. Agent Hub handles classification and relationships for GitHub, app and MCP reports. Django returns the issue URL as soon as publication is confirmed. Only GitHub Actions needs the triage key.
 
 Before upgrading an existing installation, [retire the old feedback service](https://github.com/VanillaIceCube/infrastructure/blob/main/deploy/README.md#retire-the-feedback-service). Migration 0006 removes the public receipt and job tables. Existing GitHub issues and private feedback stay intact. For a missed triage event, [run Agent Hub on the existing issue](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/SETUP.md#recovery-and-integrations).
 
