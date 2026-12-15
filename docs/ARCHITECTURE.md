@@ -15,7 +15,7 @@ MacroMapper owns its food catalog, editable estimates, private diary, accounts a
 | [.github/workflows/](../.github/workflows/) | Keep GitHub entry points in workflow YAML. `ci-orchestrator.yml` calls Infrastructure gates and AgentHub reviewers for PRs. `ci-auto-merge.yml` calls the shared Dependabot policy. The three `alert-*.yml` callers select the CodeQL, malware and vulnerability feeds. `ci-deploy.yml` is generated for this app. Record trigger and check changes in the [workflow guide](WORKFLOWS.md). |
 | [docs/](./) | Keep repository-wide guides here. This guide covers file placement. [SETUP.md](SETUP.md) covers configuration and [TICKETS.md](TICKETS.md) covers issue tracking. Put pipeline diagrams in [WORKFLOWS.md](WORKFLOWS.md) and automation upkeep in [MAINTENANCE.md](MAINTENANCE.md). |
 
-The app owns workflow triggers, permissions, credentials and job order. Call Infrastructure for shared CI checks and Agent Hub for reviews and issue triage. For app-specific automation, put each reusable step and its private helpers in `.github/actions/<name>/`. Use `.github/scripts/` for shared utilities and standalone commands. Workflows can call existing tools directly, including the Python bundle builder in `deploy/production/`. [GitHub setup](SETUP.md) · [Workflow guide](WORKFLOWS.md)
+The app owns workflow triggers, permissions, credentials and job order. Infrastructure runs shared CI checks. Agent Hub runs PR reviews and triages security alerts. For app-specific automation, put each reusable step and its private helpers in `.github/actions/<name>/`. Use `.github/scripts/` for shared utilities and standalone commands. Workflows can call existing tools directly, including the Python bundle builder in `deploy/production/`. [GitHub setup](SETUP.md) · [Workflow guide](WORKFLOWS.md)
 
 Place each workflow test directly in [`.github/tests/`](../.github/tests/). For example, `triage-project.yml` pairs with [`triage-project.test.js`](../.github/tests/triage-project.test.js). Keep shared test data in `.github/tests/fixtures/`.
 
@@ -81,7 +81,7 @@ For example, change a food's permitted serving options in `backend/apps/foods/po
 
 The feedback app publishes explicit public submissions through the GitHub App and returns the GitHub issue URL directly. Each submission is independent. Staff can still review private reports and approved handoffs. [Setup and review procedure](FEEDBACK.md)
 
-The [project workflow](../.github/workflows/triage-project.yml) sends the issue number and repository to [Agent Hub](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/SETUP.md#github-issue-intake), which owns AI triage, parent matching and relationship updates.
+The [project workflow](../.github/workflows/triage-project.yml) calls Infrastructure for board membership. Infrastructure passes new issues to [Clerk Kent](https://github.com/VanillaIceCube/agent-hub/blob/main/agents/clerk-kent/README.md) for classification, parent matching and relationship updates. [Triggers and recovery](WORKFLOWS.md#new-github-issues)
 
 | Location | What belongs here |
 | --- | --- |

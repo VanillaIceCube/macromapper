@@ -11,6 +11,7 @@ All notable changes to this project are documented in this file.
 ### Changed
 
 - [Contributor guidance](AGENTS.md#simplify-the-change) now calls for updating callers together and letting outdated callers fail clearly.
+- The [workflow guide](docs/WORKFLOWS.md#new-github-issues) explains when Clerk Kent runs and how to finish triage on an existing issue.
 
 ## 2026-12-12
 

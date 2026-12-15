@@ -6,7 +6,7 @@
 
 ## 🧭 Scope and ownership
 
-MacroMapper owns the triggers, tests, credentials, required checks and release configuration for its application. The pipeline calls Infrastructure for CI gates and release tooling and AgentHub for AI reviews and alert triage. [Shared CI contracts](https://github.com/VanillaIceCube/infrastructure/blob/main/docs/MAINTENANCE.md#shared-ci-for-applications) · [Reviewer contracts](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/MAINTENANCE.md#-reviewers-and-alert-triage)
+MacroMapper owns the triggers, tests, credentials, required checks and release configuration for its application. Infrastructure maintains shared CI, scanners, release tooling and project membership. AgentHub handles PR reviews, issue classification and security alert triage. [Shared CI contracts](https://github.com/VanillaIceCube/infrastructure/blob/main/docs/MAINTENANCE.md#shared-ci-for-applications) · [Reviewer contracts](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/MAINTENANCE.md#-reviewers-and-alert-triage)
 
 For a change to shared code, identify the owner and affected callers before expanding the rollout. Record the decision on the related ticket. FullStackTemplate maintains the cross-repository adoption and promotion procedures. [Shared changes](https://github.com/VanillaIceCube/fullstack-template/blob/main/docs/MAINTENANCE.md#scope-and-ownership) · [Main-first releases](https://github.com/VanillaIceCube/fullstack-template/blob/main/docs/MAINTENANCE.md#main-first-releases)
 
