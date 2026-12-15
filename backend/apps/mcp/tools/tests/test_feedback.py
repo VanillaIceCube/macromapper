@@ -2,7 +2,6 @@
 
 import unittest
 from unittest.mock import patch
-from uuid import uuid4
 
 from asgiref.sync import sync_to_async
 from django.conf import settings
@@ -36,7 +35,7 @@ class FeedbackTransportTests(TransactionTestCase):
         )
         self.token = make_token(self.user, make_application())
 
-    async def test_discovery_permissions_publication_and_shared_receipt(self):
+    async def test_discovery_permissions_publication_and_shared_quota(self):
         import httpx2
 
         app = create_application(get_asgi_application())
@@ -74,6 +73,8 @@ class FeedbackTransportTests(TransactionTestCase):
             self.assertTrue(tools["get_feedback_board"]["annotations"]["readOnlyHint"])
             self.assertTrue(post["annotations"]["openWorldHint"])
             self.assertFalse(post["annotations"]["readOnlyHint"])
+            self.assertFalse(post["annotations"]["idempotentHint"])
+            self.assertNotIn("submission_id", post["inputSchema"]["properties"])
             scopes = [*settings.MCP_REQUIRED_SCOPES, settings.MCP_FEEDBACK_SCOPE]
             self.assertEqual(post["_meta"]["securitySchemes"][0]["scopes"], scopes)
             board = (await tool("get_feedback_board"))["structuredContent"]
@@ -88,7 +89,6 @@ class FeedbackTransportTests(TransactionTestCase):
                 repository=REPO,
                 kind="bug",
                 description="  Exact words  ",
-                submission_id=str(uuid4()),
             )
             with (
                 patch.object(
@@ -133,21 +133,14 @@ class FeedbackTransportTests(TransactionTestCase):
                 self.assertIn("Submitted via MCP", issue["body"])
                 self.assertIn(args["description"], issue["body"])
                 self.assertEqual(issue["labels"], ["user-feedback"])
-                self.assertTrue(
-                    (
-                        await tool(
-                            "post_feedback", **{**args, "description": "different"}
-                        )
-                    )["isError"]
-                )
 
-                def replay_form():
+                def submit_form():
                     form = APIClient()
                     form.force_authenticate(self.user)
                     response = form.post(
                         reverse("public-feedback-intake"), args, format="json"
                     )
-                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.status_code, 201)
                     self.assertEqual(
                         response.json(),
                         {
@@ -156,13 +149,13 @@ class FeedbackTransportTests(TransactionTestCase):
                         },
                     )
 
-                # Start a fresh quota window. A form replay and nine MCP replays use all ten slots.
+                # Start a fresh quota window. One form post and nine MCP posts use all ten slots.
                 await cache.aclear()
-                await sync_to_async(replay_form)()
+                await sync_to_async(submit_form)()
                 for _ in range(9):
-                    retry = await tool("post_feedback", **args)
-                    self.assertEqual(retry["structuredContent"], result)
-                retry = await tool("post_feedback", **args)
-                self.assertTrue(retry["isError"])
-                self.assertIn("throttled", retry["content"][0]["text"].lower())
-                github.assert_called_once()
+                    response = await tool("post_feedback", **args)
+                    self.assertEqual(response["structuredContent"], result)
+                response = await tool("post_feedback", **args)
+                self.assertTrue(response["isError"])
+                self.assertIn("throttled", response["content"][0]["text"].lower())
+                self.assertEqual(github.call_count, 11)

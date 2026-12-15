@@ -6,7 +6,7 @@ Mera Mera no Mi Chest, Notoli, and MacroMapper are JudeVerse applications built 
 
 - **FullStackTemplate** owns the reusable React/Django foundation and the canonical Python MCP framework.
 - **Infrastructure** owns shared hosting, ingress, release tooling, CI gates, and scanners.
-- **AgentHub** (`agent-hub`) owns shared AI reviewers, prompts, review actions, and security alert triage.
+- **AgentHub** (`agent-hub`) owns shared AI reviewers, prompts, review actions, issue intake, and security alert triage.
 
 In this repository, keep food identity, meal estimates, nutrition history, and diary behavior in MacroMapper. Compare shared account, frontend, and MCP changes with Notoli, Mera Mera no Mi Chest, and the template.
 
@@ -23,6 +23,7 @@ Write code that a human maintainer can read, debug, and own. A reviewer should b
 ### Simplify the change
 
 - Solve the requested problem at its source. Build for the inputs and callers the project supports today. Leave speculative options, extension points, and unrelated cleanup out of the diff.
+- When you change a path, interface, or configuration, update its callers, tests, and documentation together. Let outdated callers fail clearly. Do not keep old entry points, aliases, or fallback behavior to make them work.
 - Keep one implementation of each business rule. Before consolidating paths, trace their callers, permissions, side effects, and failure behavior. Preserve meaningful differences between the sister apps.
 - Trace environment variables through examples, builds, deployment, and runtime readers. Reuse the existing setting and its default for the same decision. Have the UI read backend-owned feature availability from the API. Verify that documented overrides take effect and keep separate switches only when operators need independent control.
 - Remove dead code, unused imports, stale configuration, and obsolete fallbacks that the change exposes. Check references, including registrations and configuration-driven callers, before deleting. Flag uncertain deletions for human review.
@@ -72,6 +73,8 @@ Check the active session's system-provided agent identity before adding Codex at
 - Changing REST APIs, authentication, email, or persistence? Read the [backend guide](backend/README.md). For connector behavior and permissions, use the [MCP guide](backend/apps/mcp/README.md).
 - Changing a page, browser session, or build input? Use the [frontend guide](frontend/README.md). Frontend build inputs are public.
 - For local Docker and production releases, use the [deployment guide](deploy/README.md).
+- Keep triggers, permissions, credentials and job order in workflows. Give each reusable operation an action with its private helpers. Reserve `.github/scripts/` for shared utilities and standalone commands.
+- Give each workflow a matching `.github/tests/<name>.test.js`. Keep test data in `.github/tests/fixtures/`. If you add local scripts or actions, follow the [grouped layout](docs/ARCHITECTURE.md#repository-root-and-github).
 - For reviewer credentials and repository settings use [GitHub setup](docs/SETUP.md). For check names, CI behavior, and troubleshooting use the [workflow guide](docs/WORKFLOWS.md).
 
 ## 🎟️ Ticket workflow

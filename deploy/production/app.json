@@ -79,11 +79,7 @@
       "DJANGO_FEEDBACK_PUBLIC_ENABLED": "0",
       "DJANGO_FEEDBACK_APP_VERSION": "",
       "CLERK_KENT_APP_ID": "",
-      "CLERK_KENT_PRIVATE_KEY_JSON": "",
-      "FEEDBACK_TRIAGE_ENABLED": "0",
-      "FEEDBACK_TRIAGE_MODEL": "",
-      "FEEDBACK_SEARCH_REPOS": "",
-      "CLERK_KENT_OPENAI_API_KEY": ""
+      "CLERK_KENT_PRIVATE_KEY_JSON": ""
     },
     "fixed": {
       "DJANGO_DEBUG": "0",

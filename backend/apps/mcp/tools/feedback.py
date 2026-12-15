@@ -1,7 +1,6 @@
 """Account-bound MCP access to the same public feedback intake as the form."""
 
 from typing import Annotated, Literal
-from uuid import UUID
 
 from asgiref.sync import sync_to_async
 from django.conf import settings
@@ -45,7 +44,7 @@ def register_feedback_tools(server):
         annotations=ToolAnnotations(
             readOnlyHint=False,
             destructiveHint=False,
-            idempotentHint=True,
+            idempotentHint=False,
             openWorldHint=True,
         ),
         structured_output=True,
@@ -55,13 +54,12 @@ def register_feedback_tools(server):
         repository: Annotated[str, Field(max_length=160)],
         kind: Literal["bug", "feature", "general"],
         description: Annotated[str, Field(min_length=1, max_length=2000)],
-        submission_id: UUID,
     ) -> PostedFeedback:
         """Post the user's exact description as a public GitHub issue.
 
         Use the repository from get_feedback_board. Confirm the text and destination
-        with the user. Generate a submission UUID and reuse it with the same arguments
-        on retry.
+        with the user. Each call creates a new issue. After a timeout, check GitHub
+        before submitting again.
         """
         access = get_access_token()
 
@@ -77,9 +75,8 @@ def register_feedback_tools(server):
                 repository=repository,
                 kind=kind,
                 description=description,
-                submission_id=submission_id,
             )
-            issue, _ = post_public_feedback(token.user, data, user_agent=None)
+            issue = post_public_feedback(token.user, data, user_agent=None)
             return PostedFeedback(**issue)
 
         try:
@@ -97,5 +94,5 @@ def register_feedback_tools(server):
         except Exception:
             # An interrupted response may follow a successful GitHub write.
             raise ToolError(
-                "Publication could not be confirmed. Retry with the same submission ID."
+                "Publication could not be confirmed. Check GitHub before submitting again."
             ) from None

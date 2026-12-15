@@ -35,7 +35,7 @@ Set `DJANGO_FRONTEND_BASE_URL` to the browser origin. The frontend reads this ba
 
 ## 🧰 Application tools
 
-`get_feedback_board` uses the baseline grant to return the configured public GitHub board. When publishing is disabled, its repository and URL are null. To use `post_feedback`, grant `macromapper:feedback` and confirm the user wants the exact description posted publicly. Pass the discovered repository, kind, description and a new submission UUID. Reuse the same UUID and arguments on retry. The tool returns the issue number and URL. Both the form and MCP share a ten-submission hourly limit per account.
+`get_feedback_board` uses the baseline grant to return the configured public GitHub board. When publishing is disabled, its repository and URL are null. To use `post_feedback`, grant `macromapper:feedback` and confirm the user wants the exact description posted publicly. Pass the discovered repository, kind and description. Each call creates a new issue. If the response is lost, check GitHub before calling again. The tool returns the issue number and URL. Both the form and MCP share a ten-submission hourly limit per account.
 
 The tool registry validates inputs, rechecks the caller’s OAuth grant and calls the same actor-scoped services as the REST API. It returns bounded results and records mutations so a retry can recover the first outcome. [Tool registry](tools/server.py) · [Permissions](tools/permissions.py) · [Backend nutrition rules](../../README.md#-nutrition-rules)
 
