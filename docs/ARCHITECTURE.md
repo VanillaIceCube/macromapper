@@ -15,7 +15,18 @@ MacroMapper owns its food catalog, editable estimates, private diary, accounts a
 | [.github/workflows/](../.github/workflows/) | Keep GitHub entry points in workflow YAML. `ci-orchestrator.yml` calls Infrastructure gates and AgentHub reviewers for PRs. `ci-auto-merge.yml` calls the shared Dependabot policy. The three `alert-*.yml` callers select the CodeQL, malware and vulnerability feeds. `ci-deploy.yml` is generated for this app. Record trigger and check changes in the [workflow guide](WORKFLOWS.md). |
 | [docs/](./) | Keep repository-wide guides here. This guide covers file placement. [SETUP.md](SETUP.md) covers configuration and [TICKETS.md](TICKETS.md) covers issue tracking. Put pipeline diagrams in [WORKFLOWS.md](WORKFLOWS.md) and automation upkeep in [MAINTENANCE.md](MAINTENANCE.md). |
 
-Write new executable logic under `.github/` in **JavaScript**. If an app-only check needs branching or parsing, add a `.js` script under `.github/scripts/` and call it with Node from the workflow. The current repository calls shared workflows. GitHub reads workflow and Dependabot definitions as YAML. Documentation stays Markdown, and a tool that requires a manifest, lockfile or other data file gets its native format. A workflow can invoke an existing CLI such as the Python bundle builder in `deploy/production/`. Put reusable gate implementations in Infrastructure's `.github/` and shared reviewer or alert-triage workflows in AgentHub's `.github/workflows/`.
+The app owns workflow triggers, permissions, credentials and job order. Infrastructure runs shared CI checks. Agent Hub runs PR reviews and triages security alerts. For app-specific automation, put each reusable step and its private helpers in `.github/actions/<name>/`. Use `.github/scripts/` for shared utilities and standalone commands. Workflows can call existing tools directly, including the Python bundle builder in `deploy/production/`. [GitHub setup](SETUP.md) · [Workflow guide](WORKFLOWS.md)
+
+Place each workflow test directly in [`.github/tests/`](../.github/tests/). For example, `triage-project.yml` pairs with [`triage-project.test.js`](../.github/tests/triage-project.test.js). Keep shared test data in `.github/tests/fixtures/`.
+
+If the app adds local actions or scripts, group tests by source under `.github/tests/workflows/`, `.github/tests/actions/` and `.github/tests/scripts/`. Keep one matching `<name>.test.js` per workflow, action implementation and script.
+
+Run the local workflow tests and shared CI checks from the app root with Node 24, Bash, `jq` and a sibling Infrastructure checkout.
+
+```sh
+npm ci --prefix ../infrastructure/.github --ignore-scripts --no-audit --no-fund
+node ../infrastructure/.github/scripts/run-automation-tests.js
+```
 
 <a id="frontend"></a>
 <a id="react-frontend"></a>
@@ -68,9 +79,9 @@ For example, change a food's permitted serving options in `backend/apps/foods/po
 
 ## 🐍 Backend
 
-The feedback app publishes explicit public submissions through the configured GitHub App installation. Django records the publication claim and queues its recovery task in one transaction when triage is enabled. The worker resumes from the issue’s saved classification after a partial failure. Infrastructure verifies Backlog on the JudeVerse project through its existing project workflow. Staff can still review stored private reports and approved handoffs in Django admin. [Setup and review procedure](FEEDBACK.md)
+The feedback app publishes explicit public submissions through the GitHub App and returns the GitHub issue URL directly. Each submission is independent. Staff can still review private reports and approved handoffs. [Setup and review procedure](FEEDBACK.md)
 
-Start at [`triage.run`](../backend/apps/feedback/triage.py) to follow a published report. [`classification.py`](../backend/apps/feedback/classification.py) searches public issues and saves the model’s selections by repository and issue number. [`parents.py`](../backend/apps/feedback/parents.py) checks recent issues for an existing parent or a previous submission before creating a parent. [`links.py`](../backend/apps/feedback/links.py) verifies parent, peer and dependency links. [`branches.py`](../backend/apps/feedback/branches.py) checks published branches and records verified URLs.
+The [project workflow](../.github/workflows/triage-project.yml) calls Infrastructure for board membership. Infrastructure passes new issues to [Clerk Kent](https://github.com/VanillaIceCube/agent-hub/blob/main/agents/clerk-kent/README.md) for classification, parent matching and relationship updates. [Triggers and recovery](WORKFLOWS.md#new-github-issues)
 
 | Location | What belongs here |
 | --- | --- |
@@ -89,7 +100,7 @@ Inside an app, use `models.py` for persistence, `serializers.py` for the request
 | [foods/](../backend/apps/foods/) | Shared and personal foods, immutable versions, recipes and sources. Use `identity.py` for canonical identity and fingerprints, `portions.py` for serving rules, `nutrients.py` for fields and units, and `evidence.py` for provenance. Catalog visibility and publication belong here. | [migrations/](../backend/apps/foods/migrations/) for schema and data changes. [tests/](../backend/apps/foods/tests/) for identity, queries, permissions, serving options, version publication and migrations. |
 | [estimates/](../backend/apps/estimates/) | Use `services.py` for catalog-first interpretation and the proposal lifecycle. Both REST and MCP reach `provider.py`, which uses `spending.py` to check monthly spending before each paid call and record returned usage independently of proposal publication. | Django admin edits [monthly budgets](../backend/README.md#monthly-ai-spending). [MCP reads](../backend/apps/mcp/README.md#ai-spending) use the same ledger. Cross-account reporting requires a separate OAuth grant and staff permissions. Mock the provider in [tests/](../backend/apps/estimates/tests/). |
 | [meals/](../backend/apps/meals/) | Owner-scoped diary entries, drafts, daily totals, and saved snapshots of portions, components, sources and nutrients. Preserve the distinction between an unknown value and zero. | [migrations/](../backend/apps/meals/migrations/) for diary storage. [tests/](../backend/apps/meals/tests/) for entries, drafts, snapshots and component graphs. |
-| [feedback/](../backend/apps/feedback/) | `services.py` handles public submissions from REST and MCP. `publishing.py` publishes and recovers GitHub issues. `tasks.py` queues and retries work. `triage.py` applies a saved or new classification to the report and its related issues. | [migrations/](../backend/apps/feedback/migrations/) for reports, handoffs and receipts. [tests/](../backend/apps/feedback/tests/) for intake, handoff, retries and triage. |
+| [feedback/](../backend/apps/feedback/) | `services.py` handles public submissions from REST and MCP. `publishing.py` creates the issue and returns its number. | [migrations/](../backend/apps/feedback/migrations/) for private reports and handoffs. [tests/](../backend/apps/feedback/tests/) for intake and handoff. |
 | [notifications/](../backend/apps/notifications/) | Recipient-scoped notifications, read state and bulk actions. | [migrations/](../backend/apps/notifications/migrations/) for stored notifications. [tests/](../backend/apps/notifications/tests/) for API and service behavior. |
 
 Generate a numbered migration in the owning app when its database schema changes and review its effect on existing records. Put Django cases in the owning `tests/test_<behavior>.py`. Keep shared setup in fixture modules such as `tests/helpers.py`. The estimates package also keeps reusable serving examples in `natural_serving_fixtures.py`.
@@ -116,7 +127,6 @@ Generate a numbered migration in the owning app when its database schema changes
 | --- | --- |
 | [deploy/](../deploy/) | Local Compose profiles and their common configuration. Edit `compose.hotswap.yml` for source-mounted development, `compose.yml` and `nginx.conf` for standalone HTTPS, and `.env.example` for public sample inputs. The local env and SQLite file are ignored. Workstation HTTPS certificates go in the ignored root `certs/`. Keep local and production instructions together in the [deployment guide](../deploy/README.md). |
 | [deploy/production/](../deploy/production/) | App-specific `app.json` declares services, exact trusted gateway, networks, private environment inputs and readiness. `compose.yml` describes MacroMapper's two production services. Update these for an app deployment contract change. [Production guide](../deploy/README.md#-production-releases) |
-| [deploy/production/workers/](../deploy/production/workers/) | Infrastructure supplies the host worker modules included in each release bundle. `feedback_worker.py` prepares the Django worker, stops it before the SQLite backup and starts it after web readiness checks pass. The worker runs `triage_feedback` in `backend/apps/feedback/tasks.py`. |
 | [deploy/tests/](../deploy/tests/) | Release tests, with shared cases synchronized from Infrastructure. |
 | [deploy/tests/unit/](../deploy/tests/unit/) | Isolated release guards, such as timeout handling and readiness outcomes. |
 | [deploy/tests/integration/](../deploy/tests/integration/) | Bundle, preflight, Compose and disposable Docker launch tests. MacroMapper's own enabled-profile and issuer expectations live in `test_mcp_app_policy.py`. |

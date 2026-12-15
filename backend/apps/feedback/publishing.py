@@ -2,12 +2,11 @@ import json
 import logging
 import re
 import time
-from datetime import timedelta
 from html import escape
 from http.client import HTTPException
 from urllib.error import HTTPError
-from urllib.parse import urlencode
 from urllib.request import HTTPRedirectHandler, Request, build_opener
+from uuid import uuid4
 
 import jwt
 from django.conf import settings
@@ -17,20 +16,10 @@ from .models import FeedbackKind
 
 logger = logging.getLogger(__name__)
 PROTECTED_LABELS = {"codex", "jules"}
-TRIAGE_MARKER = "<!-- feedback-triage-v1 "
-PARENT_MARKER = "<!-- feedback-shared-parent-v1:"
 
 
 class PublishingError(Exception):
     """An upstream error; never include a credential or a reporter's words."""
-
-
-class Rejected(PublishingError):
-    """GitHub definitively refused the request before creating an issue."""
-
-    def __init__(self, message="", *, status=None):
-        super().__init__(message)
-        self.status = status
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -54,16 +43,6 @@ def github(path, token, data=None, method=None):
         with build_opener(NoRedirect()).open(request, timeout=10) as response:
             return json.load(response)
     except HTTPError as exc:
-        headers = exc.headers or {}
-        if (
-            400 <= exc.code < 500
-            and exc.code not in {408, 429}
-            and not headers.get("Retry-After")
-            and headers.get("X-RateLimit-Remaining") != "0"
-        ):
-            raise Rejected(
-                f"GitHub rejected the request (HTTP {exc.code}).", status=exc.code
-            ) from None
         raise PublishingError(
             f"GitHub did not confirm the request (HTTP {exc.code})."
         ) from None
@@ -73,42 +52,13 @@ def github(path, token, data=None, method=None):
         ) from exc
 
 
-def graphql(token, query, variables, *, missing_repository_ok=False):
-    result = github("graphql", token, {"query": query, "variables": variables})
-    errors = result.get("errors") or []
-    if (
-        missing_repository_ok
-        and errors
-        and all(
-            error.get("type") == "NOT_FOUND" and error.get("path") == ["repository"]
-            for error in errors
-        )
-    ):
-        return {"repository": None}
-    if errors or not result.get("data"):
-        error_types = {error.get("type") for error in errors}
-        for kind, status in (
-            ("FORBIDDEN", 403),
-            ("NOT_FOUND", 404),
-            ("UNPROCESSABLE", 422),
-        ):
-            if error_types == {kind}:
-                raise Rejected("GitHub refused a triage operation.", status=status)
-        raise PublishingError("GitHub did not confirm a triage operation.")
-    return result["data"]
-
-
-def _issues_token(repositories, permission):
+def installation_token(repository):
     app = settings.FEEDBACK_GITHUB_APP_ID
     private_key = settings.FEEDBACK_GITHUB_PRIVATE_KEY
     if (
         not app
         or not private_key
-        or not repositories
-        or any(
-            not re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+", repo)
-            for repo in repositories
-        )
+        or not re.fullmatch(r"[A-Za-z0-9-]+/[A-Za-z0-9_.-]+", repository)
     ):
         raise PublishingError()
     now = int(time.time())
@@ -118,44 +68,26 @@ def _issues_token(repositories, permission):
             private_key,
             algorithm="RS256",
         )
-        installation = github(f"repos/{repositories[0]}/installation", signed)
+        installation = github(f"repos/{repository}/installation", signed)
         if installation.get("app_slug") != settings.FEEDBACK_GITHUB_BOT.removesuffix(
             "[bot]"
         ):
             raise PublishingError()
-        return github(
+        token = github(
             f"app/installations/{int(installation['id'])}/access_tokens",
             signed,
             {
-                "repositories": [repo.split("/")[1] for repo in repositories],
-                "permissions": {"issues": permission},
+                "repositories": [repository.split("/")[1]],
+                "permissions": {"issues": "write"},
             },
         )["token"]
     except (KeyError, ValueError, jwt.PyJWTError) as exc:
         raise PublishingError(
             "GitHub configuration, connection or response could not be verified."
         ) from exc
-
-
-def installation_token(repository):
-    token = _issues_token([repository], "write")
     if github(f"repos/{repository}", token).get("visibility") != "public":
         raise PublishingError("Public feedback requires a public repository.")
     github(f"repos/{repository}/labels/user-feedback", token)
-    return token
-
-
-def triage_token(repositories, *, write=False):
-    owner = settings.FEEDBACK_REPOSITORY.partition("/")[0].lower()
-    allowed = {f"{owner}/{slug}" for slug in settings.FEEDBACK_SEARCH_REPOS}
-    repos = list(dict.fromkeys(repo.lower() for repo in repositories))
-    if not repos or not set(repos) <= allowed or (write and len(repos) > 2):
-        raise PublishingError("Invalid feedback triage destination.")
-    token = _issues_token(repos, "write" if write else "read")
-    if write and any(
-        github(f"repos/{repo}", token).get("visibility") != "public" for repo in repos
-    ):
-        raise PublishingError("Public feedback requires a public repository.")
     return token
 
 
@@ -201,36 +133,8 @@ def quoted_text(text):
     return f"<blockquote>\n<p>{content}</p>\n</blockquote>"
 
 
-def split_body(body):
-    """Only the final publication receipt can authenticate a saved triage decision."""
-    visible, _, receipt = body.rstrip().rpartition("\n")
-    if receipt.startswith(PARENT_MARKER):
-        return visible.rstrip(), "", receipt
-    if not receipt.startswith("<!-- public-feedback:"):
-        return body.rstrip(), "", ""
-    text, _, marker = visible.rstrip().rpartition("\n")
-    if marker.startswith(TRIAGE_MARKER) and marker.endswith(" -->"):
-        return text.rstrip(), marker, receipt
-    return visible.rstrip(), "", receipt
-
-
-def with_footer(body, footer):
-    visible, marker, receipt = split_body(body)
-    if footer in visible.splitlines():
-        return body
-    metadata = "\n".join(filter(None, (marker, receipt)))
-    return f"{visible}  \n{footer}\n\n{metadata}".rstrip()
-
-
-def matches_receipt(issue, reference):
-    return (
-        not issue.get("pull_request")
-        and (issue.get("user") or {}).get("login") == settings.FEEDBACK_GITHUB_BOT
-        and (issue.get("body") or "").endswith(f"<!-- public-feedback:{reference} -->")
-    )
-
-
-def create_issue(receipt, values, user_agent, token):
+def create_issue(values, user_agent, token):
+    repository = values["repository"]
     description = values["description"]
     plain = " ".join(description.split())
     title = Truncator(plain).chars(100)
@@ -246,29 +150,27 @@ def create_issue(receipt, values, user_agent, token):
         f"## Original feedback\n\n{quoted_text(description)}\n\n"
         f"*Submitted as {kind} in {settings.FEEDBACK_APP_NAME} · App version {version}*  \n"
         f"*{source}*\n\n"
-        f"<!-- public-feedback:{receipt.reference} -->"
+        f"<!-- public-feedback:{uuid4()} -->"
     )
     result = github(
-        f"repos/{receipt.repository}/issues",
+        f"repos/{repository}/issues",
         token,
         {
             "title": title,
             "body": body,
             "labels": ["user-feedback"],
             "status": "Backlog",
-            "assignees": [receipt.repository.split("/")[0]],
+            "assignees": [repository.split("/")[0]],
         },
     )
     number = result.get("number") if isinstance(result, dict) else None
     if type(number) is not int or number < 1:
         raise PublishingError("GitHub did not confirm an issue number.")
     try:
-        restore_backlog(receipt.repository, result, token)
+        restore_backlog(repository, result, token)
     except PublishingError:
         # A status failure cannot undo the issue. Keep the link and never retry the POST.
-        logger.warning(
-            "Could not restore Backlog for %s#%s.", receipt.repository, number
-        )
+        logger.warning("Could not restore Backlog for %s#%s.", repository, number)
     return number
 
 
@@ -293,38 +195,3 @@ def restore_backlog(repository, created, token):
     ):
         return
     github(path, token, {"status": "Backlog"}, method="PATCH")
-
-
-def find_published_issue(receipt, token):
-    # A timeout after GitHub committed can be reconciled by marker without posting again.
-    query = urlencode(
-        {
-            "q": f'repo:{receipt.repository} is:issue in:body "{receipt.reference}"',
-            "per_page": 10,
-        }
-    )
-    result = github(f"search/issues?{query}", token)
-
-    def matching_number(issues):
-        for issue in issues:
-            if matches_receipt(issue, receipt.reference):
-                return issue["number"]
-        return None
-
-    number = matching_number(result.get("items", []))
-    if number:
-        return number
-    # GitHub issue search is eventually consistent. Recent direct reads give failed
-    # responses an immediate recovery path without another create request.
-    params = urlencode(
-        {
-            "state": "all",
-            "creator": settings.FEEDBACK_GITHUB_BOT,
-            "since": (receipt.created_at - timedelta(minutes=1)).isoformat(),
-            "sort": "created",
-            "direction": "desc",
-            "per_page": 100,
-        }
-    )
-    recent = github(f"repos/{receipt.repository}/issues?{params}", token)
-    return matching_number(recent)

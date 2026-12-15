@@ -16,7 +16,6 @@ services:
         source: ${APP_DB_PATH:?Set the private SQLite directory}
         target: /data
         bind:
-          # The host worker and web process share SQLite journals in this directory.
           create_host_path: false
     networks:
       ingress:

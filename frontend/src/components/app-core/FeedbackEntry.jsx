@@ -36,7 +36,6 @@ export default function FeedbackEntry() {
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState(emptyDraft);
   const [submission, setSubmission] = useState({ status: 'editing' });
-  const submissionIdRef = useRef(null);
   const descriptionInputRef = useRef(null);
   const { kind, description } = draft;
   const sending = submission.status === 'sending';
@@ -55,8 +54,6 @@ export default function FeedbackEntry() {
   function updateDraft(nextDraft) {
     setDraft(nextDraft);
     setSubmission({ status: 'editing' });
-    // The backend rejects a reused submission ID if the draft has changed.
-    submissionIdRef.current = null;
   }
 
   function close() {
@@ -73,9 +70,7 @@ export default function FeedbackEntry() {
     }
     setSubmission({ status: 'sending' });
     try {
-      submissionIdRef.current ??= crypto.randomUUID();
       const issueUrl = await submitFeedback({
-        submissionId: submissionIdRef.current,
         kind,
         description,
         repository,
@@ -85,7 +80,7 @@ export default function FeedbackEntry() {
       const error =
         err.message === 'rate-limit'
           ? 'Feedback limit reached. Your draft is here. Try again later.'
-          : 'Couldn’t send feedback. Your draft is here. Try again.';
+          : 'Couldn’t confirm the post. Your draft is here. Check GitHub before posting again.';
       setSubmission({ status: 'failed', error });
     }
   }

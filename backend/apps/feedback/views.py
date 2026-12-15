@@ -19,9 +19,9 @@ class PublicFeedbackIntake(APIView):
     throttle_classes = []  # The shared submission service enforces the per-user limit.
 
     def post(self, request):
-        issue, created = post_public_feedback(
+        issue = post_public_feedback(
             request.user,
             request.data,
             user_agent=request.META.get("HTTP_USER_AGENT", ""),
         )
-        return Response(issue, status=201 if created else 200)
+        return Response(issue, status=201)

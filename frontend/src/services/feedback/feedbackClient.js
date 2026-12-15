@@ -25,21 +25,20 @@ export async function loadFeedbackRepository(signal) {
   return repository;
 }
 
-export async function submitFeedback({ submissionId, kind, description, repository }) {
+export async function submitFeedback({ kind, description, repository }) {
   const issuesUrl = repositoryIssuesUrl(repository);
   const response = await apiFetch('/api/feedback/public/', {
     method: 'POST',
     referrerPolicy: 'no-referrer',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      submission_id: submissionId,
       kind,
       description,
       repository,
     }),
   });
   if (response.status === 429) throw new Error('rate-limit');
-  if (![200, 201].includes(response.status) || response.redirected)
+  if (response.status !== 201 || response.redirected)
     throw new Error('Feedback submission failed.');
   const { issue_number: number } = await response.json();
   if (!Number.isSafeInteger(number) || number < 1) throw new Error('Missing GitHub issue.');

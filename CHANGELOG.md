@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-14
+
+### Added
+
+- Each GitHub workflow has a matching test directly in [`.github/tests/`](.github/tests/). The [test command](docs/ARCHITECTURE.md#repository-root-and-github) runs them alongside Infrastructure’s shared CI checks.
+
+### Changed
+
+- Use [agent switches](docs/SETUP.md#agent-switches) for PR review publishing and triage. Public posting now uses `DJANGO_PUBLIC_FEEDBACK_ENABLED` in GitHub Actions and Django.
+- [Contributor guidance](AGENTS.md#simplify-the-change) now calls for updating callers together and letting outdated callers fail clearly.
+- The [workflow guide](docs/WORKFLOWS.md#new-github-issues) explains when Clerk Kent runs and how to finish triage on an existing issue.
+
 ## 2026-12-12
 
 ### Added
@@ -9,6 +21,11 @@ All notable changes to this project are documented in this file.
 - Administrators can set monthly meal AI budgets for the shared pool or individual users, choose models including GPT-6 Luna, GPT-6.1 Terra, GPT-6.2 Sol and GPT-6.3 Astra, adjust reasoning through Max where supported, and review estimated spending by month. [Setup instructions](docs/SETUP.md#application-credentials)
 - AI estimates can start while the monthly balance is positive. A final call or overlapping calls can exceed the limit. Admin distinguishes paused budgets from exhausted ones and shows unconfirmed requests separately. Manual logging remains available.
 - Connected users can check their AI budget and monthly usage through [read-only MCP tools](backend/apps/mcp/README.md#ai-spending). Authorized administrators can grant a connection separate access to spending reports across accounts.
+
+### Changed
+
+- Each app or MCP feedback submission opens a GitHub issue and returns its link. Agent Hub handles triage. If a post times out, check GitHub before submitting again. [Release settings](docs/FEEDBACK.md#production-release)
+- Connected Apps now shows the full client ID below each app name, with Revoke beside the name so it stays in reach on narrow screens.
 
 ## 2026-12-09
 
