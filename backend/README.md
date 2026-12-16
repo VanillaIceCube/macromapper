@@ -24,10 +24,10 @@ repository root:
 ```powershell
 uv sync --locked --project backend
 uv run --locked --project backend python backend/manage.py migrate
-uv run --locked --project backend python backend/manage.py runserver 8000
+uv run --locked --project backend uvicorn config.asgi:application --app-dir backend --port 8000 --reload --no-proxy-headers
 ```
 
-For Docker hot reload, follow the [deployment guide](../deploy/README.md).
+Uvicorn serves REST in both modes. Set `DJANGO_MCP_ENABLED=1` to enable MCP as well. For Docker hot reload, follow the [deployment guide](../deploy/README.md).
 
 ## ⚙️ Configuration
 
