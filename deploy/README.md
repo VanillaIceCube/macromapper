@@ -158,7 +158,7 @@ To connect ChatGPT, use a publicly reachable HTTPS origin or tunnel. Match the i
 
 Build from the `backend/` and `frontend/` contexts. Each Dockerfile in their `docker/` subdirectories has a matching `.dockerignore` whose paths are relative to the context. Update the production and development image digests together and verify them with a disposable build. When updating uv, verify its wheel hashes for every platform in the pinned Python image. [Backend Dockerfiles](../backend/docker/) · [Frontend Dockerfiles](../frontend/docker/)
 
-Restart the backend after changing `uv.lock`. The development container runs `uv run --locked` against `/opt/venv`, outside the source mount. Development uses Uvicorn. Production uses one Uvicorn worker with MCP enabled, or one Gunicorn worker with four threads and a 120-second timeout with MCP disabled.
+Restart the backend after changing `uv.lock`. The development container runs `uv run --locked` against `/opt/venv`, outside the source mount. Development and production both run Uvicorn. Production uses one ASGI worker. `DJANGO_MCP_ENABLED` controls the connector routes and OAuth setup independently of server startup. Keep `--no-proxy-headers` so only the application validates the gateway against `DJANGO_TRUSTED_PROXY_IPS`.
 
 After changing `package-lock.json`, refresh the development stack’s `frontend_node_modules` volume and restart Vite:
 

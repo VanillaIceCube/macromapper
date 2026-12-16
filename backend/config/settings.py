@@ -29,8 +29,14 @@ if DEBUG:
 elif not ALLOWED_HOSTS:
     raise ImproperlyConfigured("DJANGO_ALLOWED_HOSTS is required in production.")
 
-SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+# ASGI validates the actual proxy peer before accepting forwarded metadata.
+SECURE_PROXY_SSL_HEADER = None
 USE_X_FORWARDED_HOST = False
+TRUSTED_PROXY_IPS = [
+    address.strip()
+    for address in os.getenv("DJANGO_TRUSTED_PROXY_IPS", "").split(",")
+    if address.strip()
+]
 SESSION_COOKIE_SECURE = not DEBUG
 CSRF_COOKIE_SECURE = not DEBUG
 
@@ -130,6 +136,7 @@ TEMPLATES = [
 
 
 WSGI_APPLICATION = "config.wsgi.application"
+ASGI_APPLICATION = "config.asgi.application"
 
 
 DATABASES = {
@@ -219,11 +226,6 @@ MCP_RESOURCE_URL = f"{MCP_BASE_URL}/mcp"
 MCP_SERVER_FACTORY = (
     os.getenv("DJANGO_MCP_SERVER_FACTORY") or "apps.mcp.tools.server.create_server"
 )
-TRUSTED_PROXY_IPS = [
-    address.strip()
-    for address in os.getenv("DJANGO_TRUSTED_PROXY_IPS", "").split(",")
-    if address.strip()
-]
 MCP_CONSENT_SALT = "macromapper.mcp.consent"
 MCP_FEEDBACK_SCOPE = "macromapper:feedback"
 MCP_REQUIRED_SCOPES = ["macromapper:read"]
@@ -244,7 +246,3 @@ OAUTH2_PROVIDER = oauth_settings(
 INSTALLED_APPS += ["apps.mcp.framework", "apps.mcp.tools.apps.MacroMapperMCPConfig"]
 if MCP_ENABLED:
     INSTALLED_APPS += ["oauth2_provider"]
-    SECURE_PROXY_SSL_HEADER = None
-    SESSION_COOKIE_SECURE = not DEBUG
-    CSRF_COOKIE_SECURE = not DEBUG
-ASGI_APPLICATION = "config.asgi.application"

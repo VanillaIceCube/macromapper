@@ -1,8 +1,7 @@
-"""Linux Gunicorn deadlines and responsiveness with synthetic provider I/O."""
+"""Exercise the production ASGI server with synthetic meal provider I/O."""
 
 import json
 import os
-import shlex
 import socket
 import subprocess
 import sys
@@ -13,79 +12,72 @@ import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import SimpleNamespace
+
+from django.http import JsonResponse
+from django.test import override_settings
+from django.urls import path
+
+from apps.estimates.provider import (
+    EstimationProviderError,
+    OpenAIMealEstimationProvider,
+)
 
 ROOT = Path(__file__).resolve().parents[3]
-FIXTURE = """
-import json, os, time
-from types import SimpleNamespace
-import django
-django.setup()
-from django.test import override_settings
-from apps.estimates.provider import OpenAIMealEstimationProvider, EstimationProviderError
-
-def application(environ, start_response):
-    path = environ['PATH_INFO']
-    status = '200 OK'
-    if path != '/health':
-        delay = 35 if path == '/slow' else 1
-        budget = 110 if path == '/slow' else 0.1
-        def parse(**kwargs):
-            time.sleep(delay)
-            return SimpleNamespace()
-        client = SimpleNamespace(responses=SimpleNamespace(parse=parse))
-        with override_settings(OPENAI_MEAL_ESTIMATION_TIMEOUT=budget):
-            try:
-                OpenAIMealEstimationProvider(client=client)._parse(model='fake')
-            except EstimationProviderError:
-                status = '503 Service Unavailable'
-    start_response(status, [('Content-Type', 'application/json')])
-    return [json.dumps({'pid': os.getpid()}).encode()]
-"""
 
 
-@unittest.skipIf(
-    sys.platform == "win32", "Gunicorn requires POSIX; run in Linux CI/Docker"
-)
-class GunicornDeadlineTests(unittest.TestCase):
-    def test_slow_call_survives_old_worker_deadline_and_health_stays_responsive(self):
+def health(request):
+    return JsonResponse({"pid": os.getpid()})
+
+
+def estimate(request, delay, budget):
+    def parse(**kwargs):
+        time.sleep(delay)
+        return SimpleNamespace()
+
+    client = SimpleNamespace(responses=SimpleNamespace(parse=parse))
+    with override_settings(OPENAI_MEAL_ESTIMATION_TIMEOUT=budget):
+        try:
+            OpenAIMealEstimationProvider(client=client)._parse(model="fake")
+        except EstimationProviderError:
+            return JsonResponse({"pid": os.getpid()}, status=503)
+    return JsonResponse({"pid": os.getpid()})
+
+
+urlpatterns = [
+    path("health", health),
+    path("slow", estimate, {"delay": 35, "budget": 110}),
+    path("deadline", estimate, {"delay": 1, "budget": 0.1}),
+]
+
+
+class UvicornDeadlineTests(unittest.TestCase):
+    def test_slow_estimate_keeps_health_responsive_and_respects_deadlines(self):
         with tempfile.TemporaryDirectory() as directory:
             target = Path(directory)
-            (target / "timeout_fixture.py").write_text(FIXTURE)
+            (target / "runtime_settings.py").write_text(
+                "from config.settings import *\n"
+                "ROOT_URLCONF = 'apps.estimates.tests.test_uvicorn_runtime'\n"
+            )
             with socket.socket() as sock:
                 sock.bind(("127.0.0.1", 0))
                 port = sock.getsockname()[1]
-            entrypoint = next(
-                json.loads(line.removeprefix("CMD "))
-                for line in (ROOT / "docker" / "Dockerfile")
-                .read_text()
-                .replace("\\\n", "")
-                .splitlines()
-                if line.startswith("CMD ")
-            )
-            self.assertEqual(entrypoint[:2], ["sh", "-c"])
-            # Execute the production selector itself, replacing only the app
-            # with synthetic SDK I/O and the listener with an ephemeral port.
-            command = entrypoint.copy()
-            self.assertIn("exec gunicorn config.wsgi:application", command[2])
-            command[2] = (
-                command[2]
-                .replace(
-                    "exec gunicorn config.wsgi:application",
-                    f"exec {shlex.quote(sys.executable)} -m gunicorn "
-                    f"timeout_fixture:application --pythonpath {shlex.quote(str(target))}",
-                )
-                .replace("0.0.0.0:8000", f"127.0.0.1:{port}")
-            )
+
+            # Serve the test routes through the real Django ASGI entry point.
+            dockerfile = (ROOT / "docker" / "Dockerfile").read_text()
+            command = json.loads(dockerfile.split("CMD ")[-1])
+            self.assertEqual(command[:2], ["uvicorn", "config.asgi:application"])
+            command[command.index("--host") + 1] = "127.0.0.1"
+            command[command.index("--port") + 1] = str(port)
+            command = [sys.executable, "-m", *command, "--app-dir", str(target)]
             env = {
                 **os.environ,
                 "DJANGO_MCP_ENABLED": "0",
-                "DJANGO_SETTINGS_MODULE": "config.settings",
+                "DJANGO_SETTINGS_MODULE": "runtime_settings",
                 "DJANGO_DEBUG": "1",
                 "DJANGO_SECRET_KEY": "synthetic-runtime-test-key",
                 "DJANGO_SQLITE_PATH": str(target / "test.sqlite3"),
-                "OPENAI_MEAL_ESTIMATION_TIMEOUT": "110",
             }
-            env.pop("GUNICORN_CMD_ARGS", None)
             url = f"http://127.0.0.1:{port}"
 
             def request(path, timeout=45):
@@ -112,7 +104,7 @@ class GunicornDeadlineTests(unittest.TestCase):
                         except OSError:
                             time.sleep(0.1)
                     else:
-                        self.fail("Gunicorn did not start")
+                        self.fail("Uvicorn did not start")
                     self.assertEqual(status, 200)
                     pid = body["pid"]
                     with ThreadPoolExecutor(max_workers=1) as executor:
@@ -133,5 +125,3 @@ class GunicornDeadlineTests(unittest.TestCase):
                     except subprocess.TimeoutExpired:
                         process.kill()
                         process.wait(timeout=5)
-                log.seek(0)
-                self.assertNotIn("WORKER TIMEOUT", log.read())

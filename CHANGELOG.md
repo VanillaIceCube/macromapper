@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-15
+
+### Changed
+
+- Both Docker images now run Django through Uvicorn. Turning MCP on or off keeps the same server and trusted proxy settings.
+
 ## 2026-12-14
 
 ### Added

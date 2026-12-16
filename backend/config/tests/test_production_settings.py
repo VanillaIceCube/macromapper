@@ -126,7 +126,7 @@ class ProductionSettingsTests(SimpleTestCase):
                 HTTP_X_FORWARDED_PROTO="https",
             )
             self.assertEqual(request.get_host(), "macromapper.judeandrewalaba.com")
-            self.assertTrue(request.is_secure())
+            self.assertFalse(request.is_secure())
             response = self.client.get(
                 "/admin/login/",
                 HTTP_HOST="macromapper.judeandrewalaba.com",

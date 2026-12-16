@@ -1,7 +1,12 @@
-# Reviewed multi-platform Python image; uv and dependencies are pinned separately.
+# Shared reviewed Python base; uv installs the locked project environment.
 FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
 
 WORKDIR /backend
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
+    UV_PYTHON_DOWNLOADS=never \
+    PATH="/opt/venv/bin:$PATH" \
+    DJANGO_SETTINGS_MODULE=config.settings \
+    PYTHONUNBUFFERED=1
 
 # Reviewed PyPI wheels for every platform in the pinned base image (2026-11-15).
 # https://pypi.org/pypi/uv/0.13.8/json — amd64, arm/v7, arm64/v8, 386, ppc64le.
@@ -16,24 +21,11 @@ RUN printf '%s\n' 'uv==0.13.8 \
     | python -m pip --isolated install --disable-pip-version-check \
       --no-cache-dir --force-reinstall --no-deps --only-binary=:all: \
       --require-hashes --index-url https://pypi.org/simple --requirement /dev/stdin
-
-# Keep Linux dependencies outside the development source bind mount.
-ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
-    UV_PYTHON_DOWNLOADS=never \
-    PATH="/opt/venv/bin:$PATH" \
-    DJANGO_SETTINGS_MODULE=config.settings \
-    PYTHONUNBUFFERED=1
-
 COPY pyproject.toml uv.lock ./
-RUN uv sync --locked --no-dev --no-cache
+RUN uv sync --locked --no-cache --no-dev
 
 COPY . .
 RUN python manage.py collectstatic --noinput
 
 EXPOSE 8000
-
-CMD ["sh", "-c", "if [ \"$DJANGO_MCP_ENABLED\" = \"1\" ]; then \
-  exec uvicorn config.asgi:application --host 0.0.0.0 --port 8000 --workers 1 --no-proxy-headers; \
-else \
-  exec gunicorn config.wsgi:application --bind 0.0.0.0:8000 --workers 1 --worker-class gthread --threads 4 --timeout 120; \
-fi"]
+CMD ["uvicorn", "config.asgi:application", "--host", "0.0.0.0", "--port", "8000", "--workers", "1", "--no-proxy-headers"]
