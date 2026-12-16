@@ -10,19 +10,36 @@ export function useSnackbar() {
 }
 
 export function SnackbarProvider({ children }) {
+  const { showSnackbar, hideSnackbar, snackbar } = useSnackbarState();
+  return (
+    <SnackbarContext value={{ showSnackbar, hideSnackbar }}>
+      {children}
+      {snackbar}
+    </SnackbarContext>
+  );
+}
+
+// Render the notice inside an open dialog or drawer so it stays in the keyboard focus order.
+export function useSnackbarState() {
   const { version } = useSession();
+  const hidePageSnackbar = useSnackbar()?.hideSnackbar;
   const [notice, setNotice] = useState(null);
-  const showSnackbar = useCallback((severity, message, duration) => {
-    const session = getSessionVersion();
-    setNotice((previous) => ({
-      key: (previous?.key ?? 0) + 1,
-      severity,
-      message,
-      duration,
-      session,
-      open: true,
-    }));
-  }, []);
+  const showSnackbar = useCallback(
+    (severity, message, duration) => {
+      // A previous page notice can cover the dialog's close button even when hidden from readers.
+      hidePageSnackbar?.();
+      const session = getSessionVersion();
+      setNotice((previous) => ({
+        key: (previous?.key ?? 0) + 1,
+        severity,
+        message,
+        duration,
+        session,
+        open: true,
+      }));
+    },
+    [hidePageSnackbar],
+  );
   const hideSnackbar = useCallback(() => setNotice(null), []);
 
   const snackbar = notice?.session === version && (
@@ -37,12 +54,7 @@ export function SnackbarProvider({ children }) {
       }}
     />
   );
-  return (
-    <SnackbarContext value={{ showSnackbar, hideSnackbar }}>
-      {children}
-      {snackbar}
-    </SnackbarContext>
-  );
+  return { showSnackbar, hideSnackbar, snackbar };
 }
 
 export default function AppSnackbar({ open, severity, message, onClose, duration = 3600 }) {

@@ -1,7 +1,11 @@
-import { Box, Button, Paper, Stack, Typography } from '@mui/material';
+import { Box, Button, Paper, Stack, TextField, Typography } from '@mui/material';
 import { visuallyHidden } from '@mui/utils';
 import { Link as RouterLink } from 'react-router';
 import styles from './AuthForm.module.css';
+
+export function AuthField(props) {
+  return <TextField fullWidth variant="outlined" {...props} />;
+}
 
 export function AuthLink({ to, children }) {
   return (
@@ -22,6 +26,7 @@ export default function AuthForm({
 }) {
   return (
     <Stack
+      component="main"
       className="atlas-contours"
       spacing={2}
       sx={{
@@ -29,7 +34,7 @@ export default function AuthForm({
         px: { xs: 2, sm: 4 },
         py: { xs: 4, sm: 6 },
         justifyContent: 'center',
-        minHeight: '100vh',
+        minHeight: '100dvh',
       }}
     >
       <Stack spacing={1} sx={{ alignItems: 'center' }}>
