@@ -190,7 +190,6 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
   };
 
   const addFood = (food) => {
-    if (draftItems.some((item) => String(item.food_item_id) === String(food.id))) return;
     if (lastRemoval?.catalogId != null && String(lastRemoval.catalogId) === String(food.id)) {
       setLastRemoval(null);
     }

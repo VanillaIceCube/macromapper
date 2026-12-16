@@ -72,10 +72,10 @@ export default function DiaryPage({
   const isPhone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const [date, setDate] = useState(localDate);
-  const [data, setData] = useState(null);
+  const [diary, setDiary] = useState(null);
   const [error, setError] = useState('');
-  const loading = !data && !error;
-  const { meals, totals } = data ?? emptyDiary;
+  const loading = !diary && !error;
+  const { meals, totals } = diary ?? emptyDiary;
   const [mealEditor, setMealEditor] = useState({ open: false, meal: null, launchMode: 'add' });
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
@@ -94,11 +94,11 @@ export default function DiaryPage({
       requestRef.current = request;
       const canPublish = () =>
         requestRef.current === request && !request.signal.aborted && isCurrentSession();
-      if (!keepContent) setData(null);
+      if (!keepContent) setDiary(null);
       setError('');
       try {
         const result = await fetchDailyDiary(date, request.signal);
-        if (canPublish()) setData(result);
+        if (canPublish()) setDiary(result);
       } catch (error) {
         if (canPublish()) setError(error.message);
       }
@@ -128,6 +128,7 @@ export default function DiaryPage({
     onRefresh: refreshDiary,
   });
 
+  const savedFoodCount = meals.reduce((total, meal) => total + meal.items.length, 0);
   const dailyNutrientValues = useMemo(() => savedNutrientValues(totals), [totals]);
 
   const mealsWithNutrition = useMemo(
@@ -269,7 +270,7 @@ export default function DiaryPage({
                 </Paper>
               </Stack>
             </Stack>
-            {(data || loading) && (
+            {(diary || loading) && (
               <Paper
                 role="group"
                 aria-label="Daily nutrition totals"
@@ -344,7 +345,7 @@ export default function DiaryPage({
                   <Typography id="meals-heading" component="h2" variant="h5">
                     Meal Log
                   </Typography>
-                  {data && (
+                  {diary && (
                     <Stack direction="row" spacing={0.75}>
                       <Chip
                         size="small"
@@ -357,10 +358,7 @@ export default function DiaryPage({
                       {!isPhone && (
                         <Chip
                           size="small"
-                          label={`${meals.reduce(
-                            (total, meal) => total + meal.items.length,
-                            0,
-                          )} saved foods`}
+                          label={`${savedFoodCount} saved foods`}
                           sx={{
                             bgcolor: 'var(--atlas-mineral-soft)',
                             color: 'var(--surface-text)',
@@ -415,7 +413,7 @@ export default function DiaryPage({
                 ))}
               </Stack>
             )}
-            {data && meals.length === 0 && (
+            {diary && meals.length === 0 && (
               <Paper
                 elevation={0}
                 sx={{

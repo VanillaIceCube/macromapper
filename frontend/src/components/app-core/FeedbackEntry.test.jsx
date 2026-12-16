@@ -158,14 +158,14 @@ describe.runIf(import.meta.env.MODE === 'phone')('feedback dialog layout', () =>
     await page.viewport(width, height);
     startSession({ access: 'demo-access', refresh: 'demo-refresh' });
     renderWithProviders(<AppNavigationDrawer open setOpen={vi.fn()} />);
-    const close = screen.getByRole('button', { name: 'close navigation' });
+    const closeBounds = screen
+      .getByRole('button', { name: 'close navigation' })
+      .getBoundingClientRect();
     const brand = screen.getByText('MacroMapper');
-    expect(brand.getBoundingClientRect().right).toBeLessThanOrEqual(
-      close.getBoundingClientRect().left,
-    );
-    expect(close.getBoundingClientRect().right).toBeLessThanOrEqual(width);
-    const trigger = await screen.findByRole('button', { name: 'Send feedback' });
-    await browserUser.click(trigger);
+    expect(brand.getBoundingClientRect().right).toBeLessThanOrEqual(closeBounds.left);
+    expect(closeBounds.right).toBeLessThanOrEqual(width);
+    const feedbackButton = await screen.findByRole('button', { name: 'Send feedback' });
+    await browserUser.click(feedbackButton);
     const dialog = await screen.findByRole('dialog', { name: 'Send feedback' });
     const viewport = document.documentElement;
     expect(viewport.clientWidth).toBe(width);
@@ -189,6 +189,6 @@ describe.runIf(import.meta.env.MODE === 'phone')('feedback dialog layout', () =>
 
     await browserUser.click(screen.getByRole('button', { name: 'Close feedback' }));
     await expect.element(dialog).not.toBeInTheDocument();
-    await expect.element(trigger).toHaveFocus();
+    await expect.element(feedbackButton).toHaveFocus();
   });
 });
