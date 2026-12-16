@@ -2,7 +2,7 @@ import SettingsIcon from '@mui/icons-material/SettingsOutlined';
 import { Box, Divider, ListItemButton, ListItemIcon, ListItemText } from '@mui/material';
 import FeedbackEntry from './FeedbackEntry';
 
-export default function NavigationDrawerFooter({ onOpenSettings }) {
+export default function NavigationDrawerFooter({ onOpenSettings, lastIssue, onPosted }) {
   return (
     <Box
       sx={{
@@ -21,7 +21,7 @@ export default function NavigationDrawerFooter({ onOpenSettings }) {
       }}
     >
       <Divider />
-      <FeedbackEntry />
+      <FeedbackEntry lastIssue={lastIssue} onPosted={onPosted} />
       <ListItemButton
         component="button"
         type="button"

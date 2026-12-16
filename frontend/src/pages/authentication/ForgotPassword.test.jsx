@@ -18,7 +18,7 @@ describe('ForgotPassword', () => {
     });
 
     await userEvent.type(screen.getByLabelText('Email'), 'mapper@example.com');
-    await userEvent.click(screen.getByRole('button', { name: 'Send Reset Link' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Send reset link' }));
 
     await waitFor(() =>
       expect(showSnackbar).toHaveBeenCalledWith('success', 'Password reset link has been sent!'),
@@ -38,19 +38,19 @@ describe('ForgotPassword', () => {
       routeEntries: ['/forgot-password'],
     });
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'mapper@example.com' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Send Reset Link' }));
-    const pendingButton = screen.getByRole('button', { name: 'Sending...' });
+    await userEvent.click(screen.getByRole('button', { name: 'Send reset link' }));
+    const pendingButton = screen.getByRole('button', { name: 'Sending…' });
     expect(pendingButton).toBeDisabled();
     fireEvent.click(pendingButton);
     expect(forgotPassword).toHaveBeenCalledTimes(1);
     rejectRequest(new Error('Validation failed.'));
     await waitFor(() =>
-      expect(screen.getByRole('button', { name: 'Send Reset Link' })).toBeEnabled(),
+      expect(screen.getByRole('button', { name: 'Send reset link' })).toBeEnabled(),
     );
     expect(showSnackbar).toHaveBeenCalledWith('error', 'Validation failed.');
     consoleError.mockRestore();
   });
-  describe.each([{ name: 'Back to Login', to: '/login', tabs: 3 }])(
+  describe.each([{ name: 'Back to sign in', to: '/login', tabs: 3 }])(
     'navigation to $to ($name)',
     ({ name, to, tabs }) => {
       test.each(['click', 'keyboard'])(

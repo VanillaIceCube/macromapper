@@ -27,6 +27,8 @@ Pages and components import calculations from the public `index.js` of each doma
 
 ## 💻 Local development
 
+Show progress and actionable errors inline with [RequestStatus](src/components/app-core/RequestStatus.jsx). Keep the failed item visible and retry the action the user chose. Use [useSnackbar](src/components/app-core/AppSnackbar.jsx) for brief confirmations after success. Repeating an action restarts the timer. Check the current session before showing an asynchronous result.
+
 The signed-in drawer includes an explicitly public GitHub feedback form when enabled. See the [configuration and staff review guide](../docs/FEEDBACK.md).
 
 Use Node.js 24.15+ within 24.x or Node.js 26.x, matching `package.json`.

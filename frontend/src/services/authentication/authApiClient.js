@@ -11,7 +11,7 @@ async function postAuthForm(path, payload, invalidResponseMessage) {
 }
 
 export const login = ({ email, password }) =>
-  postAuthForm('/auth/login/', { email: email?.trim(), password }, 'Login failed.');
+  postAuthForm('/auth/login/', { email: email?.trim(), password }, 'Sign-in failed.');
 
 export const register = ({ email, username, password }) => {
   const payload = { email: email?.trim(), password };
