@@ -60,6 +60,34 @@ test('keeps a manual draft after a failed save and reports success when retried'
   expect(onSaved).toHaveBeenCalledExactlyOnceWith('Meal added.');
 });
 
+test('adding another food keeps Undo available for the last removal', async () => {
+  const user = userEvent.setup();
+  searchFoods.mockResolvedValue([
+    { id: 7, name: 'Apple', current_version: { id: 9, serving_label: 'one apple' } },
+    { id: 8, name: 'Pear', current_version: { id: 10, serving_label: 'one pear' } },
+  ]);
+  renderWithProviders(<MealEditorDialog open date="2026-11-23" launchMode="add" />);
+  const dialog = within(await screen.findByRole('dialog', { name: 'Map Your Meal' }));
+  await user.click(await dialog.findByRole('button', { name: 'Add Apple to meal' }));
+  expect(dialog.getByRole('alert')).toHaveTextContent('Apple added to meal.');
+  const remove = dialog.getByRole('button', { name: 'Remove Apple from meal' });
+  await user.click(remove);
+  expect(remove).toHaveFocus();
+  expect(dialog.getByRole('alert')).toHaveTextContent('Apple removed.');
+  await user.click(dialog.getByRole('button', { name: 'Add Pear to meal' }));
+  expect(dialog.getByText('Pear added to meal.')).toBeVisible();
+  await user.click(dialog.getByRole('button', { name: 'Undo' }));
+  expect(dialog.getByRole('alert')).toHaveTextContent('Apple restored.');
+  expect(dialog.getByLabelText('Calories for Apple')).toBeVisible();
+  expect(dialog.getByLabelText('Calories for Pear')).toBeVisible();
+  await waitFor(() => expect(remove).toHaveFocus());
+
+  await user.click(remove);
+  await user.click(dialog.getByRole('button', { name: 'Add Apple to meal' }));
+  expect(dialog.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+  expect(dialog.getByRole('alert')).toHaveTextContent('Apple added to meal.');
+});
+
 test('preserves the open meal draft when the access token rotates', async () => {
   const user = userEvent.setup();
   searchFoods.mockResolvedValue([
@@ -155,9 +183,12 @@ test('reviews the same draft across phone tabs and saves the adjusted portion', 
   );
   await user.click(portion.getByRole('button', { name: 'Remove Apple' }));
   expect(dialog.queryByLabelText('Calories for Apple')).not.toBeInTheDocument();
+  expect(dialog.getByRole('alert')).toHaveTextContent('Apple removed.');
   const undo = dialog.getByRole('button', { name: 'Undo' });
   expect(undo).toHaveFocus();
   await user.keyboard('{Enter}');
+  expect(dialog.getByRole('alert')).toHaveTextContent('Apple restored.');
+  expect(dialog.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
   expect(dialog.getByLabelText('Calories for Apple')).toHaveValue(150);
   await waitFor(() =>
     expect(dialog.getByRole('button', { name: 'Details for Apple' })).toHaveFocus(),

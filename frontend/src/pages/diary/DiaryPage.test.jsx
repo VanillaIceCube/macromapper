@@ -779,7 +779,7 @@ describe('DiaryPage', () => {
     );
     expect(within(dialog).getByLabelText('Active catalog filters')).toBeVisible();
     await user.click(await within(dialog).findByRole('button', { name: /^Add .+ to meal$/ }));
-    expect(within(dialog).getByText('Apple added to Meal Items.')).toBeVisible();
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Apple added to meal.');
   });
 
   test('keeps active advanced catalog filters tied to the last applied search', async () => {

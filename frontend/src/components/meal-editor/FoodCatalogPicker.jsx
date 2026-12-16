@@ -20,7 +20,6 @@ import {
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import { visuallyHidden } from '@mui/utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { searchFoods } from '../../services/meals/mealApiClient';
 import { foodProvenanceLabels } from '../nutrition/nutritionPresentation';
@@ -86,7 +85,6 @@ export default function FoodCatalogPicker({
   const [draftFilters, setDraftFilters] = useState(defaultCatalogFilters);
   const [appliedFilters, setAppliedFilters] = useState(null);
   const [catalogFiltersOpen, setCatalogFiltersOpen] = useState(false);
-  const [catalogFeedback, setCatalogFeedback] = useState('');
   const [catalogError, setCatalogError] = useState(null);
   const [foods, setFoods] = useState([]);
   const [catalogLoading, setCatalogLoading] = useState(null);
@@ -140,7 +138,6 @@ export default function FoodCatalogPicker({
 
       setCatalogLoading(append ? 'more' : 'search');
       if (!append) setAppliedFilters(filters);
-      if (!recent) setCatalogFeedback('');
       setCatalogError(null);
 
       const showLoadError = (message) => {
@@ -192,7 +189,6 @@ export default function FoodCatalogPicker({
   };
 
   const resetCatalogFilters = () => {
-    setCatalogFeedback('');
     applyFilterChanges(catalogFilterDefaults);
   };
 
@@ -200,7 +196,6 @@ export default function FoodCatalogPicker({
     if (!open) return undefined;
     setDraftFilters(defaultCatalogFilters);
     setCatalogFiltersOpen(false);
-    setCatalogFeedback('');
     setFoods([]);
     setNextPageOffset(null);
     setCatalogDetailFoodIds(new Set());
@@ -221,13 +216,8 @@ export default function FoodCatalogPicker({
 
   const toggleFood = (food) => {
     const selected = selectedFoods.get(String(food.id));
-    if (selected) {
-      onRemoveFood(selected);
-      setCatalogFeedback('');
-    } else {
-      onAddFood(food);
-      setCatalogFeedback(`${food.name} added to Meal Items.`);
-    }
+    if (selected) onRemoveFood(selected);
+    else onAddFood(food);
   };
   const toggleCatalogDetails = (foodId) => {
     setCatalogDetailFoodIds((current) => {
@@ -463,9 +453,6 @@ export default function FoodCatalogPicker({
           </RequestStatus>
         </Box>
       )}
-      <Box role="status" sx={visuallyHidden}>
-        {catalogFeedback}
-      </Box>
       {searching && !foods.length ? (
         <Stack spacing={1} sx={{ mt: 1 }} aria-label="Loading food results">
           {[0, 1].map((value) => (

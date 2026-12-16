@@ -42,7 +42,6 @@ test('shows selected foods and toggles draft membership in place', async () => {
   await user.click(catalog.getByRole('button', { name: 'Add Pear to meal' }));
 
   expect(onAddFood).toHaveBeenCalledExactlyOnceWith(pear);
-  expect(catalog.getByText('Pear added to Meal Items.')).toBeVisible();
 });
 
 test('retries a failed page with the applied search and keeps the foods already loaded', async () => {
