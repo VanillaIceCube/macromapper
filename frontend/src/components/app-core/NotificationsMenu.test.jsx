@@ -45,6 +45,30 @@ describe('NotificationsMenu', () => {
     );
   });
 
+  test('keeps the unread label until Mark all read succeeds', async () => {
+    const user = userEvent.setup();
+    sessionStorage.setItem('accessToken', 'access');
+    fetchNotifications.mockResolvedValue(
+      response([{ id: 1, title: 'Welcome', message: 'Your account is ready.', is_read: false }]),
+    );
+    let complete;
+    markAllNotificationsRead.mockReturnValueOnce(
+      new Promise((resolve) => {
+        complete = resolve;
+      }),
+    );
+    renderWithProviders(<NotificationsMenu />);
+
+    await user.click(screen.getByLabelText('notifications'));
+    await user.click(await screen.findByRole('button', { name: 'Mark all read' }));
+    expect(screen.getByRole('button', { name: /Marking/ })).toBeDisabled();
+    expect(screen.getByText('Unread')).toBeVisible();
+
+    complete(response({ updated: 1 }));
+    expect(await screen.findByRole('button', { name: 'Clear all' })).toBeEnabled();
+    expect(screen.queryByText('Unread')).not.toBeInTheDocument();
+  });
+
   test('keeps unread notifications and retries Mark all read in place', async () => {
     const user = userEvent.setup();
     sessionStorage.setItem('accessToken', 'access');
@@ -131,12 +155,12 @@ describe('NotificationsMenu', () => {
     await user.click(bell);
 
     const mark = await screen.findByRole('button', { name: 'Mark as read: Print proofs' });
-    const row = screen.getByRole('button', { name: /^Unread · Print proofs/ });
+    const row = screen.getByRole('button', { name: /^Print proofs Unread/ });
     expect(row).toBeVisible();
     expect(bell).toHaveAttribute('aria-expanded', 'true');
     await user.click(mark);
     expect(await screen.findByText('Could not update that notification.')).toBeVisible();
-    expect(row).toHaveAccessibleName(/^Unread · Print proofs/);
+    expect(row).toHaveAccessibleName(/^Print proofs Unread/);
     expect(screen.queryByRole('button', { name: /^Delete notification:/ })).not.toBeInTheDocument();
     await user.click(mark);
     const trash = await screen.findByRole('button', { name: 'Delete notification: Print proofs' });
@@ -167,9 +191,7 @@ describe('NotificationsMenu', () => {
     await waitFor(() => expect(fetchNotifications).toHaveBeenCalled());
     await user.click(screen.getByLabelText('notifications'));
 
-    expect(getComputedStyle(screen.getByText('Unread · Welcome to MacroMapper')).fontWeight).toBe(
-      '700',
-    );
+    expect(getComputedStyle(screen.getByText('Welcome to MacroMapper')).fontWeight).toBe('700');
     expect(screen.getByText('Your private workspace is ready.')).toBeInTheDocument();
     await user.click(screen.getByText('Mark all read'));
     expect(markAllNotificationsRead).toHaveBeenCalledWith();
@@ -235,10 +257,10 @@ describe('NotificationsMenu', () => {
       );
       renderWithProviders(<NotificationsMenu />);
       await userEvent.click(screen.getByLabelText('notifications'));
-      await userEvent.click(await screen.findByText('Unread · Parity notice'));
+      await userEvent.click(await screen.findByText('Parity notice'));
       expect(await screen.findByText('Could not update that notification.')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Mark all read' })).toBeEnabled();
-      expect(screen.getByText('Unread · Parity notice')).toBeInTheDocument();
+      expect(screen.getByText('Parity notice')).toBeInTheDocument();
     },
   );
   test('blocks item and bulk actions through mark-read response parsing', async () => {
@@ -260,8 +282,10 @@ describe('NotificationsMenu', () => {
     });
     renderWithProviders(<NotificationsMenu />);
     await userEvent.click(screen.getByLabelText('notifications'));
-    await userEvent.click(await screen.findByText('Unread · Parity notice'));
+    await userEvent.click(await screen.findByText('Parity notice'));
     expect(screen.getByRole('button', { name: /^Mark as read:/ })).toBeDisabled();
+    expect(screen.getByRole('progressbar')).toBeVisible();
+    expect(screen.getByText('Unread')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Mark all read' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: /^Mark as read:/ }));
     expect(clearNotification).not.toHaveBeenCalled();

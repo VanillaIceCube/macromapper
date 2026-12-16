@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Unread notifications now highlight the entire row, including the action button. Dividers separate errors and individual notifications, and a spinner shows which action is pending.
 - A failed meal deletion keeps the named meal in the dialog. Retry deletes that meal, and Cancel leaves it alone.
 - If **Mark all read** fails, the error appears above the unread items with a **Retry** button.
 - Retry a failed notification action or a Connected apps load in place. After posting feedback, reopen **Send feedback** to find the last issue. Account actions now use **Sign in**, **Create account** and **Sign out**.
