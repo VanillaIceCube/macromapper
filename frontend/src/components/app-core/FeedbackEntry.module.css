@@ -2,34 +2,12 @@
   overflow: hidden;
 }
 
-.header {
-  display: flex;
-  flex: none;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  min-height: 64px;
-  padding-inline: var(--gutter);
-  border-bottom: 1px solid var(--rule);
-}
-
-.header .title {
-  padding: 0;
-  font-weight: 700;
-}
-
-.header .closeButton {
-  width: 44px;
-  height: 44px;
-  color: inherit;
-}
-
 .kinds {
   display: flex;
   gap: 3px;
   padding: 3px;
   border-radius: 10px;
-  background: color-mix(in srgb, var(--surface-text) 8%, transparent);
+  background: var(--page-background);
 }
 .kinds button {
   flex: 1;
@@ -56,34 +34,12 @@
 
 .paper .content {
   min-height: 0;
-  padding: 20px var(--gutter);
+  padding: var(--gutter);
   overflow-y: auto;
   overscroll-behavior: contain;
 }
 
-.paper :global(.MuiTextField-root) {
-  background-color: transparent;
-}
-
-.paper :global(.MuiOutlinedInput-root) {
-  border-radius: 6px;
-  background-color: white;
-}
-
-.paper :global(.MuiAlert-root) {
-  border: 1px solid var(--rule);
-  border-radius: 6px;
-}
-
 .paper .actions {
   flex: none;
-  padding: 12px var(--gutter);
-  border-top: 1px solid var(--rule);
-}
-
-.actions :global(.MuiButton-root) {
-  min-height: 44px;
-  padding: 6px 16px;
-  border-radius: 6px;
-  text-transform: none;
+  padding: 0 var(--gutter) var(--gutter);
 }
