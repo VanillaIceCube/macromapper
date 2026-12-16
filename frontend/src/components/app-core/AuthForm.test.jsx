@@ -32,7 +32,7 @@ describe('AuthForm', () => {
         title="Recover access"
         onSubmit={onSubmit}
         submitLabel="Send reset link"
-        footer={<AuthLink to="/login">Back to Login</AuthLink>}
+        footer={<AuthLink to="/login">Back to sign in</AuthLink>}
       >
         <label htmlFor="recovery-email">Email</label>
         <input id="recovery-email" name="email" type="email" required />
@@ -40,7 +40,7 @@ describe('AuthForm', () => {
     );
 
     expect(screen.getByRole('form', { name: 'Recover access' })).toBeVisible();
-    expect(screen.getByRole('link', { name: 'Back to Login' })).toHaveAttribute('href', '/login');
+    expect(screen.getByRole('link', { name: 'Back to sign in' })).toHaveAttribute('href', '/login');
     await user.tab();
     expect(screen.getByRole('textbox', { name: 'Email' })).toHaveFocus();
     await user.keyboard('reader@example.com{Enter}');

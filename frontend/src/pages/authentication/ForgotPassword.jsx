@@ -36,8 +36,8 @@ export default function ForgotPassword({ showSnackbar }) {
       title="Reset your password"
       onSubmit={handleSubmit}
       isSubmitting={isSubmitting}
-      submitLabel={isSubmitting ? 'Sending...' : 'Send Reset Link'}
-      footer={<AuthLink to="/login">Back to Login</AuthLink>}
+      submitLabel={isSubmitting ? 'Sending…' : 'Send reset link'}
+      footer={<AuthLink to="/login">Back to sign in</AuthLink>}
     >
       <TextField
         fullWidth

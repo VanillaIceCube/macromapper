@@ -31,7 +31,7 @@ describe('AppHeader', () => {
     await user.click(screen.getByLabelText('user profile'));
     expect(screen.getByRole('menu')).toBeInTheDocument();
     await user.keyboard('{End}');
-    expect(screen.getByRole('menuitem', { name: 'Logout' })).toHaveFocus();
+    expect(screen.getByRole('menuitem', { name: 'Sign out' })).toHaveFocus();
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('menu')).not.toBeInTheDocument());
     expect(logout).not.toHaveBeenCalled();
@@ -59,7 +59,7 @@ describe('AppHeader', () => {
     await user.click(screen.getByLabelText('user profile'));
     if (enabled) {
       await user.click(screen.getByText('Connected Apps'));
-      expect(screen.queryByText('Logout')).not.toBeInTheDocument();
+      expect(screen.queryByText('Sign out')).not.toBeInTheDocument();
     } else {
       expect(screen.queryByText('Connected Apps')).not.toBeInTheDocument();
     }
@@ -107,7 +107,7 @@ describe('AppHeader', () => {
     await user.click(screen.getByLabelText('user profile'));
     expect(screen.getByText('macro-mapper-user')).toBeInTheDocument();
     expect(screen.getByText('macro-mapper-user@example.com')).toBeInTheDocument();
-    await user.click(screen.getByText('Logout'));
+    await user.click(screen.getByText('Sign out'));
 
     expect(logout).toHaveBeenCalled();
   });

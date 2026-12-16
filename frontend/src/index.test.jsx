@@ -62,7 +62,7 @@ describe('application startup', () => {
     });
 
     const app = within(container);
-    expect(await app.findByRole('heading', { name: 'Login' })).toBeVisible();
+    expect(await app.findByRole('heading', { name: 'Sign in' })).toBeVisible();
     const rootStyle = getComputedStyle(document.documentElement);
     expect(rootStyle.getPropertyValue('--page-background').trim()).toBe(
       appTheme.palette.background.default,
@@ -91,7 +91,7 @@ describe('application startup', () => {
       getComputedStyle(app.getByRole('heading', { name: 'MacroMapper' })).fontFamily,
     ).toContain('Newsreader');
     expect(app.getByLabelText('Password')).toBeVisible();
-    expect(app.getByRole('button', { name: 'Login' })).toBeEnabled();
+    expect(app.getByRole('button', { name: 'Sign in' })).toBeEnabled();
     expect(window.location.pathname).toBe('/login');
     expect(startupErrors).toEqual([]);
     expect(fetch).not.toHaveBeenCalled();

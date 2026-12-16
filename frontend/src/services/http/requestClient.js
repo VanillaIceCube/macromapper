@@ -46,7 +46,7 @@ export function logout() {
       'pendingSnackbar',
       JSON.stringify({
         severity: 'success',
-        message: 'Logout Successful :)',
+        message: 'Signed out.',
       }),
     );
   } catch (_err) {
@@ -79,7 +79,7 @@ function handleUnauthorized(returnTo) {
       'pendingSnackbar',
       JSON.stringify({
         severity: 'error',
-        message: 'Your session expired. Please log in again.',
+        message: 'Your session expired. Please sign in again.',
       }),
     );
   } catch (_err) {

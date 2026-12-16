@@ -1,10 +1,40 @@
-import { screen } from '@testing-library/react';
+import { act, fireEvent, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 
-import AppSnackbar from './AppSnackbar';
+import AppSnackbar, { useSnackbar } from './AppSnackbar';
+import { startSession, clearSession } from '../../services/authentication/sessionState';
 import { renderWithProviders } from '../../test-helpers/utils';
 
+function Save() {
+  const { showSnackbar } = useSnackbar();
+  return <button onClick={() => showSnackbar('success', 'Saved!')}>Save</button>;
+}
+
 describe('AppSnackbar', () => {
+  test('restarts the timer for repeated confirmations and hides them on account change', () => {
+    vi.useFakeTimers();
+    try {
+      renderWithProviders(<Save />);
+      const save = screen.getByRole('button', { name: 'Save' });
+      fireEvent.click(save);
+      act(() => vi.advanceTimersByTime(3000));
+      fireEvent.click(save);
+      act(() => vi.advanceTimersByTime(1500));
+      expect(screen.getByRole('alert')).toBeVisible();
+      act(() => vi.advanceTimersByTime(3000));
+      // Allow the exit transition to finish after the timeout closes the snackbar.
+      act(() => vi.advanceTimersByTime(300));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      fireEvent.click(save);
+      expect(screen.getByRole('alert')).toBeVisible();
+      act(() => startSession({ access: 'next', refresh: 'refresh' }));
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    } finally {
+      act(() => clearSession());
+      vi.useRealTimers();
+    }
+  });
+
   test('when open is false, it does not render the message', () => {
     renderWithProviders(
       <AppSnackbar open={false} severity="success" message="Saved!" onClose={vi.fn()} />,
@@ -19,11 +49,24 @@ describe('AppSnackbar', () => {
     expect(screen.getByText('Saved!')).toBeInTheDocument();
   });
 
+  test('centers the message and close button even when the button is taller', () => {
+    renderWithProviders(
+      <AppSnackbar
+        open
+        severity="warning"
+        message="Could not complete the request."
+        onClose={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('alert')).toHaveStyle({ alignItems: 'center' });
+    expect(screen.getByRole('button', { name: /close/i })).toBeVisible();
+  });
+
   test('when a severity is provided, it renders an alert with that severity', () => {
     renderWithProviders(<AppSnackbar open severity="error" message="Boom" onClose={vi.fn()} />);
 
     const alert = screen.getByRole('alert');
-    expect(alert).toHaveClass('MuiAlert-colorError');
+    expect(alert).toHaveClass('MuiAlert-standard', 'MuiAlert-colorError');
   });
 
   test('when the close button is clicked, it calls onClose', async () => {

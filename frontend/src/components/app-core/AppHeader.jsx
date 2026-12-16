@@ -152,7 +152,7 @@ export default function AppHeader({ title, titleComponent = 'h1', setDrawerOpen 
                 logout();
               }}
             >
-              Logout
+              Sign out
             </MenuItem>
           </Menu>
           <IconButton

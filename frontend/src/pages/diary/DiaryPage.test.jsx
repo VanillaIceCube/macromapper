@@ -1979,6 +1979,28 @@ describe('DiaryPage', () => {
     expect(within(dialog).getByRole('spinbutton', { name: 'Calories for Toast' })).toHaveValue(60);
   });
 
+  test.each(['Retry', 'Cancel'])(
+    'locks a pending deletion and supports %s after failure',
+    async (action) => {
+      const user = userEvent.setup();
+      fetchDailyDiary.mockResolvedValue({ meals: [meal], totals: [] });
+      const pending = Promise.withResolvers();
+      deleteMeal.mockReturnValueOnce(pending.promise).mockResolvedValue(null);
+      renderWithProviders(<DiaryPage />);
+      await chooseMealAction(user, 'Breakfast', 'Delete meal');
+      const dialog = within(await screen.findByRole('dialog', { name: 'Delete Breakfast?' }));
+      await user.dblClick(dialog.getByRole('button', { name: 'Delete meal' }));
+      expect(dialog.getByRole('button', { name: 'Deleting…' })).toBeDisabled();
+      expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
+      expect(deleteMeal).toHaveBeenCalledExactlyOnceWith(11);
+      await act(async () => pending.reject(new Error('Unable to delete breakfast.')));
+      expect(dialog.getByRole('alert')).toHaveTextContent('Unable to delete breakfast.');
+      expect(fetchDailyDiary).toHaveBeenCalledOnce();
+      await user.click(dialog.getByRole('button', { name: action }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(deleteMeal.mock.calls).toEqual(action === 'Retry' ? [[11], [11]] : [[11]]);
+    },
+  );
   test('deletes a meal after confirmation', async () => {
     const user = userEvent.setup();
     fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [meal], totals: [] });

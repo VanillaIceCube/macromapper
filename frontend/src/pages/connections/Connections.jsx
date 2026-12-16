@@ -1,3 +1,5 @@
+import RequestStatus from '../../components/app-core/RequestStatus';
+import { useSnackbar } from '../../components/app-core/AppSnackbar';
 import ArrowBack from '@mui/icons-material/ArrowBack';
 import ConnectedAppRow from '../../components/app/ConnectedAppRow';
 import { useSessionGuard } from '../../hooks/authentication/useSession';
@@ -90,7 +92,7 @@ function OAuthConnectionConsent() {
   return (
     <ConnectionSurface title="Connect this application">
       {error && <Alert severity="error">{error}</Alert>}
-      {!consent && !error && <Typography role="status">Loading permissions…</Typography>}
+      {!consent && !error && <RequestStatus>Loading permissions…</RequestStatus>}
       {consent && (
         <>
           <Typography variant="h6">{consent.application.name}</Typography>
@@ -171,7 +173,7 @@ function ActionApproval({ reference, search }) {
           {error && (
             <Alert severity="error">{error} Reload this page to review the current action.</Alert>
           )}
-          {!data && !error && <Typography role="status">Loading action...</Typography>}
+          {!data && !error && <RequestStatus>Loading action…</RequestStatus>}
           {approval && (
             <>
               <Typography>Action: {approval.action}</Typography>
@@ -271,9 +273,16 @@ export function OAuthConsent() {
 
 export default function ConnectedApps() {
   const isCurrentSession = useSessionGuard();
+  const { showSnackbar, hideSnackbar } = useSnackbar();
   const [applications, setApplications] = useState(null);
   const [error, setError] = useState('');
   const [revoking, setRevoking] = useState(null);
+
+  const [attempt, setAttempt] = useState(0);
+  function refreshApplications() {
+    setError('');
+    setAttempt((previous) => previous + 1);
+  }
 
   useEffect(() => {
     let active = true;
@@ -287,16 +296,18 @@ export default function ConnectedApps() {
     return () => {
       active = false;
     };
-  }, [isCurrentSession]);
+  }, [isCurrentSession, attempt]);
 
   const revoke = async (id) => {
     if (!isCurrentSession()) return;
+    hideSnackbar();
     setRevoking(id);
     setError('');
     try {
       await revokeConnection(id);
       if (!isCurrentSession()) return;
       setApplications((apps) => apps.filter((app) => app.id !== id));
+      showSnackbar('success', 'App disconnected.');
     } catch (err) {
       if (!isCurrentSession()) return;
       setError(err.message);
@@ -307,8 +318,12 @@ export default function ConnectedApps() {
 
   return (
     <ConnectionSurface title="Connected Apps" backLabel="MacroMapper">
-      {error && <Alert severity="error">{error}</Alert>}
-      {!applications && !error && <Typography role="status">Loading connected apps…</Typography>}
+      {error && (
+        <RequestStatus error onRetry={applications ? undefined : refreshApplications}>
+          {error}
+        </RequestStatus>
+      )}
+      {!applications && !error && <RequestStatus>Loading connected apps…</RequestStatus>}
       {applications?.length === 0 && <Typography>No connected apps.</Typography>}
       {applications?.length > 0 && (
         <Stack spacing={2} divider={<Divider />}>
