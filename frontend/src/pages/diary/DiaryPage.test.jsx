@@ -930,6 +930,7 @@ describe('DiaryPage', () => {
     await user.click(screen.getByRole('button', { name: 'Chart your Course Manually' }));
     const dialog = await screen.findByRole('dialog', { name: /Map Your Meal/ });
     expect(await within(dialog).findByText('The catalog could not be loaded.')).toBeVisible();
+    expect(within(dialog).queryByText('0 recent')).not.toBeInTheDocument();
     expect(
       within(dialog).queryByText(
         'No recent foods are available yet. Search the catalog or create a personal food.',
@@ -966,6 +967,7 @@ describe('DiaryPage', () => {
     expect(
       await within(dialog).findByText('The catalog is temporarily unavailable.'),
     ).toBeVisible();
+    expect(within(dialog).queryByText('0 shown')).not.toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Retry' }));
 
     expect(await within(dialog).findByText('Blueberry')).toBeVisible();
@@ -2116,7 +2118,10 @@ describe('DiaryPage', () => {
     renderWithProviders(<DiaryPage />);
     expect(await screen.findByText('Could not load this day. Please try again.')).toBeVisible();
     fetchDailyDiary.mockResolvedValueOnce({ meals: [meal], totals: [] });
-    await user.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(screen.queryByText('Nothing logged yet')).not.toBeInTheDocument();
+    expect(screen.queryByText('0 entries')).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Daily nutrition totals' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('heading', { name: 'Breakfast' })).toBeVisible();
   });
 

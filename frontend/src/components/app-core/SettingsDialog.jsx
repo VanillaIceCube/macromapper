@@ -49,28 +49,24 @@ export default function SettingsDialog({
       onTransitionExited={onTransitionExited}
       maxWidth={false}
       aria-labelledby={titleId}
-      slotProps={{ paper: { className: `app-dialog ${styles.paper}` } }}
+      slotProps={{ paper: { className: 'app-dialog' } }}
     >
-      <header className={styles.header}>
+      <header>
         {isSubpage ? (
           <IconButton
             ref={backButtonRef}
-            className={styles.headerButton}
+            color="inherit"
             aria-label="Back to Settings"
             onClick={onBack}
           >
             <ArrowBackRounded fontSize="small" />
           </IconButton>
         ) : (
-          <span className={styles.titleIcon} aria-hidden="true">
-            <TuneRounded fontSize="small" />
-          </span>
+          <TuneRounded fontSize="small" />
         )}
-        <DialogTitle id={titleId} className={styles.title}>
-          {title}
-        </DialogTitle>
+        <DialogTitle id={titleId}>{title}</DialogTitle>
         {!isSubpage && (
-          <IconButton className={styles.headerButton} aria-label="Close settings" onClick={onClose}>
+          <IconButton color="inherit" aria-label="Close settings" onClick={onClose}>
             <Close fontSize="small" />
           </IconButton>
         )}

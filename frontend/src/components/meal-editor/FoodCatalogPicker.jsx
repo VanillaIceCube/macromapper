@@ -3,7 +3,6 @@ import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import SearchIcon from '@mui/icons-material/Search';
 import TuneIcon from '@mui/icons-material/Tune';
 import {
-  Alert,
   Box,
   Button,
   Chip,
@@ -25,6 +24,7 @@ import { visuallyHidden } from '@mui/utils';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { searchFoods } from '../../services/meals/mealApiClient';
 import { foodProvenanceLabels } from '../nutrition/nutritionPresentation';
+import RequestStatus from '../app-core/RequestStatus';
 import CatalogFoodCard from './CatalogFoodCard';
 import editorStyles from './MealEditorDialog.module.css';
 
@@ -244,7 +244,7 @@ export default function FoodCatalogPicker({
         <Typography id="food-search-heading" component="h3" variant="h5">
           Food catalog
         </Typography>
-        {appliedFilters && (
+        {appliedFilters && !searching && !catalogError && (
           <Typography variant="caption" color="text.secondary">
             {`${foods.length} ${showingRecentFoods ? 'recent' : 'shown'}`}
           </Typography>
@@ -343,12 +343,11 @@ export default function FoodCatalogPicker({
       <Box id="catalog-advanced-filters">
         <Collapse in={catalogFiltersOpen} unmountOnExit>
           <Paper
-            elevation={0}
+            variant="outlined"
             sx={{
               my: 0.75,
               p: 1.25,
               bgcolor: 'var(--page-background)',
-              border: '1px solid var(--atlas-border)',
             }}
           >
             <Box
@@ -455,22 +454,14 @@ export default function FoodCatalogPicker({
         </Stack>
       )}
       {catalogError && (
-        <Alert
-          severity="error"
-          sx={{ mt: 1 }}
-          action={
-            <Button
-              color="inherit"
-              size="small"
-              onClick={() => loadCatalogPage(catalogError.filters, catalogError.offset)}
-              disabled={searching || loadingMoreFoods}
-            >
-              Retry
-            </Button>
-          }
-        >
-          {catalogError.message}
-        </Alert>
+        <Box sx={{ mt: 1 }}>
+          <RequestStatus
+            onRetry={() => loadCatalogPage(catalogError.filters, catalogError.offset)}
+            disabled={searching || loadingMoreFoods}
+          >
+            {catalogError.message}
+          </RequestStatus>
+        </Box>
       )}
       <Box role="status" sx={visuallyHidden}>
         {catalogFeedback}

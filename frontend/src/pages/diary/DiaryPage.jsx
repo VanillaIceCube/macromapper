@@ -5,11 +5,9 @@ import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import DiaryDatePicker from '../../components/diary/DiaryDatePicker';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
-import RefreshIcon from '@mui/icons-material/Refresh';
 import RestaurantMenuOutlinedIcon from '@mui/icons-material/RestaurantMenuOutlined';
 import TodayOutlinedIcon from '@mui/icons-material/TodayOutlined';
 import {
-  Alert,
   Box,
   Button,
   Chip,
@@ -36,6 +34,8 @@ import NutrientFooter from '../../components/nutrition/NutrientFooter';
 import MealEditorDialog from '../../components/meal-editor/MealEditorDialog';
 import PullToRefreshIndicator from '../../components/app-core/PullToRefreshIndicator';
 import { usePageGestures } from '../../hooks/gestures/usePageGestures';
+
+const emptyDiary = { meals: [], totals: [] };
 
 const localDate = (value = new Date()) => {
   const offset = value.getTimezoneOffset() * 60_000;
@@ -72,9 +72,10 @@ export default function DiaryPage({
   const isPhone = useMediaQuery((theme) => theme.breakpoints.down('sm'));
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const [date, setDate] = useState(localDate);
-  const [data, setData] = useState({ meals: [], totals: [] });
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState(null);
   const [error, setError] = useState('');
+  const loading = !data && !error;
+  const { meals, totals } = data ?? emptyDiary;
   const [mealEditor, setMealEditor] = useState({ open: false, meal: null, launchMode: 'add' });
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
@@ -93,18 +94,13 @@ export default function DiaryPage({
       requestRef.current = request;
       const canPublish = () =>
         requestRef.current === request && !request.signal.aborted && isCurrentSession();
-      if (!keepContent) {
-        setData({ meals: [], totals: [] });
-        setLoading(true);
-      }
+      if (!keepContent) setData(null);
       setError('');
       try {
         const result = await fetchDailyDiary(date, request.signal);
         if (canPublish()) setData(result);
       } catch (error) {
         if (canPublish()) setError(error.message);
-      } finally {
-        if (canPublish()) setLoading(false);
       }
     },
     [date, isSignedIn, isCurrentSession],
@@ -132,15 +128,15 @@ export default function DiaryPage({
     onRefresh: refreshDiary,
   });
 
-  const dailyNutrientValues = useMemo(() => savedNutrientValues(data.totals), [data.totals]);
+  const dailyNutrientValues = useMemo(() => savedNutrientValues(totals), [totals]);
 
   const mealsWithNutrition = useMemo(
     () =>
-      data.meals.map((meal) => ({
+      meals.map((meal) => ({
         meal,
         nutrients: savedMealNutrientValues(meal.items),
       })),
-    [data.meals],
+    [meals],
   );
   const mealCalorieContributions = mealsWithNutrition.map(({ meal, nutrients }) => ({
     ...nutrients,
@@ -179,22 +175,9 @@ export default function DiaryPage({
       <Container maxWidth="lg" sx={{ py: { xs: 2.5, sm: 4.5 } }}>
         <PullToRefreshIndicator {...pull} />
         <Collapse in={Boolean(error)} timeout={reduceMotion ? 0 : 160} unmountOnExit>
-          <Alert
-            severity="error"
-            sx={{ mb: { xs: 2.5, sm: 3 } }}
-            action={
-              <Button
-                color="inherit"
-                size="small"
-                startIcon={<RefreshIcon />}
-                onClick={refreshDiary}
-              >
-                Try again
-              </Button>
-            }
-          >
-            {error}
-          </Alert>
+          <Box sx={{ mb: { xs: 2.5, sm: 3 } }}>
+            <RequestStatus onRetry={refreshDiary}>{error}</RequestStatus>
+          </Box>
         </Collapse>
         <Stack spacing={{ xs: 2.5, sm: 3 }}>
           <Box component="section" aria-labelledby="daily-totals-heading">
@@ -252,14 +235,11 @@ export default function DiaryPage({
                 <Paper
                   ref={dateControlRef}
                   data-testid="diary-date-control"
-                  elevation={0}
+                  variant="outlined"
                   sx={{
                     position: 'relative',
                     flexShrink: 0,
                     p: 0.375,
-                    bgcolor: 'var(--surface-background)',
-                    color: 'var(--surface-text)',
-                    border: '1px solid var(--atlas-border)',
                     borderRadius: 'var(--atlas-radius-pill)',
                   }}
                 >
@@ -289,55 +269,55 @@ export default function DiaryPage({
                 </Paper>
               </Stack>
             </Stack>
-            <Paper
-              role="group"
-              aria-label="Daily nutrition totals"
-              elevation={0}
-              sx={{
-                containerType: 'inline-size',
-                p: { xs: 2, sm: 2.5 },
-                bgcolor: 'var(--surface-background)',
-                border: '1px solid var(--atlas-border)',
-                borderRadius: 'var(--atlas-radius-prominent)',
-              }}
-            >
-              <Box
+            {(data || loading) && (
+              <Paper
+                role="group"
+                aria-label="Daily nutrition totals"
+                variant="outlined"
                 sx={{
-                  display: 'grid',
-                  gridTemplateColumns: {
-                    xs: 'minmax(0, 1fr)',
-                    md: 'minmax(170px, 0.8fr) minmax(0, 2.6fr)',
-                  },
-                  gap: { xs: 1, sm: 2, md: 2.75 },
+                  containerType: 'inline-size',
+                  p: { xs: 2, sm: 2.5 },
+                  borderRadius: 'var(--atlas-radius-prominent)',
                 }}
               >
                 <Box
                   sx={{
-                    minWidth: 0,
-                    p: { xs: 1.25, sm: 0 },
-                    pr: { md: 2.5 },
-                    pb: { sm: 1.5, md: 0 },
-                    border: { xs: '1px solid var(--atlas-border)', sm: 0 },
-                    borderRadius: { xs: 'var(--atlas-radius-surface)', sm: 0 },
-                    borderRight: { md: '1px solid var(--atlas-border)' },
-                    borderBottom: { sm: '1px solid var(--atlas-border)', md: 0 },
+                    display: 'grid',
+                    gridTemplateColumns: {
+                      xs: 'minmax(0, 1fr)',
+                      md: 'minmax(170px, 0.8fr) minmax(0, 2.6fr)',
+                    },
+                    gap: { xs: 1, sm: 2, md: 2.75 },
                   }}
                 >
-                  <MacroBalance values={dailyNutrientValues} loading={loading} />
+                  <Box
+                    sx={{
+                      minWidth: 0,
+                      p: { xs: 1.25, sm: 0 },
+                      pr: { md: 2.5 },
+                      pb: { sm: 1.5, md: 0 },
+                      border: { xs: '1px solid var(--atlas-border)', sm: 0 },
+                      borderRadius: { xs: 'var(--atlas-radius-surface)', sm: 0 },
+                      borderRight: { md: '1px solid var(--atlas-border)' },
+                      borderBottom: { sm: '1px solid var(--atlas-border)', md: 0 },
+                    }}
+                  >
+                    <MacroBalance values={dailyNutrientValues} loading={loading} />
+                  </Box>
+                  <CalorieContributionChart
+                    contributions={mealCalorieContributions}
+                    loading={loading}
+                    slim={isPhone}
+                  />
                 </Box>
-                <CalorieContributionChart
-                  contributions={mealCalorieContributions}
+                <NutrientFooter
+                  id="daily-nutrition-details"
+                  label="Additional daily nutrients"
+                  values={dailyNutrientValues}
                   loading={loading}
-                  slim={isPhone}
                 />
-              </Box>
-              <NutrientFooter
-                id="daily-nutrition-details"
-                label="Additional daily nutrients"
-                values={dailyNutrientValues}
-                loading={loading}
-              />
-            </Paper>
+              </Paper>
+            )}
           </Box>
 
           <Box component="section" aria-labelledby="meals-heading">
@@ -364,11 +344,11 @@ export default function DiaryPage({
                   <Typography id="meals-heading" component="h2" variant="h5">
                     Meal Log
                   </Typography>
-                  {!loading && (
+                  {data && (
                     <Stack direction="row" spacing={0.75}>
                       <Chip
                         size="small"
-                        label={`${data.meals.length} ${data.meals.length === 1 ? 'entry' : 'entries'}`}
+                        label={`${meals.length} ${meals.length === 1 ? 'entry' : 'entries'}`}
                         sx={{
                           bgcolor: 'var(--atlas-forest-soft)',
                           color: 'var(--atlas-forest-dark)',
@@ -377,7 +357,7 @@ export default function DiaryPage({
                       {!isPhone && (
                         <Chip
                           size="small"
-                          label={`${data.meals.reduce(
+                          label={`${meals.reduce(
                             (total, meal) => total + meal.items.length,
                             0,
                           )} saved foods`}
@@ -428,13 +408,14 @@ export default function DiaryPage({
                 </Button>
               </Stack>
             </Stack>
-            {loading ? (
+            {loading && (
               <Stack spacing={1} aria-label="loading diary">
                 {[0, 1, 2].map((value) => (
                   <Skeleton key={value} variant="rounded" height={68} />
                 ))}
               </Stack>
-            ) : !data.meals.length ? (
+            )}
+            {data && meals.length === 0 && (
               <Paper
                 elevation={0}
                 sx={{
@@ -443,8 +424,6 @@ export default function DiaryPage({
                   gap: 1.5,
                   p: { xs: 1.75, sm: 4.5 },
                   textAlign: { xs: 'left', sm: 'center' },
-                  bgcolor: 'var(--surface-background)',
-                  color: 'var(--surface-text)',
                   border: '1px dashed var(--atlas-border-strong)',
                   borderRadius: 'var(--atlas-radius-prominent)',
                 }}
@@ -462,7 +441,8 @@ export default function DiaryPage({
                   </Typography>
                 </Box>
               </Paper>
-            ) : (
+            )}
+            {meals.length > 0 && (
               <Stack spacing={1.25} aria-label="meal log">
                 {mealsWithNutrition.map(({ meal, nutrients }, index) => (
                   <DiaryMealCard

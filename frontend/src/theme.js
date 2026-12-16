@@ -24,6 +24,7 @@ const themeTokens = {
   radiusPill: 999,
 };
 
+const divider = alpha(themeTokens.surfaceText, 0.18);
 const headingFont = '"Newsreader", "Source Serif 4", Georgia, serif';
 const utilityFont = '"Inter", "Segoe UI", Arial, sans-serif';
 
@@ -53,7 +54,7 @@ const appTheme = createTheme({
       primary: themeTokens.surfaceText,
       secondary: themeTokens.mutedText,
     },
-    divider: alpha(themeTokens.surfaceText, 0.18),
+    divider,
   },
   shape: {
     borderRadius: themeTokens.radiusSurface,
@@ -88,7 +89,7 @@ const appTheme = createTheme({
           '--atlas-mineral': themeTokens.mineral,
           '--atlas-mineral-dark': themeTokens.mineralDark,
           '--atlas-mineral-soft': themeTokens.mineralSoft,
-          '--atlas-border': alpha(themeTokens.surfaceText, 0.18),
+          '--atlas-border': divider,
           '--atlas-border-strong': alpha(themeTokens.surfaceText, 0.38),
           '--atlas-radius-compact': `${themeTokens.radiusCompact}px`,
           '--atlas-radius-surface': `${themeTokens.radiusSurface}px`,
@@ -170,7 +171,7 @@ const appTheme = createTheme({
           color: themeTokens.surfaceText,
           background: alpha(themeTokens.surfaceBackground, 0.96),
           boxShadow: 'none',
-          borderBottom: `1px solid ${alpha(themeTokens.surfaceText, 0.18)}`,
+          borderBottom: `1px solid ${divider}`,
           backdropFilter: 'blur(12px)',
         },
       },
@@ -181,17 +182,23 @@ const appTheme = createTheme({
           '&.app-dialog': {
             border: '1px solid var(--atlas-border-strong)',
             borderRadius: themeTokens.radiusProminent,
-            boxShadow: '0 3px 0 rgb(0 0 0 / 12%), 0 8px 22px rgb(0 0 0 / 16%)',
+            boxShadow: '0 10px 32px rgba(23, 50, 77, 0.16)',
             '--rule': 'var(--atlas-border)',
-            '--inset': 'var(--atlas-mineral-soft)',
-            '--gutter': 'clamp(12px, 3.8vw, 22px)',
-            boxSizing: 'border-box',
-            width: 'min(500px, calc(100% - 24px))',
+            '--gutter': 'clamp(12px, 4.8vw, 18px)',
+            width: 'min(460px, calc(100% - 28px))',
             maxWidth: 'none',
             maxHeight: 'calc(100dvh - 24px)',
             margin: 12,
-            backgroundColor: 'var(--surface-background)',
-            color: 'var(--surface-text)',
+            '& > header': {
+              display: 'flex',
+              flexShrink: 0,
+              alignItems: 'center',
+              minHeight: 62,
+              gap: 10,
+              marginInline: 'var(--gutter)',
+              borderBottom: '1px solid var(--rule)',
+              '& .MuiDialogTitle-root': { flex: 1, padding: 0, fontWeight: 700 },
+            },
           },
         },
       },
@@ -259,7 +266,7 @@ const appTheme = createTheme({
     MuiAlert: {
       styleOverrides: {
         root: {
-          border: `1px solid ${alpha(themeTokens.surfaceText, 0.18)}`,
+          border: `1px solid ${divider}`,
           borderRadius: 'var(--atlas-radius-surface)',
           color: themeTokens.surfaceText,
         },

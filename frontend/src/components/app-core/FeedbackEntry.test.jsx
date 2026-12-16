@@ -114,7 +114,7 @@ test('editing a failed draft starts a new submission and reopening clears it', a
   submitFeedback.mockRejectedValueOnce(new TypeError('network'));
   await user.click(send);
   expect(submitFeedback.mock.lastCall[0].description).toBe('First draft with details');
-  await user.click(screen.getByRole('button', { name: 'Cancel' }));
+  await user.click(screen.getByRole('button', { name: 'Close feedback' }));
   await user.click(entry);
   expect(screen.getByRole('textbox', { name: 'Description' })).toHaveValue('');
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
@@ -158,6 +158,12 @@ describe.runIf(import.meta.env.MODE === 'phone')('feedback dialog layout', () =>
     await page.viewport(width, height);
     startSession({ access: 'demo-access', refresh: 'demo-refresh' });
     renderWithProviders(<AppNavigationDrawer open setOpen={vi.fn()} />);
+    const close = screen.getByRole('button', { name: 'close navigation' });
+    const brand = screen.getByText('MacroMapper');
+    expect(brand.getBoundingClientRect().right).toBeLessThanOrEqual(
+      close.getBoundingClientRect().left,
+    );
+    expect(close.getBoundingClientRect().right).toBeLessThanOrEqual(width);
     const trigger = await screen.findByRole('button', { name: 'Send feedback' });
     await browserUser.click(trigger);
     const dialog = await screen.findByRole('dialog', { name: 'Send feedback' });

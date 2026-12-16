@@ -33,6 +33,7 @@ export default function ForgotPassword({ showSnackbar }) {
   return (
     <AuthForm
       title="Reset your password"
+      titleSize="clamp(1.25rem, 6.5vw, 2.125rem)"
       onSubmit={handleSubmit}
       isSubmitting={isSubmitting}
       submitLabel={isSubmitting ? 'Sending…' : 'Send reset link'}

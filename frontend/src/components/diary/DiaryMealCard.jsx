@@ -166,13 +166,10 @@ export default function DiaryMealCard({
   return (
     <Paper
       component="article"
-      elevation={0}
+      variant="outlined"
       sx={{
         containerType: 'inline-size',
         p: compact ? 0 : 2,
-        bgcolor: 'var(--surface-background)',
-        border: '1px solid var(--atlas-border)',
-        borderRadius: 'var(--atlas-radius-surface)',
       }}
     >
       <Box sx={compact ? { px: 1.75, pb: 1.5 } : undefined}>
@@ -326,18 +323,17 @@ export default function DiaryMealCard({
               }}
             >
               {!compact && (
-                <Box
+                <Paper
+                  variant="outlined"
                   sx={{
                     containerType: 'inline-size',
                     minWidth: 0,
                     p: 1,
-                    border: '1px solid var(--atlas-border)',
-                    borderRadius: 'var(--atlas-radius-surface)',
                     '& > dl': { mt: 1, pt: 1 },
                   }}
                 >
                   {nutritionSummary}
-                </Box>
+                </Paper>
               )}
             </MealNutritionBreakdown>
           </Box>

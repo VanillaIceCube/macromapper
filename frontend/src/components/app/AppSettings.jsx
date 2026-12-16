@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, Typography } from '@mui/material';
+import ErrorOutline from '@mui/icons-material/ErrorOutlineRounded';
+import InfoOutlined from '@mui/icons-material/InfoOutlined';
+import { Button, CircularProgress, Stack, Typography } from '@mui/material';
 import { fetchSettings } from '../../services/settings/settingsApiClient';
 
 const messages = {
@@ -31,17 +33,26 @@ export default function AppSettings() {
     setStatus('loading');
   }
 
+  const failed = status === 'error';
   return (
-    <>
+    <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', minHeight: 48 }}>
+      {status === 'loading' && <CircularProgress size={18} aria-hidden="true" />}
+      {status === 'ready' && <InfoOutlined fontSize="small" />}
+      {failed && <ErrorOutline fontSize="small" sx={{ color: 'var(--atlas-persimmon-dark)' }} />}
       <Typography
         ref={messageRef}
         tabIndex={-1}
-        role={status === 'error' ? 'alert' : 'status'}
+        sx={{ flex: 1 }}
+        role={failed ? 'alert' : 'status'}
         variant="body2"
       >
         {messages[status]}
       </Typography>
-      {status === 'error' && <Button onClick={retry}>Retry</Button>}
-    </>
+      {failed && (
+        <Button onClick={retry} sx={{ px: 0, minWidth: 44 }}>
+          Retry
+        </Button>
+      )}
+    </Stack>
   );
 }
