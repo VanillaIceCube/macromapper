@@ -29,7 +29,7 @@ import styles from './FeedbackEntry.module.css';
 
 const descriptionLimit = 2000;
 const counterThreshold = 1500;
-
+const feedbackTypes = { general: 'General', bug: 'Bug', feature: 'Feature' };
 const emptyDraft = { kind: 'general', description: '' };
 
 export default function FeedbackEntry({ lastIssue, onPosted }) {
@@ -73,11 +73,7 @@ export default function FeedbackEntry({ lastIssue, onPosted }) {
     }
     setSubmission({ status: 'sending' });
     try {
-      const issueUrl = await submitFeedback({
-        kind,
-        description,
-        repository,
-      });
+      const issueUrl = await submitFeedback({ kind, description, repository });
       if (!isCurrentSession()) return;
       setOpen(false);
       onPosted?.(issueUrl);
@@ -149,19 +145,17 @@ export default function FeedbackEntry({ lastIssue, onPosted }) {
           <DialogContent className={styles.content}>
             <Stack spacing={2}>
               <Box role="group" aria-label="Feedback type" className={styles.kinds}>
-                {Object.entries({ general: 'General', bug: 'Bug', feature: 'Feature' }).map(
-                  ([value, label]) => (
-                    <Button
-                      key={value}
-                      type="button"
-                      aria-pressed={kind === value}
-                      disabled={sending}
-                      onClick={() => updateDraft({ ...draft, kind: value })}
-                    >
-                      {label}
-                    </Button>
-                  ),
-                )}
+                {Object.entries(feedbackTypes).map(([value, label]) => (
+                  <Button
+                    key={value}
+                    type="button"
+                    aria-pressed={kind === value}
+                    disabled={sending}
+                    onClick={() => updateDraft({ ...draft, kind: value })}
+                  >
+                    {label}
+                  </Button>
+                ))}
               </Box>
               <TextField
                 label="Description"

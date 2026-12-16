@@ -33,30 +33,33 @@ test('validates a keyboard-opened form and keeps the draft after a network error
   const description = dialog.getByRole('textbox', { name: 'Description' });
   expect(description.labels[0].textContent.trim()).toBe('Description');
   expect(description).toBeRequired();
-  await user.type(description, 'The confirmation disappears too quickly.');
+  const report = {
+    kind: 'bug',
+    description: 'The confirmation disappears too quickly.',
+    repository: 'VanillaIceCube/macromapper',
+  };
+  await user.type(description, report.description);
   const types = within(dialog.getByRole('group', { name: 'Feedback type' }));
   expect(types.getByRole('button', { name: 'General', pressed: true })).toBeVisible();
   await user.click(types.getByRole('button', { name: 'Bug' }));
   expect(types.getByRole('button', { name: 'Bug', pressed: true })).toBeVisible();
-  let rejectRequest;
-  submitFeedback.mockImplementationOnce(
-    () =>
-      new Promise((_, reject) => {
-        rejectRequest = reject;
-      }),
-  );
+
+  const pending = Promise.withResolvers();
+  submitFeedback.mockReturnValueOnce(pending.promise);
   await user.click(send);
   expect(send).toBeDisabled();
   expect(types.getByRole('button', { name: 'Bug' })).toBeDisabled();
   fireEvent.submit(send.form);
   expect(submitFeedback).toHaveBeenCalledTimes(1);
-  expect(submitFeedback.mock.calls[0][0].kind).toBe('bug');
-  await act(async () => rejectRequest(new TypeError('network')));
-  expect(dialog.getByRole('alert').textContent).toContain('Check GitHub before posting again');
-  expect(description).toHaveValue('The confirmation disappears too quickly.');
+  expect(submitFeedback).toHaveBeenCalledWith(report);
+
+  pending.reject(new TypeError('network'));
+  expect(await dialog.findByRole('alert')).toHaveTextContent('Check GitHub before posting again');
+  expect(description).toHaveValue(report.description);
+
   submitFeedback.mockResolvedValueOnce('https://github.com/VanillaIceCube/macromapper/issues/42');
   await user.click(send);
-  expect(submitFeedback.mock.calls[1][0]).toEqual(submitFeedback.mock.calls[0][0]);
+  expect(submitFeedback).toHaveBeenNthCalledWith(2, report);
   const link = await screen.findByRole('link', { name: 'View issue' });
   expect(link).toHaveAttribute('href', expect.stringContaining('/issues/42'));
   expect(screen.getByRole('alert')).toHaveTextContent('Feedback posted.');
