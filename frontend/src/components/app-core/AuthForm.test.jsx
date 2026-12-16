@@ -1,6 +1,6 @@
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import AuthForm, { AuthLink } from './AuthForm';
+import AuthForm, { AuthField, AuthLink } from './AuthForm';
 import { renderWithProviders } from '../../test-helpers/utils';
 
 describe('AuthForm', () => {
@@ -34,12 +34,13 @@ describe('AuthForm', () => {
         submitLabel="Send reset link"
         footer={<AuthLink to="/login">Back to sign in</AuthLink>}
       >
-        <label htmlFor="recovery-email">Email</label>
-        <input id="recovery-email" name="email" type="email" required />
+        <AuthField label="Email" name="email" type="email" required />
       </AuthForm>,
     );
 
-    expect(screen.getByRole('form', { name: 'Recover access' })).toBeVisible();
+    expect(screen.getByRole('main')).toContainElement(
+      screen.getByRole('form', { name: 'Recover access' }),
+    );
     expect(screen.getByRole('link', { name: 'Back to sign in' })).toHaveAttribute('href', '/login');
     await user.tab();
     expect(screen.getByRole('textbox', { name: 'Email' })).toHaveFocus();

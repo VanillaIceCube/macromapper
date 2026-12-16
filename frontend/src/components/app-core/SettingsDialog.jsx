@@ -49,7 +49,7 @@ export default function SettingsDialog({
       onTransitionExited={onTransitionExited}
       maxWidth={false}
       aria-labelledby={titleId}
-      slotProps={{ paper: { className: styles.paper } }}
+      slotProps={{ paper: { className: `app-dialog ${styles.paper}` } }}
     >
       <header className={styles.header}>
         {isSubpage ? (

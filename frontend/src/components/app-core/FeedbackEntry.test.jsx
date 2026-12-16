@@ -34,14 +34,10 @@ test('validates a keyboard-opened form and keeps the draft after a network error
   expect(description.labels[0].textContent.trim()).toBe('Description');
   expect(description).toBeRequired();
   await user.type(description, 'The confirmation disappears too quickly.');
-  await user.click(dialog.getByRole('combobox', { name: 'Feedback Type' }));
-  const choices = within(screen.getByRole('listbox', { name: 'Feedback Type' }));
-  expect(choices.getAllByRole('option').map((option) => option.textContent)).toEqual([
-    'General Feedback',
-    'Bug Report',
-    'Feature Request',
-  ]);
-  await user.click(choices.getByRole('option', { name: 'Bug Report' }));
+  const types = within(dialog.getByRole('group', { name: 'Feedback type' }));
+  expect(types.getByRole('button', { name: 'General', pressed: true })).toBeVisible();
+  await user.click(types.getByRole('button', { name: 'Bug' }));
+  expect(types.getByRole('button', { name: 'Bug', pressed: true })).toBeVisible();
   let rejectRequest;
   submitFeedback.mockImplementationOnce(
     () =>
@@ -51,6 +47,7 @@ test('validates a keyboard-opened form and keeps the draft after a network error
   );
   await user.click(send);
   expect(send).toBeDisabled();
+  expect(types.getByRole('button', { name: 'Bug' })).toBeDisabled();
   fireEvent.submit(send.form);
   expect(submitFeedback).toHaveBeenCalledTimes(1);
   expect(submitFeedback.mock.calls[0][0].kind).toBe('bug');
@@ -173,6 +170,13 @@ describe.runIf(import.meta.env.MODE === 'phone')('feedback dialog layout', () =>
     expect(bounds.top).toBeGreaterThan(0);
     expect(Math.abs(bounds.left - rightGap)).toBeLessThanOrEqual(1);
     expect(Math.abs(bounds.top - bottomGap)).toBeLessThanOrEqual(1);
+
+    const types = within(screen.getByRole('group', { name: 'Feedback type' }));
+    const feature = types.getByRole('button', { name: 'Feature' });
+    await browserUser.click(feature);
+    await expect.element(feature).toHaveAttribute('aria-pressed', 'true');
+    expect(types.getAllByRole('button', { pressed: true })).toHaveLength(1);
+    expect(feature.getBoundingClientRect().right).toBeLessThanOrEqual(bounds.right);
 
     await browserUser.click(screen.getByRole('button', { name: 'Close feedback' }));
     await expect.element(dialog).not.toBeInTheDocument();

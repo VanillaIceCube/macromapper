@@ -116,7 +116,12 @@ const appTheme = createTheme({
         '*, *::before, *::after': { boxSizing: 'border-box' },
         'img, svg': { display: 'block', maxWidth: '100%' },
         code: { fontFamily: 'source-code-pro, Menlo, Monaco, Consolas, monospace' },
-        '#root': { minHeight: '100vh' },
+        '#root': { minHeight: '100dvh' },
+        'a:focus-visible, button:focus-visible, .MuiButtonBase-root.Mui-focusVisible': {
+          outline: '2px solid ' + themeTokens.forestDark,
+          outlineOffset: 2,
+          boxShadow: '0 0 0 2px ' + themeTokens.surfaceBackground,
+        },
         '.numeric-data': { fontVariantNumeric: 'tabular-nums lining-nums' },
         '.atlas-contours': {
           position: 'relative',
@@ -170,6 +175,27 @@ const appTheme = createTheme({
         },
       },
     },
+    MuiDialog: {
+      styleOverrides: {
+        paper: {
+          '&.app-dialog': {
+            border: '1px solid var(--atlas-border-strong)',
+            borderRadius: themeTokens.radiusProminent,
+            boxShadow: '0 3px 0 rgb(0 0 0 / 12%), 0 8px 22px rgb(0 0 0 / 16%)',
+            '--rule': 'var(--atlas-border)',
+            '--inset': 'var(--atlas-mineral-soft)',
+            '--gutter': 'clamp(12px, 3.8vw, 22px)',
+            boxSizing: 'border-box',
+            width: 'min(500px, calc(100% - 24px))',
+            maxWidth: 'none',
+            maxHeight: 'calc(100dvh - 24px)',
+            margin: 12,
+            backgroundColor: 'var(--surface-background)',
+            color: 'var(--surface-text)',
+          },
+        },
+      },
+    },
     MuiButton: {
       defaultProps: { disableElevation: true },
       styleOverrides: {
@@ -188,10 +214,6 @@ const appTheme = createTheme({
         root: {
           minWidth: 44,
           minHeight: 44,
-          '&:focus-visible': {
-            outline: `3px solid ${alpha(themeTokens.persimmon, 0.45)}`,
-            outlineOffset: 2,
-          },
         },
       },
     },

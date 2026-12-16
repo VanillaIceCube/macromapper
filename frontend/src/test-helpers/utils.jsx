@@ -17,13 +17,15 @@ const testTheme = createTheme(appTheme, {
 });
 
 export function renderWithProviders(ui, { routeEntries = ['/'], ...renderOptions } = {}) {
-  return render(
-    <ThemeProvider theme={testTheme}>
-      <CssBaseline />
-      <SnackbarProvider>
-        <MemoryRouter initialEntries={routeEntries}>{ui}</MemoryRouter>
-      </SnackbarProvider>
-    </ThemeProvider>,
-    renderOptions,
-  );
+  function Providers({ children }) {
+    return (
+      <ThemeProvider theme={testTheme}>
+        <CssBaseline />
+        <SnackbarProvider>
+          <MemoryRouter initialEntries={routeEntries}>{children}</MemoryRouter>
+        </SnackbarProvider>
+      </ThemeProvider>
+    );
+  }
+  return render(ui, { wrapper: Providers, ...renderOptions });
 }
