@@ -1,11 +1,10 @@
-import { TextField } from '@mui/material';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { register } from '../../services/authentication/authApiClient';
 import { formatAuthErrorMessage } from '../../services/http/apiResponse';
 import { startSession } from '../../services/authentication/sessionState';
 import { useSessionGuard } from '../../hooks/authentication/useSession';
-import AuthForm, { AuthLink } from '../../components/app-core/AuthForm';
+import AuthForm, { AuthField, AuthLink } from '../../components/app-core/AuthForm';
 
 export default function Register({ showSnackbar }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -53,31 +52,27 @@ export default function Register({ showSnackbar }) {
         </>
       }
     >
-      <TextField
-        fullWidth
+      <AuthField
         label="Email"
         type="email"
         autoComplete="email"
         value={email}
         onChange={(event) => setEmail(event.target.value)}
       />
-      <TextField
-        fullWidth
+      <AuthField
         label="Username (optional)"
         autoComplete="username"
         value={username}
         onChange={(event) => setUsername(event.target.value)}
       />
-      <TextField
-        fullWidth
+      <AuthField
         label="Password"
         type="password"
         autoComplete="new-password"
         value={password}
         onChange={(event) => setPassword(event.target.value)}
       />
-      <TextField
-        fullWidth
+      <AuthField
         label="Confirm password"
         type="password"
         autoComplete="new-password"

@@ -29,6 +29,8 @@ Pages and components import calculations from the public `index.js` of each doma
 
 Show progress and actionable errors inline with [RequestStatus](src/components/app-core/RequestStatus.jsx). Keep the failed item visible and retry the action the user chose. Use [useSnackbar](src/components/app-core/AppSnackbar.jsx) for brief confirmations after success. Repeating an action restarts the timer. Check the current session before showing an asynchronous result.
 
+Use [AuthField](src/components/app-core/AuthForm.jsx) for sign-in, registration and password recovery. Feedback uses three buttons with a single selected type. Settings and feedback share the `app-dialog` paper styles in the theme. Render the `snackbar` from `useSnackbarState()` inside dialogs that stay open so the Close button remains reachable by keyboard.
+
 The signed-in drawer includes an explicitly public GitHub feedback form when enabled. See the [configuration and staff review guide](../docs/FEEDBACK.md).
 
 Use Node.js 24.15+ within 24.x or Node.js 26.x, matching `package.json`.
