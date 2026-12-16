@@ -8,7 +8,7 @@ export default function RequestStatus({
 }) {
   if (!error) {
     return (
-      <Stack direction="row" spacing={1.5} alignItems="center" role="status" sx={{ py: 1.5 }}>
+      <Stack direction="row" spacing={1.5} role="status" sx={{ alignItems: 'center', py: 1.5 }}>
         <CircularProgress size={18} aria-hidden="true" />
         <Typography variant="body2">{children}</Typography>
       </Stack>

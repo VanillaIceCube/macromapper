@@ -19,15 +19,13 @@ export function NutritionCards({ values, ariaLabel }) {
       {PRIMARY_NUTRIENT_FIELDS.map(({ key, label, unit, color }) => (
         <Paper
           key={key}
-          elevation={0}
+          variant="outlined"
           sx={{
             minWidth: 0,
             minHeight: 58,
             height: '100%',
             p: 0.75,
-            border: '1px solid var(--atlas-border)',
             borderTop: `2px solid ${color}`,
-            bgcolor: 'var(--surface-background)',
             display: 'flex',
             flexDirection: 'column',
             justifyContent: 'center',

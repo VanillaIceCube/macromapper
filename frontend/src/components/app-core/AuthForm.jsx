@@ -18,6 +18,7 @@ export function AuthLink({ to, children }) {
 export default function AuthForm({
   title,
   hideTitle = false,
+  titleSize,
   onSubmit,
   isSubmitting,
   submitLabel,
@@ -55,7 +56,6 @@ export default function AuthForm({
         elevation={0}
         sx={{
           p: { xs: 3, sm: 4 },
-          pb: { xs: 3, sm: 4 },
           width: '100%',
           maxWidth: 520,
           border: '1px solid var(--atlas-border-strong)',
@@ -65,7 +65,7 @@ export default function AuthForm({
         <Typography
           component="h1"
           variant="h4"
-          sx={hideTitle ? visuallyHidden : { mb: 2, color: 'var(--surface-text)' }}
+          sx={hideTitle ? visuallyHidden : { mb: 2, fontSize: titleSize }}
         >
           {title}
         </Typography>

@@ -128,19 +128,18 @@ export default function FeedbackEntry({ lastIssue, onPosted }) {
         aria-labelledby="feedback-title"
         slotProps={{ paper: { className: `app-dialog ${styles.paper}` } }}
       >
-        <Box className={styles.header}>
-          <DialogTitle className={styles.title} id="feedback-title">
-            Send feedback
-          </DialogTitle>
+        <header>
+          <ChatBubbleIcon fontSize="small" />
+          <DialogTitle id="feedback-title">Send feedback</DialogTitle>
           <IconButton
-            className={styles.closeButton}
+            color="inherit"
             aria-label="Close feedback"
             onClick={close}
             disabled={sending}
           >
-            <CloseIcon />
+            <CloseIcon fontSize="small" />
           </IconButton>
-        </Box>
+        </header>
         <Box component="form" className={styles.form} onSubmit={send} noValidate>
           <DialogContent className={styles.content}>
             <Stack spacing={2}>
@@ -202,14 +201,11 @@ export default function FeedbackEntry({ lastIssue, onPosted }) {
             </Stack>
           </DialogContent>
           <DialogActions className={styles.actions}>
-            <Button onClick={close} disabled={sending}>
-              Cancel
-            </Button>
             <Button
               aria-describedby="feedback-destination"
               type="submit"
               variant="contained"
-              disableElevation
+              fullWidth
               disabled={sending}
             >
               {sending ? 'Posting…' : 'Post feedback'}

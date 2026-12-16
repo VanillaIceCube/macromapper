@@ -25,14 +25,6 @@ export default function AppNavigationDrawer({ open, setOpen, onOpenSettings, dra
   const { pathname } = useLocation();
   const isDiary = pathname === '/' || Boolean(matchPath('/diary', pathname));
 
-  const navigationItemStyles = (active) => ({
-    color: active ? 'var(--atlas-forest-dark)' : 'var(--surface-text)',
-    bgcolor: active ? 'var(--atlas-forest-soft)' : 'transparent',
-    borderRadius: 'var(--atlas-radius-surface)',
-    border: active ? '1px solid rgba(46, 107, 79, 0.2)' : '1px solid transparent',
-    '&:hover': { bgcolor: active ? 'var(--atlas-forest-soft)' : 'var(--atlas-mineral-soft)' },
-  });
-
   return (
     <GestureDrawer
       gestureRef={drawerGestureRef}
@@ -53,77 +45,65 @@ export default function AppNavigationDrawer({ open, setOpen, onOpenSettings, dra
           borderBottomLeftRadius: 'var(--atlas-radius-prominent)',
           boxShadow: '-18px 0 50px rgba(23, 50, 77, 0.12)',
         },
-        '& .MuiListItemText-primary': { fontWeight: 'bold' },
       }}
     >
       <Box
         sx={{
-          width: { xs: 280, sm: 320 },
+          width: 'min(340px, calc(100vw - 32px))',
           height: '100%',
-          minHeight: 0,
+          px: 1.75,
+          pt: 0.75,
           display: 'flex',
           flexDirection: 'column',
+          '& .MuiListItemButton-root': {
+            width: '100%',
+            minHeight: 50,
+            px: 1.5,
+            borderRadius: 'var(--atlas-radius-surface)',
+            '&:hover': { bgcolor: 'var(--page-background)' },
+            '&.Mui-selected, &.Mui-selected:hover': {
+              color: 'var(--atlas-forest)',
+              bgcolor: 'var(--atlas-forest-soft)',
+            },
+          },
+          '& .MuiListItemIcon-root': { minWidth: 34, color: 'inherit' },
+          '& .MuiListItemText-primary': { typography: 'body2', fontWeight: 700 },
         }}
         component="nav"
         aria-label="Main navigation"
       >
         <Box sx={{ flex: 1, overflowY: 'auto' }}>
-          <Stack
-            direction="row"
-            sx={{
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              p: 2,
-            }}
-          >
-            <Stack
-              direction="row"
-              spacing={1.25}
-              sx={{
-                alignItems: 'center',
-              }}
+          <Stack direction="row" spacing={1} sx={{ minHeight: 62, alignItems: 'center' }}>
+            <Box
+              component="img"
+              src={`${import.meta.env.BASE_URL}macromapper-mark.png`}
+              alt=""
+              sx={{ width: 30, height: 30 }}
+            />
+            <Typography
+              variant="h5"
+              sx={{ flex: 1, fontSize: 'clamp(1.125rem, 5.75vw, 1.4375rem)' }}
             >
-              <Box
-                component="img"
-                src={`${import.meta.env.BASE_URL}macromapper-mark.png`}
-                alt=""
-                sx={{ width: 34, height: 34 }}
-              />
-              <Typography
-                variant="h5"
-                sx={{
-                  fontWeight: 650,
-                  color: 'var(--surface-text)',
-                  transform: 'translateY(0.1em)',
-                }}
-              >
-                MacroMapper
-              </Typography>
-            </Stack>
+              MacroMapper
+            </Typography>
             <IconButton
               aria-label="close navigation"
               onClick={() => setOpen(false)}
-              sx={{ color: 'var(--surface-text)' }}
+              color="inherit"
             >
-              <CloseIcon />
+              <CloseIcon fontSize="small" />
             </IconButton>
           </Stack>
-          <Divider sx={{ mx: 2 }} />
-          <List sx={{ px: 1.5, pt: 2 }}>
+          <Divider />
+          <List sx={{ pt: 1.75 }}>
             <ListItemButton
               component={Link}
               to="/diary"
               onClick={() => setOpen(false)}
               selected={isDiary}
               aria-current={isDiary ? 'page' : undefined}
-              sx={navigationItemStyles(isDiary)}
             >
-              <ListItemIcon
-                sx={{
-                  color: isDiary ? 'var(--atlas-forest)' : 'var(--muted-text)',
-                  minWidth: 38,
-                }}
-              >
+              <ListItemIcon>
                 <RestaurantMenuIcon fontSize="small" />
               </ListItemIcon>
               <ListItemText primary="Meal Diary" />

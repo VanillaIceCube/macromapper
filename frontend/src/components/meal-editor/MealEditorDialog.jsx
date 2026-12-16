@@ -45,6 +45,7 @@ import {
   undoMealItemRemoval,
 } from '../../domain/meal-item';
 import { randomMealEstimateExample } from '../../mealEstimateExamples';
+import AppSnackbar, { useSnackbarState } from '../app-core/AppSnackbar';
 import Calendar from '../app-core/Calendar';
 import MealItemEditorList from './MealItemEditorList';
 import MacroBalance from '../nutrition/MacroBalance';
@@ -72,6 +73,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
   const draftTabRef = useRef(null);
   const draftPaneRef = useRef(null);
   const undoButtonRef = useRef(null);
+  const { showSnackbar, hideSnackbar, snackbar } = useSnackbarState();
   const { version: sessionVersion } = useSession();
   const isCurrentSession = useSessionGuard();
   const [estimateDescription, setEstimateDescription] = useState('');
@@ -101,6 +103,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
   const [baselineFingerprint, setBaselineFingerprint] = useState('');
 
   useEffect(() => {
+    hideSnackbar();
     if (!open) return;
     const initialName = meal?.name ?? '';
     const initialNotes = meal?.notes ?? '';
@@ -135,7 +138,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
     if (launchMode === 'estimate' && !meal) {
       setEstimatePlaceholder(randomMealEstimateExample());
     }
-  }, [date, launchMode, meal, open, sessionVersion]);
+  }, [date, hideSnackbar, launchMode, meal, open, sessionVersion]);
 
   useEffect(() => {
     if (lastRemoval && !lastRemoval.trigger?.isConnected) {
@@ -190,10 +193,8 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
     if (lastRemoval?.catalogId != null && String(lastRemoval.catalogId) === String(food.id)) {
       setLastRemoval(null);
     }
-    setDraftItems((current) => {
-      if (current.some((item) => String(item.food_item_id) === String(food.id))) return current;
-      return [...current, catalogFoodToMealItem(food)];
-    });
+    setDraftItems((current) => [...current, catalogFoodToMealItem(food)]);
+    showSnackbar('success', `${food.name} added to meal.`);
   };
 
   const editPortion = (edit, commit = false) => {
@@ -206,6 +207,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
   };
 
   const removeItem = (item) => {
+    hideSnackbar();
     const after = removeMealItemFromTree(draftItems, item.key);
     const catalogId = draftItems.find((root) => root.key === item.key)?.food_item_id;
     const trigger = document.activeElement?.closest('button');
@@ -217,6 +219,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
     const { item, before, after, trigger } = lastRemoval;
     setDraftItems((current) => undoMealItemRemoval(current, before, after));
     setLastRemoval(null);
+    showSnackbar('success', `${item.name} restored.`);
     requestAnimationFrame(() => {
       const pane = draftPaneRef.current;
       if (!pane) return;
@@ -279,6 +282,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
         setProposalId(updatedProposal.id);
       }
       if (result.applied) {
+        hideSnackbar();
         setName(updatedProposal.name);
         if (updatedProposal.notes !== undefined) setNotes(updatedProposal.notes || '');
         if (updatedProposal.entry_date) setEntryDate(updatedProposal.entry_date);
@@ -320,6 +324,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
 
   const save = async () => {
     if (!isCurrentSession()) return;
+    hideSnackbar();
     if (!entryDate || !items.length) {
       if (!entryDate) setDateNotesOpen(true);
       setError('Choose a date and add at least one food.');
@@ -626,15 +631,19 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
             </div>
           )}
         </DialogContent>
+        {snackbar}
         {lastRemoval && (
-          <div className={styles.mealRemovalNotice}>
-            <Typography component="span" variant="body2" role="status">
-              {lastRemoval.item.name} removed
-            </Typography>
-            <Button ref={undoButtonRef} size="small" onClick={undoRemoval} disabled={busy}>
-              Undo
-            </Button>
-          </div>
+          <AppSnackbar
+            open
+            severity="info"
+            duration={null}
+            message={`${lastRemoval.item.name} removed.`}
+            action={
+              <Button ref={undoButtonRef} size="small" onClick={undoRemoval} disabled={busy}>
+                Undo
+              </Button>
+            }
+          />
         )}
         {error && (
           <Alert severity="error" sx={{ mx: 2, my: 0.5 }}>
