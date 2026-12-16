@@ -1,3 +1,4 @@
+import RequestStatus from '../../components/app-core/RequestStatus';
 import useSession, { useSessionGuard } from '../../hooks/authentication/useSession';
 import AddIcon from '@mui/icons-material/Add';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
@@ -75,7 +76,9 @@ export default function DiaryPage({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [mealEditor, setMealEditor] = useState({ open: false, meal: null, launchMode: 'add' });
-  const [pendingDelete, setPendingDelete] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const [deleteDialog, setDeleteDialog] = useState({ open: false, meal: null });
   const dateControlRef = useRef(null);
   const selectedDateRef = useRef(date);
   const requestRef = useRef(null);
@@ -122,7 +125,7 @@ export default function DiaryPage({
   const refreshDiary = () => loadDiary({ keepContent: true });
   const { gestureRef, ...pull } = usePageGestures({
     active: isSignedIn,
-    enabled: gesturesEnabled && !mealEditor.open && !pendingDelete,
+    enabled: gesturesEnabled && !mealEditor.open && !deleteDialog.open,
     refreshEnabled: !loading,
     onOpenDrawer,
     drawerGestureRef,
@@ -146,21 +149,27 @@ export default function DiaryPage({
     calories: nutrients.calories == null ? null : Math.max(nutrients.calories, 0),
   }));
 
-  const removeMeal = async () => {
-    if (!isCurrentSession()) return;
+  function cancelDelete() {
+    if (deleting) return;
+    setDeleteDialog((current) => ({ ...current, open: false }));
+  }
+
+  async function removeMeal() {
+    if (!deleteDialog.open || deleting || !isCurrentSession()) return;
+    setDeleting(true);
+    setDeleteError('');
     try {
-      await deleteMeal(pendingDelete.id);
+      await deleteMeal(deleteDialog.meal.id);
       if (!isCurrentSession()) return;
-      setPendingDelete(null);
+      setDeleteDialog((current) => ({ ...current, open: false }));
       showSnackbar('success', 'Meal deleted.');
       await loadDiary();
     } catch (error) {
-      if (isCurrentSession()) {
-        setPendingDelete(null);
-        setError(error.message);
-      }
+      if (isCurrentSession()) setDeleteError(error.message || 'Could not delete this meal.');
+    } finally {
+      if (isCurrentSession()) setDeleting(false);
     }
-  };
+  }
 
   const dateParts = diaryDateParts(date);
   const isToday = date === localDate();
@@ -466,7 +475,10 @@ export default function DiaryPage({
                     onEdit={(selectedMeal) =>
                       setMealEditor({ open: true, meal: selectedMeal, launchMode: 'edit' })
                     }
-                    onDelete={setPendingDelete}
+                    onDelete={(meal) => {
+                      setDeleteError('');
+                      setDeleteDialog({ open: true, meal });
+                    }}
                   />
                 ))}
               </Stack>
@@ -488,8 +500,8 @@ export default function DiaryPage({
         />
 
         <Dialog
-          open={Boolean(pendingDelete)}
-          onClose={() => setPendingDelete(null)}
+          open={deleteDialog.open}
+          onClose={cancelDelete}
           aria-describedby="delete-meal-description"
           sx={{
             '& .MuiDialog-paper': {
@@ -498,17 +510,20 @@ export default function DiaryPage({
             },
           }}
         >
-          <DialogTitle>Delete {pendingDelete?.name}?</DialogTitle>
+          <DialogTitle>Delete {deleteDialog.meal?.name}?</DialogTitle>
           <DialogContent>
-            <Typography id="delete-meal-description">
+            <Typography id="delete-meal-description" sx={{ mb: deleteError ? 2 : 0 }}>
               This removes the meal from {dateParts.weekday}, {dateParts.date}. This cannot be
               undone.
             </Typography>
+            {deleteError && <RequestStatus error>{deleteError}</RequestStatus>}
           </DialogContent>
           <DialogActions>
-            <Button onClick={() => setPendingDelete(null)}>Cancel</Button>
-            <Button color="error" variant="contained" onClick={removeMeal}>
-              Delete meal
+            <Button onClick={cancelDelete} disabled={deleting}>
+              Cancel
+            </Button>
+            <Button color="error" variant="contained" disabled={deleting} onClick={removeMeal}>
+              {deleting ? 'Deleting…' : deleteError ? 'Retry' : 'Delete meal'}
             </Button>
           </DialogActions>
         </Dialog>

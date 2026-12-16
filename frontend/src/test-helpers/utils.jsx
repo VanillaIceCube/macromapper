@@ -1,3 +1,4 @@
+import { SnackbarProvider } from '../components/app-core/AppSnackbar';
 import { render } from '@testing-library/react';
 import CssBaseline from '@mui/material/CssBaseline';
 import { createTheme, ThemeProvider } from '@mui/material/styles';
@@ -19,7 +20,9 @@ export function renderWithProviders(ui, { routeEntries = ['/'], ...renderOptions
   return render(
     <ThemeProvider theme={testTheme}>
       <CssBaseline />
-      <MemoryRouter initialEntries={routeEntries}>{ui}</MemoryRouter>
+      <SnackbarProvider>
+        <MemoryRouter initialEntries={routeEntries}>{ui}</MemoryRouter>
+      </SnackbarProvider>
     </ThemeProvider>,
     renderOptions,
   );

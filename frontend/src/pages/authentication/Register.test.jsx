@@ -29,8 +29,8 @@ describe('Register', () => {
     await userEvent.type(screen.getByLabelText('Email'), 'mapper@example.com');
     await userEvent.type(screen.getByLabelText('Username (optional)'), 'mapper');
     await userEvent.type(screen.getByLabelText('Password'), 'secret');
-    await userEvent.type(screen.getByLabelText('Confirm Password'), 'secret');
-    await userEvent.click(screen.getByRole('button', { name: 'Register' }));
+    await userEvent.type(screen.getByLabelText('Confirm password'), 'secret');
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
     await waitFor(() => expect(sessionStorage.getItem('accessToken')).toBe('access-token'));
     expect(register).toHaveBeenCalledWith({
@@ -47,8 +47,8 @@ describe('Register', () => {
     });
 
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'one' } });
-    fireEvent.change(screen.getByLabelText('Confirm Password'), { target: { value: 'two' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Register' }));
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'two' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
 
     expect(register).not.toHaveBeenCalled();
     expect(showSnackbar).toHaveBeenCalledWith('error', 'Passwords do not match.');
@@ -65,14 +65,16 @@ describe('Register', () => {
     renderWithProviders(<Register showSnackbar={showSnackbar} />, { routeEntries: ['/register'] });
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'mapper@example.com' } });
     fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'secret' } });
-    fireEvent.change(screen.getByLabelText('Confirm Password'), { target: { value: 'secret' } });
-    await userEvent.click(screen.getByRole('button', { name: 'Register' }));
-    const pendingButton = screen.getByRole('button', { name: 'Registering...' });
+    fireEvent.change(screen.getByLabelText('Confirm password'), { target: { value: 'secret' } });
+    await userEvent.click(screen.getByRole('button', { name: 'Create account' }));
+    const pendingButton = screen.getByRole('button', { name: 'Creating account…' });
     expect(pendingButton).toBeDisabled();
     fireEvent.click(pendingButton);
     expect(register).toHaveBeenCalledTimes(1);
     rejectRequest(new Error('Validation failed.'));
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Register' })).toBeEnabled());
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Create account' })).toBeEnabled(),
+    );
     expect(showSnackbar).toHaveBeenCalledWith('error', 'Validation failed.');
     consoleError.mockRestore();
   });

@@ -229,7 +229,7 @@ describe('connectionsClient with JWT recovery', () => {
       replace: true,
     });
     expect(JSON.parse(sessionStorage.getItem('pendingSnackbar')).message).toBe(
-      'Your session expired. Please log in again.',
+      'Your session expired. Please sign in again.',
     );
   });
 

@@ -39,7 +39,10 @@ export default function AuthForm({
           alt=""
           sx={{ width: 64, height: 64 }}
         />
-        <Typography variant="h3" sx={{ fontWeight: 650, color: 'var(--surface-text)' }}>
+        <Typography
+          variant="h3"
+          sx={{ fontSize: 'min(3rem, 12vw)', fontWeight: 650, color: 'var(--surface-text)' }}
+        >
           MacroMapper
         </Typography>
       </Stack>

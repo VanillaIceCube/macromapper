@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderWithProviders } from '../../test-helpers/utils';
@@ -19,7 +20,7 @@ test('validates a keyboard-opened form and keeps the draft after a network error
   act(() => entry.focus());
   await user.keyboard('{Enter}');
   const dialog = within(screen.getByRole('dialog'));
-  const send = dialog.getByRole('button', { name: 'Post Feedback' });
+  const send = dialog.getByRole('button', { name: 'Post feedback' });
   expect(send).toHaveAccessibleDescription(
     /Your feedback will be posted publicly on GitHub Issues/,
   );
@@ -59,9 +60,41 @@ test('validates a keyboard-opened form and keeps the draft after a network error
   submitFeedback.mockResolvedValueOnce('https://github.com/VanillaIceCube/macromapper/issues/42');
   await user.click(send);
   expect(submitFeedback.mock.calls[1][0]).toEqual(submitFeedback.mock.calls[0][0]);
-  expect(dialog.getByRole('status').textContent).toContain('Feedback posted');
-  await user.click(dialog.getByRole('button', { name: 'Done' }));
+  const link = await screen.findByRole('link', { name: 'View issue' });
+  expect(link).toHaveAttribute('href', expect.stringContaining('/issues/42'));
+  expect(screen.getByRole('alert')).toHaveTextContent('Feedback posted.');
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   expect(entry).toHaveFocus();
+});
+
+function Drawer() {
+  const [open, setOpen] = useState(true);
+  return (
+    <>
+      <button onClick={() => setOpen(true)}>Open drawer</button>
+      <AppNavigationDrawer open={open} setOpen={setOpen} />
+    </>
+  );
+}
+
+test('the most recent issue remains available when reopening feedback', async () => {
+  const user = userEvent.setup();
+  sessionStorage.setItem('accessToken', 'access');
+  const issueUrl = 'https://github.com/VanillaIceCube/macromapper/issues/105';
+  submitFeedback.mockResolvedValueOnce(issueUrl);
+  renderWithProviders(<Drawer />);
+  const entry = await screen.findByRole('button', { name: 'Send feedback' });
+  await user.click(entry);
+  await user.type(screen.getByRole('textbox', { name: 'Description' }), 'Feedback');
+  await user.click(screen.getByRole('button', { name: 'Post feedback' }));
+  expect(await screen.findByRole('link', { name: 'View issue' })).toHaveAttribute('href', issueUrl);
+  await user.click(screen.getByRole('button', { name: 'Open drawer' }));
+  await user.click(await screen.findByRole('button', { name: 'Send feedback' }));
+  expect(await screen.findByRole('link', { name: 'View last issue' })).toHaveAttribute(
+    'href',
+    issueUrl,
+  );
+  expect(screen.getByRole('textbox', { name: 'Description' })).toHaveValue('');
 });
 
 test('editing a failed draft starts a new submission and reopening clears it', async () => {
@@ -70,7 +103,7 @@ test('editing a failed draft starts a new submission and reopening clears it', a
   const entry = await screen.findByRole('button', { name: 'Send feedback' });
   await user.click(entry);
   const description = screen.getByRole('textbox', { name: 'Description' });
-  const send = screen.getByRole('button', { name: 'Post Feedback' });
+  const send = screen.getByRole('button', { name: 'Post feedback' });
   submitFeedback.mockRejectedValueOnce(new Error('rate-limit'));
   await user.type(description, 'First draft');
   await user.click(send);
