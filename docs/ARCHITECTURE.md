@@ -86,7 +86,7 @@ The [project workflow](../.github/workflows/triage-project.yml) calls Infrastruc
 | Location | What belongs here |
 | --- | --- |
 | [backend/](../backend/) | Django's `manage.py`, Python dependencies in `pyproject.toml` with their resolved `uv.lock`, and Ruff settings in `ruff.toml`. Document new API behavior and environment inputs in the [backend guide](../backend/README.md). |
-| [backend/config/](../backend/config/) | Project-wide settings, installed apps, email, database and MCP profile configuration in `settings.py`. Mount app URL modules in `urls.py`. Keep process entry points in `asgi.py` and `wsgi.py`. |
+| [backend/config/](../backend/config/) | Project-wide settings, installed apps, email, database and MCP profile configuration in `settings.py`. Mount app URL modules in `urls.py`. Uvicorn serves Django through `asgi.py` with or without MCP. `wsgi.py` supports Django’s `runserver`. |
 | [backend/config/tests/](../backend/config/tests/) | Tests for project configuration, including production settings and email delivery. Account recovery responses belong in the authentication app's tests. |
 | [backend/docker/](../backend/docker/) | Backend production and hot-reload Dockerfiles. Pair each with its matching `.dockerignore` here. The build context and the base for ignore patterns are both `backend/`. |
 | [backend/apps/](../backend/apps/) | Django packages grouped by the records or behavior they own. Extend the existing app for a new endpoint or rule. Register a new Django app in `config/settings.py` and mount its URL module in `config/urls.py` when it serves HTTP. |
