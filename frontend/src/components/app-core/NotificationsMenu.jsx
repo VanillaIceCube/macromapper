@@ -137,14 +137,14 @@ export default function NotificationsMenu() {
               onRetry={failedAction ? () => perform(failedAction) : loadNotifications}
               disabled={actionPending || pendingIds.size > 0}
             >
-              {notificationError}
+              <Box sx={{ textWrap: 'balance' }}>{notificationError}</Box>
             </RequestStatus>
           )}
           {!notificationsLoading && !notificationError && notifications.length === 0 && (
             <Typography variant="body2">No notifications yet.</Typography>
           )}
           {notifications.length > 0 && (
-            <List dense disablePadding sx={{ maxHeight: 360, overflowY: 'auto' }}>
+            <List dense disablePadding sx={{ maxHeight: 360, overflowY: 'auto', mt: 1 }}>
               {notifications.map((notification, index) => (
                 <ListItem
                   key={notification.id}

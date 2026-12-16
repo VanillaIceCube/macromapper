@@ -45,6 +45,27 @@ describe('NotificationsMenu', () => {
     );
   });
 
+  test('keeps unread notifications and retries Mark all read in place', async () => {
+    const user = userEvent.setup();
+    sessionStorage.setItem('accessToken', 'access');
+    fetchNotifications.mockResolvedValue(
+      response([{ id: 7, title: 'Welcome', message: 'Account ready', is_read: false }]),
+    );
+    markAllNotificationsRead.mockRejectedValueOnce(new TypeError('offline'));
+    renderWithProviders(<NotificationsMenu />);
+
+    await user.click(screen.getByLabelText('notifications'));
+    await user.click(await screen.findByRole('button', { name: 'Mark all read' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not mark all as read.');
+    expect(screen.getByRole('button', { name: 'Mark all read' })).toBeEnabled();
+
+    await user.click(screen.getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByRole('button', { name: 'Clear all' })).toBeEnabled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(markAllNotificationsRead).toHaveBeenCalledTimes(2);
+    expect(fetchNotifications).toHaveBeenCalledOnce();
+  });
+
   test('retries the failed action on the same item without reloading the inbox', async () => {
     const user = userEvent.setup();
     sessionStorage.setItem('accessToken', 'access');
