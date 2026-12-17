@@ -179,13 +179,12 @@ test.runIf(import.meta.env.MODE === 'phone')(
     renderFlow('/connections');
     const identifier = await screen.findByText(clientId);
     const revoke = screen.getByRole('button', { name: 'Revoke Calendar integration' });
-    expect(revoke.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      identifier.getBoundingClientRect().bottom,
-    );
+    const revokeBounds = revoke.getBoundingClientRect();
+
     expect(identifier.scrollWidth).toBeLessThanOrEqual(identifier.clientWidth);
-    expect(revoke.getBoundingClientRect().right).toBeLessThanOrEqual(
-      document.documentElement.clientWidth,
-    );
+    expect(revokeBounds.top).toBeGreaterThanOrEqual(identifier.getBoundingClientRect().bottom);
+    expect(revokeBounds.right).toBeLessThanOrEqual(document.documentElement.clientWidth);
+
     await userEvent.click(revoke);
     expect(connections.revokeConnection).toHaveBeenCalledWith(7);
   },
