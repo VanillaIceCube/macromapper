@@ -18,6 +18,10 @@ All notable changes to this project are documented in this file.
 - Choose General, Bug or Feature directly in Send feedback. Settings and feedback now share the same dialog layout.
 - Sign-in and recovery pages fit the visible phone screen. Keyboard focus is easier to see across the app.
 
+### Removed
+
+- The frontend lint tools now resolve `minimatch` 11.0.10 without a temporary npm override.
+
 ## 2026-12-15
 
 ### Changed
