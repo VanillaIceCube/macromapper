@@ -1,4 +1,7 @@
 .link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   appearance: none;
   border: 0;
   padding: 0;
