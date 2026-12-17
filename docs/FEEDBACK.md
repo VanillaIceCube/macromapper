@@ -2,7 +2,7 @@
 
 ## Public submissions
 
-Signed-in users choose **Send feedback** above **Settings** in the drawer. The dialog links to the app’s GitHub Feedback Board, or to the issue list for a custom repository. **Post feedback** creates a public issue through Clerk Kent and returns its link. After posting, choose **View issue** in the 12-second confirmation. Reopen **Send feedback** to see **View last issue** for the most recent successful post until the page reloads or you change accounts. If posting fails, the draft stays open.
+Signed-in users choose **Send feedback** above **Settings** in the drawer. The dialog links to the app’s GitHub Feedback Board, or to the issue list for a custom repository. **Post feedback** creates a public issue through Clerk Kent and returns its link. After posting, choose **View issue** in the 12-second confirmation. If posting fails, the draft stays open.
 
 The form sends the type, original description and destination to `/api/feedback/public/`. Django adds the release version, browser family and major version, and device category. The issue omits the current page, account details and app records. MCP submissions say “Submitted via MCP” in place of the browser and device.
 

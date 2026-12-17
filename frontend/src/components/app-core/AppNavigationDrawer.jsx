@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import NavigationDrawerFooter from './NavigationDrawerFooter';
 import GestureDrawer from './GestureDrawer';
 import CloseIcon from '@mui/icons-material/Close';
@@ -19,7 +18,6 @@ import { Link, matchPath, useLocation } from 'react-router';
 import useSession from '../../hooks/authentication/useSession';
 
 export default function AppNavigationDrawer({ open, setOpen, onOpenSettings, drawerGestureRef }) {
-  const [lastIssue, setLastIssue] = useState(null);
   const { accessToken } = useSession();
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const { pathname } = useLocation();
@@ -111,14 +109,7 @@ export default function AppNavigationDrawer({ open, setOpen, onOpenSettings, dra
           </List>
         </Box>
         {accessToken && (
-          <NavigationDrawerFooter
-            onOpenSettings={onOpenSettings}
-            lastIssue={lastIssue}
-            onPosted={(url) => {
-              setLastIssue(url);
-              setOpen(false);
-            }}
-          />
+          <NavigationDrawerFooter onOpenSettings={onOpenSettings} onPosted={() => setOpen(false)} />
         )}
       </Box>
     </GestureDrawer>

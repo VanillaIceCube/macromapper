@@ -2,28 +2,57 @@
   overflow: hidden;
 }
 
+.kinds,
+.selection {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--gap);
+}
+
 .kinds {
-  display: flex;
-  gap: 3px;
-  padding: 3px;
+  --gap: 3px;
+  position: relative;
+  padding: var(--gap);
   border-radius: 10px;
   background: var(--page-background);
 }
-.kinds button {
-  flex: 1;
+
+.kinds button,
+.kinds button:hover {
   min-width: 0;
-  padding-inline: 4px;
   min-height: 44px;
+  padding-inline: 4px;
   border-radius: 8px;
   color: inherit;
+  background: transparent;
+  transition: none;
 }
-.kinds button[aria-pressed='true'] {
-  background: var(--atlas-forest);
+
+.kinds button:focus-visible {
+  outline: 2px solid var(--surface-text);
+  outline-offset: 1px;
+  box-shadow: none;
+}
+
+.selection {
+  --step: calc((100% + var(--gap)) / 3);
+  --left: calc(var(--index) * var(--step));
+  --right: calc((2 - var(--index)) * var(--step));
+  position: absolute;
+  inset: var(--gap);
+  align-items: center;
+  text-align: center;
+  pointer-events: none;
   color: var(--surface-background);
+  background: var(--atlas-forest);
+  clip-path: inset(0 var(--right) 0 var(--left) round 8px);
+  transition-property: none;
 }
-.kinds button[aria-pressed='true']:focus-visible {
-  outline-color: currentColor;
-  outline-offset: -4px;
+
+@media (prefers-reduced-motion: no-preference) {
+  .selection {
+    transition: clip-path 180ms ease-out;
+  }
 }
 
 .form {
