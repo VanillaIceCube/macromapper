@@ -37,7 +37,7 @@ flowchart TD
     pr --> dependency_vulnerability
     pr --> dependency_malware
     pr --> secrets
-    pr --> code_review
+    dependency_vulnerability & dependency_malware --> code_review
     lints & tests --> build_review
     codeql & dependency_vulnerability & dependency_malware & secrets --> security_review
     lints & tests & codeql & dependency_vulnerability & dependency_malware & secrets & code_review & build_review & security_review --> result
