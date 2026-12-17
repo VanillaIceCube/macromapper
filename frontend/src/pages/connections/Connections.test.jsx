@@ -170,7 +170,7 @@ test('Connected Apps lists and revokes an application', async () => {
 });
 
 test.runIf(import.meta.env.MODE === 'phone')(
-  'phone connections wrap the client ID below the app name and Revoke',
+  'phone connections show the full client ID above Revoke',
   async () => {
     const clientId = 'client-' + 'a'.repeat(190);
     connections.loadConnections.mockResolvedValue({
@@ -179,8 +179,8 @@ test.runIf(import.meta.env.MODE === 'phone')(
     renderFlow('/connections');
     const identifier = await screen.findByText(clientId);
     const revoke = screen.getByRole('button', { name: 'Revoke Calendar integration' });
-    expect(identifier.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      revoke.getBoundingClientRect().bottom,
+    expect(revoke.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      identifier.getBoundingClientRect().bottom,
     );
     expect(identifier.scrollWidth).toBeLessThanOrEqual(identifier.clientWidth);
     expect(revoke.getBoundingClientRect().right).toBeLessThanOrEqual(
