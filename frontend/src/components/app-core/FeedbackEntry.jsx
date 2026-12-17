@@ -32,7 +32,38 @@ const counterThreshold = 1500;
 const feedbackTypes = { general: 'General', bug: 'Bug', feature: 'Feature' };
 const emptyDraft = { kind: 'general', description: '' };
 
-export default function FeedbackEntry({ lastIssue, onPosted }) {
+const confirmationSx = {
+  bgcolor: 'background.paper',
+  color: 'text.primary',
+  typography: 'body2',
+  border: 1,
+  borderColor: 'divider',
+  borderRadius: '10px',
+  boxShadow: 3,
+  padding: '6px 6px 6px 16px',
+  gap: '10px',
+  '& .MuiAlert-icon': { color: 'primary.main', opacity: 1, m: 0, p: 0 },
+  '& .MuiAlert-message': {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: 1,
+    overflow: 'visible',
+    p: 0,
+  },
+  '& .MuiAlert-action': { p: 0, mr: 0 },
+  '& .MuiIconButton-root': { width: 44, height: 44 },
+  '& .MuiLink-root': {
+    display: 'inline-flex',
+    alignItems: 'center',
+    minHeight: 44,
+    color: 'primary.main',
+    fontWeight: 600,
+    textUnderlineOffset: '3px',
+  },
+};
+
+export default function FeedbackEntry({ onPosted }) {
   const { showSnackbar, hideSnackbar } = useSnackbar();
   const isCurrentSession = useSessionGuard();
   const [repository, setRepository] = useState(null);
@@ -76,16 +107,17 @@ export default function FeedbackEntry({ lastIssue, onPosted }) {
       const issueUrl = await submitFeedback({ kind, description, repository });
       if (!isCurrentSession()) return;
       setOpen(false);
-      onPosted?.(issueUrl);
+      onPosted?.();
       showSnackbar(
         'success',
         <>
           Feedback posted.{' '}
-          <Link href={issueUrl} color="inherit" target="_blank" rel="noreferrer">
+          <Link href={issueUrl} target="_blank" rel="noreferrer">
             View issue
           </Link>
         </>,
         12000,
+        confirmationSx,
       );
     } catch (err) {
       const error =
@@ -148,6 +180,7 @@ export default function FeedbackEntry({ lastIssue, onPosted }) {
                   <Button
                     key={value}
                     type="button"
+                    disableRipple
                     aria-pressed={kind === value}
                     disabled={sending}
                     onClick={() => updateDraft({ ...draft, kind: value })}
@@ -155,6 +188,17 @@ export default function FeedbackEntry({ lastIssue, onPosted }) {
                     {label}
                   </Button>
                 ))}
+                {/* Clip the selected colors and labels together as the pill moves. */}
+                <Box
+                  aria-hidden="true"
+                  className={styles.selection}
+                  sx={{ typography: 'button' }}
+                  style={{ '--index': Object.keys(feedbackTypes).indexOf(kind) }}
+                >
+                  {Object.values(feedbackTypes).map((label) => (
+                    <span key={label}>{label}</span>
+                  ))}
+                </Box>
               </Box>
               <TextField
                 label="Description"
@@ -192,11 +236,6 @@ export default function FeedbackEntry({ lastIssue, onPosted }) {
                 </Link>
                 .
               </Typography>
-              {lastIssue && (
-                <Link variant="body2" href={lastIssue} target="_blank" rel="noreferrer">
-                  View last issue
-                </Link>
-              )}
               {submission.error && <RequestStatus error>{submission.error}</RequestStatus>}
             </Stack>
           </DialogContent>

@@ -31,7 +31,7 @@ Show progress and actionable errors inline with [RequestStatus](src/components/a
 
 Use [AuthField](src/components/app-core/AuthForm.jsx) for sign-in, registration and password recovery. Feedback uses three buttons with a single selected type. Settings and feedback share the `app-dialog` paper styles in the theme. Render the `snackbar` from `useSnackbarState()` inside dialogs that stay open so the Close button remains reachable by keyboard.
 
-The signed-in drawer includes an explicitly public GitHub feedback form when enabled. See the [configuration and staff review guide](../docs/FEEDBACK.md).
+The signed-in drawer includes an explicitly public GitHub feedback form when enabled. [FeedbackEntry](src/components/app-core/FeedbackEntry.jsx) passes a theme-aware style object as the fourth argument to `showSnackbar(severity, message, duration, alertSx)` so the confirmation can wrap its issue link without changing other alerts. See the [configuration and staff review guide](../docs/FEEDBACK.md).
 
 Use Node.js 24.15+ within 24.x or Node.js 26.x, matching `package.json`.
 From the repository root:
