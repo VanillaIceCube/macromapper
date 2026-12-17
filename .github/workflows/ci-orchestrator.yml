@@ -70,6 +70,7 @@ jobs:
     uses: VanillaIceCube/infrastructure/.github/workflows/gate-secrets.yml@main
 
   code-review:
+    needs: [dependency-vulnerability, dependency-malware]
     permissions:
       contents: read
       pull-requests: read
@@ -77,10 +78,14 @@ jobs:
       statuses: read
     name: AI Code Review
     if: >-
+      always() &&
+      github.event_name == 'pull_request' &&
       github.event.pull_request.head.repo.full_name == github.repository
     uses: VanillaIceCube/agent-hub/.github/workflows/review-code.yml@main
     with:
       publish: ${{ vars.AGENT_HUB_REVIEW_PUBLISHING_ENABLED == 'true' }}
+      dependency_vulnerability_result: ${{ needs.dependency-vulnerability.result }}
+      dependency_malware_result: ${{ needs.dependency-malware.result }}
     secrets:
       OBI_WAN_OPENAI_API_KEY: ${{ secrets.OBI_WAN_OPENAI_API_KEY }}
       OBI_WAN_CODE_NOBI_PRIVATE_KEY: ${{ secrets.OBI_WAN_CODE_NOBI_PRIVATE_KEY }}
