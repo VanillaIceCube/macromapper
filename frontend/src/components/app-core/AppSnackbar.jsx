@@ -25,7 +25,7 @@ export function useSnackbarState() {
   const hidePageSnackbar = useSnackbar()?.hideSnackbar;
   const [notice, setNotice] = useState(null);
   const showSnackbar = useCallback(
-    (severity, message, duration) => {
+    (severity, message, duration, alertSx) => {
       // A previous page notice can cover the dialog's close button even when hidden from readers.
       hidePageSnackbar?.();
       const session = getSessionVersion();
@@ -34,6 +34,7 @@ export function useSnackbarState() {
         severity,
         message,
         duration,
+        alertSx,
         session,
         open: true,
       }));
@@ -49,6 +50,7 @@ export function useSnackbarState() {
       severity={notice.severity}
       message={notice.message}
       duration={notice.duration}
+      alertSx={notice.alertSx}
       onClose={(_, reason) => {
         if (reason !== 'clickaway') setNotice({ ...notice, open: false });
       }}
@@ -57,7 +59,15 @@ export function useSnackbarState() {
   return { showSnackbar, hideSnackbar, snackbar };
 }
 
-export default function AppSnackbar({ open, severity, message, action, onClose, duration = 3600 }) {
+export default function AppSnackbar({
+  open,
+  severity,
+  message,
+  action,
+  onClose,
+  duration = 3600,
+  alertSx,
+}) {
   return (
     <Snackbar
       open={open}
@@ -71,6 +81,7 @@ export default function AppSnackbar({ open, severity, message, action, onClose, 
           alignItems: 'center',
           py: 0,
           boxShadow: '0 12px 32px rgba(23, 50, 77, 0.14)',
+          ...alertSx,
         }}
         slotProps={{ message: { sx: { overflowWrap: 'anywhere' } }, action: { sx: { pt: 0 } } }}
         onClose={onClose}
