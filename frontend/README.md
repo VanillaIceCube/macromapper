@@ -278,8 +278,6 @@ The Meal Diary calendar opens from the date button between the arrows. On phones
 Today sits below the calendar grid. On larger screens, the Today shortcut
 appears beside the arrows when another day is selected.
 
-The scoped `minimatch` override applies to the lint toolchain. Inspect `npm ls minimatch glob --all` after a clean install and run lint, tests and the production build when changing it. [Shared override rationale](https://github.com/VanillaIceCube/fullstack-template/blob/main/frontend/README.md#minimatch-override)
-
 Keep Material UI and icons on compatible versions and regenerate the lockfile
 together. Prefer `sx` and `slotProps`; preserve accessible control labels. Vitest loads sibling `.module.css` files in jsdom. Assert computed styles in the component suite and verify responsive geometry in a browser. Follow the Node range in `package.json`,
 and verify clean installs, strict lint, formatting, tests and production builds.

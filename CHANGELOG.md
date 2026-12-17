@@ -11,12 +11,17 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Obi-Wan receives the vulnerability and malware results when reviewing Dependabot lockfile updates.
 - On phones, Connected Apps shows Revoke below the client ID so long app names have the full row.
 - Links on sign-in and account forms have a larger tap area.
 - The meal editor confirms when you add or restore a food. The latest removal has an Undo button that stays available while you edit.
 - The navigation drawer gives the logo and close button more room. Settings and Send feedback now share a compact header, with a single full-width button to post feedback.
 - Choose General, Bug or Feature directly in Send feedback. Settings and feedback now share the same dialog layout.
 - Sign-in and recovery pages fit the visible phone screen. Keyboard focus is easier to see across the app.
+
+### Removed
+
+- The frontend lint tools now resolve `minimatch` 11.0.10 without a temporary npm override.
 
 ## 2026-12-15
 
