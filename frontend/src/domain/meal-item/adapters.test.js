@@ -10,9 +10,9 @@ import { itemNutrientTotal } from '../nutrition';
 const catalogFood = {
   id: 7,
   name: 'Apple',
-  provider_name: 'Orchard',
-  origin_type: 'branded',
-  scope: 'shared',
+  producer: 'Orchard',
+  origin: 'branded',
+  visibility: 'public',
   current_version: {
     id: 9,
     serving_quantity: '1',
@@ -51,10 +51,10 @@ describe('meal item adapters', () => {
   });
 
   test.each([
-    ['shared', 'catalog_estimate'],
-    ['personal', 'user_entered'],
-  ])('opens an unversioned %s food without inventing nutrient data', (scope, sourceKind) => {
-    const item = catalogFoodToMealItem({ id: 1, name: 'New food', scope });
+    ['public', 'catalog_estimate'],
+    ['private', 'user_entered'],
+  ])('opens an unversioned %s food without inventing nutrient data', (visibility, sourceKind) => {
+    const item = catalogFoodToMealItem({ id: 1, name: 'New food', visibility });
 
     expect(item).toMatchObject({
       name: 'New food',
@@ -126,9 +126,7 @@ describe('meal item adapters', () => {
       provenance: 'user_modified_estimate',
       source_kind: 'user_modified_estimate',
       confidence_score: '0.87',
-      market: 'US',
-      product_identifier: 'apple-123',
-      identity_url: 'https://example.com/food',
+      product_code: 'apple-123',
       natural_servings: [{ key: 'small', label: 'Small', weight_grams: '149' }],
       nutrients: { calories: '100' },
       selected_portion_key: 'half',
@@ -183,7 +181,7 @@ describe('meal item adapters', () => {
       food_item_id: 7,
       food_version_id: 9,
       food_name: 'Apple',
-      provider_name: '',
+      producer: '',
       servings: '2',
       serving_quantity: '1',
       serving_unit: 'item',
@@ -208,7 +206,7 @@ describe('meal item adapters', () => {
       food_item_id: 10,
       food_version_id: 12,
       food_name: 'Avocado toast',
-      provider_name: '',
+      producer: '',
       servings: '1',
       serving_quantity: '1',
       serving_unit: 'item',

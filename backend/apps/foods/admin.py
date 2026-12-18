@@ -108,16 +108,16 @@ class ImmutableAdminMixin:
 class FoodItemAdmin(admin.ModelAdmin):
     list_display = (
         "name",
-        "provider_name",
-        "scope",
-        "origin_type",
+        "producer",
+        "visibility",
+        "origin",
         "current_version_summary",
         "version_count",
         "meal_log_count",
         "is_active",
     )
-    list_filter = (ArchiveStatusFilter, "scope", "origin_type")
-    search_fields = ("name", "provider_name", "owner__username", "owner__email")
+    list_filter = (ArchiveStatusFilter, "visibility", "origin")
+    search_fields = ("name", "producer", "owner__username", "owner__email")
     autocomplete_fields = ("owner",)
     list_select_related = ("owner", "current_version")
     list_per_page = 50
@@ -128,15 +128,16 @@ class FoodItemAdmin(admin.ModelAdmin):
             {
                 "fields": (
                     "name",
-                    "provider_name",
-                    "origin_type",
-                    "shared_fingerprint",
+                    "producer",
+                    "origin",
+                    "product_code",
+                    "signature",
                 )
             },
         ),
         (
             "Ownership and visibility",
-            {"fields": ("scope", "owner", "archived_at")},
+            {"fields": ("visibility", "owner", "archived_at")},
         ),
         ("Current nutrition definition", {"fields": ("current_version_link",)}),
         (
@@ -150,7 +151,7 @@ class FoodItemAdmin(admin.ModelAdmin):
     readonly_fields = (
         "current_version",
         "current_version_link",
-        "shared_fingerprint",
+        "signature",
         "created_at",
         "updated_at",
     )
@@ -169,7 +170,7 @@ class FoodItemAdmin(admin.ModelAdmin):
     def get_readonly_fields(self, request, obj=None):
         fields = list(self.readonly_fields)
         if obj is not None:
-            fields.extend(("scope", "owner"))
+            fields.extend(("visibility", "owner"))
         return fields
 
     @admin.display(description="Current version")
@@ -228,7 +229,7 @@ class FoodItemVersionAdmin(ImmutableAdminMixin, admin.ModelAdmin):
     list_filter = ("provenance", "serving_unit", "created_at")
     search_fields = (
         "food_item__name",
-        "food_item__provider_name",
+        "food_item__producer",
         "created_by__username",
         "created_by__email",
     )
@@ -407,7 +408,7 @@ class SourceReferenceAdmin(ImmutableAdminMixin, admin.ModelAdmin):
         "provider",
         "url",
         "food_version__food_item__name",
-        "food_version__food_item__provider_name",
+        "food_version__food_item__producer",
     )
     date_hierarchy = "accessed_on"
     list_select_related = ("food_version__food_item",)

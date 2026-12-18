@@ -29,9 +29,9 @@ import editorStyles from './MealEditorDialog.module.css';
 
 const catalogPageSize = 20;
 const catalogFilterDefaults = {
-  scope: 'all',
-  originType: 'all',
-  provider: '',
+  visibility: 'all',
+  origin: 'all',
+  producer: '',
   provenance: 'all',
 };
 const defaultCatalogFilters = { ...catalogFilterDefaults, query: '', sort: 'recommended' };
@@ -42,15 +42,16 @@ const catalogOrdering = {
   logged: '-has_logged,-last_logged_on,name,id',
 };
 
-const catalogScopeOptions = [
+const catalogVisibilityOptions = [
   { value: 'all', label: 'All' },
-  { value: 'personal', label: 'My Foods' },
-  { value: 'shared', label: 'Shared' },
+  { value: 'private', label: 'Private' },
+  { value: 'public', label: 'Public' },
 ];
-const catalogOriginTypeOptions = [
+const catalogOriginOptions = [
   { value: 'generic', label: 'Common' },
   { value: 'branded', label: 'Branded' },
   { value: 'restaurant', label: 'Restaurant' },
+  { value: 'homemade', label: 'Homemade' },
 ];
 const catalogSortOptions = [
   { value: 'recommended', label: 'Recommended' },
@@ -59,9 +60,9 @@ const catalogSortOptions = [
   { value: 'name', label: 'Alphabetically' },
 ];
 
-function hasCatalogFilters({ scope, originType, provider, provenance }) {
+function hasCatalogFilters({ visibility, origin, producer, provenance }) {
   return (
-    scope !== 'all' || originType !== 'all' || Boolean(provider.trim()) || provenance !== 'all'
+    visibility !== 'all' || origin !== 'all' || Boolean(producer.trim()) || provenance !== 'all'
   );
 }
 
@@ -103,14 +104,14 @@ export default function FoodCatalogPicker({
     [mealItems],
   );
   const filtersInUse = appliedFilters ?? defaultCatalogFilters;
-  const { originType, provider, provenance } = filtersInUse;
+  const { origin, producer, provenance } = filtersInUse;
   const activeFilters = [];
-  if (originType !== 'all') {
-    const option = catalogOriginTypeOptions.find((option) => option.value === originType);
-    activeFilters.push({ key: 'originType', label: `Type: ${option?.label ?? originType}` });
+  if (origin !== 'all') {
+    const option = catalogOriginOptions.find((option) => option.value === origin);
+    activeFilters.push({ key: 'origin', label: `Origin: ${option?.label ?? origin}` });
   }
-  if (provider.trim())
-    activeFilters.push({ key: 'provider', label: `Provider: ${provider.trim()}` });
+  if (producer.trim())
+    activeFilters.push({ key: 'producer', label: `Producer: ${producer.trim()}` });
   if (provenance !== 'all') {
     activeFilters.push({
       key: 'provenance',
@@ -131,7 +132,7 @@ export default function FoodCatalogPicker({
       const append = offset > 0;
       const recent = showsRecentFoods(filters);
       const query = filters.query.trim();
-      const provider = filters.provider.trim();
+      const producer = filters.producer.trim();
       const fallbackError = recent
         ? 'Could not load recent catalog foods.'
         : 'Could not search the food catalog.';
@@ -154,9 +155,9 @@ export default function FoodCatalogPicker({
         offset,
         ordering: catalogOrdering[filters.sort] ?? (query ? 'relevance,name,id' : newestFoodsFirst),
       };
-      if (filters.scope !== 'all') options.scope = filters.scope;
-      if (filters.originType !== 'all') options.originType = filters.originType;
-      if (provider) options.provider = provider;
+      if (filters.visibility !== 'all') options.visibility = filters.visibility;
+      if (filters.origin !== 'all') options.origin = filters.origin;
+      if (producer) options.producer = producer;
       if (filters.provenance !== 'all') options.provenance = filters.provenance;
 
       try {
@@ -182,7 +183,7 @@ export default function FoodCatalogPicker({
     setDraftFilters((current) => ({ ...current, [name]: value }));
   };
 
-  // Keep unapplied advanced filters out of scope changes and live searches.
+  // Keep unapplied advanced filters out of visibility changes and live searches.
   const applyFilterChanges = (changes) => {
     setDraftFilters((current) => ({ ...current, ...changes }));
     loadCatalogPage({ ...filtersInUse, query: draftFilters.query, ...changes });
@@ -292,10 +293,10 @@ export default function FoodCatalogPicker({
         <ToggleButtonGroup
           exclusive
           size="small"
-          value={draftFilters.scope}
-          aria-label="Catalog scope"
-          onChange={(_, scope) => {
-            if (scope) applyFilterChanges({ scope });
+          value={draftFilters.visibility}
+          aria-label="Catalog visibility"
+          onChange={(_, visibility) => {
+            if (visibility) applyFilterChanges({ visibility });
           }}
           sx={{
             gap: 0.5,
@@ -313,7 +314,7 @@ export default function FoodCatalogPicker({
             },
           }}
         >
-          {catalogScopeOptions.map(({ value, label }) => (
+          {catalogVisibilityOptions.map(({ value, label }) => (
             <ToggleButton key={value} value={value}>
               {label}
             </ToggleButton>
@@ -365,12 +366,12 @@ export default function FoodCatalogPicker({
               <TextField
                 select
                 size="small"
-                label="Food type"
-                value={draftFilters.originType}
-                onChange={(event) => updateDraftFilter('originType', event.target.value)}
+                label="Origin"
+                value={draftFilters.origin}
+                onChange={(event) => updateDraftFilter('origin', event.target.value)}
               >
-                <MenuItem value="all">Any food type</MenuItem>
-                {catalogOriginTypeOptions.map(({ value, label }) => (
+                <MenuItem value="all">Any origin</MenuItem>
+                {catalogOriginOptions.map(({ value, label }) => (
                   <MenuItem key={value} value={value}>
                     {label}
                   </MenuItem>
@@ -378,9 +379,9 @@ export default function FoodCatalogPicker({
               </TextField>
               <TextField
                 size="small"
-                label="Provider or brand"
-                value={draftFilters.provider}
-                onChange={(event) => updateDraftFilter('provider', event.target.value)}
+                label="Producer"
+                value={draftFilters.producer}
+                onChange={(event) => updateDraftFilter('producer', event.target.value)}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter') {
                     event.preventDefault();
@@ -494,9 +495,9 @@ export default function FoodCatalogPicker({
         !catalogError && (
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
             {showingRecentFoods
-              ? 'No recent foods are available yet. Search the catalog or create a personal food.'
+              ? 'No recent foods are available yet. Search the catalog or create a private food.'
               : !appliedFilters
-                ? 'Search by food or provider to see matching foods.'
+                ? 'Search by food or producer to see matching foods.'
                 : 'No foods matched this search and filter combination. Clear a filter or try another term.'}
           </Typography>
         )

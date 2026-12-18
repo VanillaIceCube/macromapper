@@ -21,14 +21,12 @@ SOURCE_KINDS = {
 ITEM_FIELDS = {
     "key",
     "natural_servings",
-    "market",
-    "product_identifier",
-    "identity_url",
+    "product_code",
     "food_item_id",
     "food_version_id",
     "name",
-    "provider_name",
-    "origin_type",
+    "producer",
+    "origin",
     "servings",
     "serving_quantity",
     "serving_unit",
@@ -182,8 +180,8 @@ def _validate_item(item, *, depth=0, seen_keys=None):
         raise serializers.ValidationError("Each proposed food key must be unique.")
     seen_keys.add(key)
 
-    origin_type = item.get("origin_type", FoodItem.OriginType.GENERIC)
-    if origin_type not in FoodItem.OriginType.values:
+    origin = item.get("origin", FoodItem.Origin.GENERIC)
+    if origin not in FoodItem.Origin.values:
         raise serializers.ValidationError("A proposed food has an invalid origin type.")
     serving_unit = item.get("serving_unit", FoodItemVersion.ServingUnit.SERVING)
     if serving_unit not in FoodItemVersion.ServingUnit.values:
@@ -263,14 +261,18 @@ def _validate_item(item, *, depth=0, seen_keys=None):
         natural_servings = clean_natural_servings(item.get("natural_servings", []))
     except DjangoValidationError as error:
         raise serializers.ValidationError(error.messages) from error
+    product_code = serializers.CharField(
+        max_length=160, allow_blank=True
+    ).run_validation(item.get("product_code", ""))
     return {
+        "product_code": product_code,
         "key": key,
         "natural_servings": natural_servings,
         "food_item_id": food_item_id,
         "food_version_id": food_version_id,
         "name": name,
-        "provider_name": str(item.get("provider_name", "")).strip()[:160],
-        "origin_type": origin_type,
+        "producer": str(item.get("producer", "")).strip()[:160],
+        "origin": origin,
         "servings": _decimal(
             item.get("servings", "1"), field="servings", positive=True
         ),

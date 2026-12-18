@@ -82,7 +82,7 @@ class FoodSearchIntent(BaseModel):
 
     raw_text: str = Field(min_length=1, max_length=300)
     search_name: str = Field(min_length=1, max_length=200)
-    provider_name: str = Field(default="", max_length=160)
+    producer: str = Field(default="", max_length=160)
     quantity: float = Field(default=1, gt=0)
     defining_terms: list[str] = Field(default_factory=list, max_length=12)
     aliases: list[str] = Field(default_factory=list, max_length=10)
@@ -107,12 +107,10 @@ class EstimatedFood(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     name: str = Field(min_length=1, max_length=200)
-    provider_name: str = Field(default="", max_length=160)
+    producer: str = Field(default="", max_length=160)
     region: str = Field(default="", max_length=80)
-    origin_type: Literal["generic", "branded", "restaurant"] = "generic"
-    market: str = Field(default="", max_length=80)
-    product_identifier: str = Field(default="", max_length=160)
-    identity_url: str = Field(default="", max_length=500)
+    origin: Literal["generic", "branded", "restaurant", "homemade"] = "generic"
+    product_code: str = Field(default="", max_length=160)
     servings: float = Field(default=1, gt=0)
     recipe_fraction: float | None = Field(default=None, gt=0, le=1)
     serving_quantity: float = Field(default=1, gt=0)
@@ -231,8 +229,8 @@ For generic foods separate size from identity: "two small red apples" has name
 "Red apple", servings 2, a small serving label/weight, and food-specific natural_servings
 when supported, including small, medium and large with edible gram weights. Do not guess
 universal size weights; omit unsupported choices and retain the grams fallback.
-Preserve legitimate branded size names and product identifiers. Include market, product
-identifier and identity_url only when the source establishes them; never invent them.
+Preserve legitimate branded size names and product identifiers. Include product_code only when a source establishes it. Never invent a code.
+For homemade recipes, leave producer empty. Never include a personal name.
 Return only the requested structured meal data. Set the meal-level name to a concise,
 user-facing title in the form "[Company] [Food Items]" whenever a restaurant or brand is
 known, such as "KFC Fried Chicken, Fries & Biscuit". Mention the company once, include
@@ -296,7 +294,7 @@ or the full meal description.
 
 Preserve the food-specific source phrase in raw_text without personal details. Put the
 canonical food or menu-product name in search_name, the restaurant or brand in
-provider_name when stated or clearly attached to that food, and the consumed count in
+producer when stated or clearly attached to that food, and the consumed count in
 quantity. Make a reasonable best-effort quantity when it is informal or omitted.
 
 Put product-defining words in defining_terms. These are words whose absence could change
@@ -435,11 +433,11 @@ def _serialize_food(food: EstimatedFood, *, key: str, depth: int = 0) -> dict:
         raise EstimationProviderError(
             "A recipe fraction needs one full recipe as its basis."
         )
-    if data["origin_type"] == "generic" and not data["provider_name"]:
+    if data["origin"] == "generic" and not data["producer"]:
         data["name"] = canonical_generic_name(data["name"])
     data["_catalog_search"] = {
         "search_name": data["name"],
-        "provider_name": data["provider_name"],
+        "producer": data["producer"],
         "quantity": data["servings"],
         "defining_terms": data.pop("catalog_defining_terms"),
         "aliases": data.pop("catalog_search_terms"),
@@ -637,7 +635,7 @@ class OpenAIMealEstimationProvider:
         # in the same response is not proof that pizza was researched successfully.
         if (
             depth == 0
-            and item.get("provider_name")
+            and item.get("producer")
             and not any(source_matches(item, source) for source in sources)
         ):
             try:
@@ -654,7 +652,7 @@ class OpenAIMealEstimationProvider:
                                     field: item.get(field)
                                     for field in (
                                         "name",
-                                        "provider_name",
+                                        "producer",
                                         "region",
                                         "serving_label",
                                         "serving_quantity",

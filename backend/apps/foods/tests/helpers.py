@@ -75,9 +75,9 @@ class FoodApiFixtures:
         )
         self.shared_food = create_food_item(
             name="Shared apple",
-            scope=FoodItem.Scope.SHARED,
-            origin_type=FoodItem.OriginType.BRANDED,
-            provider_name="Example Orchard",
+            visibility=FoodItem.Visibility.PUBLIC,
+            origin=FoodItem.Origin.BRANDED,
+            producer="Example Orchard",
             owner=None,
             definition={
                 **food_definition(calories="95", confidence="0.990"),
@@ -94,18 +94,18 @@ class FoodApiFixtures:
         )
         self.personal_food = create_food_item(
             name="Owner smoothie",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin=FoodItem.Origin.GENERIC,
+            producer="",
             owner=self.owner,
             definition=food_definition(calories="210", confidence=None),
             created_by=self.owner,
         )
         self.other_food = create_food_item(
             name="Other private food",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin=FoodItem.Origin.GENERIC,
+            producer="",
             owner=self.other_user,
             definition=food_definition(calories="300", confidence=None),
             created_by=self.other_user,
@@ -114,8 +114,8 @@ class FoodApiFixtures:
     def personal_food_payload(self, **overrides):
         payload = {
             "name": "Personal toast",
-            "origin_type": FoodItem.OriginType.BRANDED,
-            "provider_name": "Example Bakery",
+            "origin": FoodItem.Origin.BRANDED,
+            "producer": "Example Bakery",
             "definition": {
                 "serving_quantity": "1",
                 "serving_unit": FoodItemVersion.ServingUnit.ITEM,
@@ -136,8 +136,8 @@ class CanonicalIdentityFixtures:
         self.user = get_user_model().objects.create_user(username="identity-owner")
         self.item = {
             "name": "Hash Browns",
-            "provider_name": "McDonald's",
-            "origin_type": "restaurant",
+            "producer": "McDonald's",
+            "origin": "restaurant",
         }
 
     def publish(self, *, item=None, **kwargs):

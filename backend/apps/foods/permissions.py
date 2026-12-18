@@ -8,6 +8,6 @@ class IsPersonalFoodOwnerOrReadOnly(BasePermission):
         if request.method in SAFE_METHODS:
             return True
         return (
-            food_item.scope == FoodItem.Scope.PERSONAL
+            food_item.visibility == FoodItem.Visibility.PRIVATE
             and food_item.owner_id == request.user.id
         )

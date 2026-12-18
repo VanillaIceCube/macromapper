@@ -191,9 +191,9 @@ def create_server():
         query: Annotated[str, Field(max_length=100)] = "",
         limit: Limit = 10,
         offset: Offset = 0,
-        scope: Literal["", "personal", "shared"] = "",
-        provider: Annotated[str, Field(max_length=100)] = "",
-        origin_type: Literal["", "generic", "branded", "restaurant"] = "",
+        visibility: Literal["", "private", "public"] = "",
+        producer: Annotated[str, Field(max_length=160)] = "",
+        origin: Literal["", "generic", "branded", "restaurant", "homemade"] = "",
     ) -> Result:
         """Search active shared/own personal foods with serving definitions, source/provenance and portion details; bounded pages, marked truncation."""
         return await call(
@@ -202,9 +202,9 @@ def create_server():
             "foods",
             {
                 "search": query,
-                "scope": scope,
-                "provider": provider,
-                "origin_type": origin_type,
+                "visibility": visibility,
+                "producer": producer,
+                "origin": origin,
             },
             limit,
             offset,

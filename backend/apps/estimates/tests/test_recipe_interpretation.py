@@ -112,7 +112,9 @@ class InitialRecipeInterpretationTests(TestCase):
                     Decimal("400") * Decimal(str(fraction)) + Decimal("300"),
                 )
                 self.assertEqual(
-                    FoodItem.objects.filter(scope="personal", owner=self.owner).count(),
+                    FoodItem.objects.filter(
+                        visibility="private", owner=self.owner
+                    ).count(),
                     0,
                 )
 

@@ -23,9 +23,9 @@ class NaturalServingFixtures:
         ]
         cls.apple = create_food_item(
             name="Red apple",
-            scope="shared",
-            origin_type="generic",
-            provider_name="",
+            visibility="public",
+            origin="generic",
+            producer="",
             owner=None,
             created_by=None,
             definition={
@@ -88,9 +88,9 @@ class NaturalServingFixtures:
     def weightless_medium_personal_apple(self):
         return create_food_item(
             name="Yellow apple",
-            scope="personal",
-            origin_type="generic",
-            provider_name="",
+            visibility="private",
+            origin="generic",
+            producer="",
             owner=self.user,
             created_by=self.user,
             definition={

@@ -238,9 +238,9 @@ class MealDraftTests(MealEntryFixtures, APITestCase):
     def test_full_draft_update_preserves_meal_and_materializes_component_edit(self):
         composite = create_food_item(
             name="Apple toast",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin=FoodItem.Origin.GENERIC,
+            producer="",
             owner=self.owner,
             definition=definition(
                 components=[

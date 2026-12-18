@@ -45,7 +45,7 @@ class MealItem(models.Model):
     )
     order = models.PositiveSmallIntegerField(default=0)
     food_name = models.CharField(max_length=200)
-    provider_name = models.CharField(max_length=160, blank=True)
+    producer = models.CharField(max_length=160, blank=True)
     serving_quantity = models.DecimalField(max_digits=10, decimal_places=3)
     serving_unit = models.CharField(max_length=16)
     serving_label = models.CharField(max_length=120, blank=True)

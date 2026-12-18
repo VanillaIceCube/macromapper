@@ -36,7 +36,7 @@ class ConsumedRecipeFractionTests(TestCase):
             ],
         )
         cls.chicken = shared_food(name="Chicken breast")
-        cls.yogurt = shared_food(name="Greek yogurt", provider_name="Kirkland")
+        cls.yogurt = shared_food(name="Greek yogurt", producer="Kirkland")
 
     def setUp(self):
         self.proposal = MealProposal.objects.create(

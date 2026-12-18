@@ -60,18 +60,18 @@ class CatalogQueryTests(FoodApiFixtures, APITestCase):
         self.client.force_authenticate(user=self.owner)
         exact_food = create_food_item(
             name="Apple",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin=FoodItem.Origin.GENERIC,
+            producer="",
             owner=self.owner,
             definition=food_definition(calories="95", confidence=None),
             created_by=self.owner,
         )
         prefix_food = create_food_item(
             name="Apple slices",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin=FoodItem.Origin.GENERIC,
+            producer="",
             owner=self.owner,
             definition=food_definition(calories="80", confidence=None),
             created_by=self.owner,
@@ -114,7 +114,7 @@ class CatalogQueryTests(FoodApiFixtures, APITestCase):
                 food_version=version,
                 servings=Decimal("1"),
                 food_name=food.name,
-                provider_name=food.provider_name,
+                producer=food.producer,
                 serving_quantity=version.serving_quantity,
                 serving_unit=version.serving_unit,
                 serving_label=version.serving_label,
@@ -135,13 +135,15 @@ class CatalogQueryTests(FoodApiFixtures, APITestCase):
         self.client.force_authenticate(user=self.owner)
 
         shared_response = self.client.get(
-            "/api/foods/?search=apple&scope=shared&origin_type=branded"
-            "&provider=orchard&provenance=official"
+            "/api/foods/?search=apple&visibility=public&origin=branded"
+            "&producer=orchard&provenance=official"
         )
         personal_response = self.client.get(
-            "/api/foods/?scope=personal&provenance=user_entered"
+            "/api/foods/?visibility=private&provenance=user_entered"
         )
-        excluded_response = self.client.get("/api/foods/?search=apple&scope=personal")
+        excluded_response = self.client.get(
+            "/api/foods/?search=apple&visibility=private"
+        )
 
         self.assertEqual(
             [item["id"] for item in shared_response.data], [self.shared_food.id]
@@ -161,10 +163,10 @@ class CatalogQueryTests(FoodApiFixtures, APITestCase):
     def test_catalog_rejects_invalid_filter_values(self):
         self.client.force_authenticate(user=self.owner)
 
-        response = self.client.get("/api/foods/?scope=everyone")
+        response = self.client.get("/api/foods/?visibility=everyone")
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("scope", response.data)
+        self.assertIn("visibility", response.data)
 
     def test_catalog_limit_applies_after_recent_ordering(self):
         self.client.force_authenticate(user=self.owner)
@@ -187,9 +189,9 @@ class CatalogQueryTests(FoodApiFixtures, APITestCase):
     def test_catalog_list_uses_bulk_loaded_top_level_components(self):
         create_food_item(
             name="Apple plate",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin=FoodItem.Origin.GENERIC,
+            producer="",
             owner=self.owner,
             definition=food_definition(
                 calories="305",
@@ -234,9 +236,9 @@ class CatalogQueryTests(FoodApiFixtures, APITestCase):
     def test_catalog_retrieve_uses_bulk_loaded_components(self):
         plate = create_food_item(
             name="Apple plate detail",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin=FoodItem.Origin.GENERIC,
+            producer="",
             owner=self.owner,
             definition=food_definition(
                 calories="305",

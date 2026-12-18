@@ -14,31 +14,32 @@ class FoodItemQuerySet(models.QuerySet):
     def visible_to(self, user):
         if not user or not user.is_authenticated:
             return self.none()
-        return self.filter(Q(scope=FoodItem.Scope.SHARED) | Q(owner=user))
+        return self.filter(Q(visibility=FoodItem.Visibility.PUBLIC) | Q(owner=user))
 
 
 class FoodItem(models.Model):
-    class Scope(models.TextChoices):
-        SHARED = "shared", "Shared"
-        PERSONAL = "personal", "Personal"
+    class Visibility(models.TextChoices):
+        PUBLIC = "public", "Public"
+        PRIVATE = "private", "Private"
 
-    class OriginType(models.TextChoices):
+    class Origin(models.TextChoices):
         GENERIC = "generic", "Generic"
         BRANDED = "branded", "Branded"
         RESTAURANT = "restaurant", "Restaurant"
+        HOMEMADE = "homemade", "Homemade"
 
     name = models.CharField(max_length=200)
-    scope = models.CharField(max_length=16, choices=Scope, default=Scope.PERSONAL)
-    origin_type = models.CharField(
-        max_length=16,
-        choices=OriginType,
-        default=OriginType.GENERIC,
+    visibility = models.CharField(
+        max_length=16, choices=Visibility, default=Visibility.PRIVATE
     )
-    provider_name = models.CharField(max_length=160, blank=True)
-    market = models.CharField(max_length=80, blank=True)
-    product_identifier = models.CharField(max_length=160, blank=True)
-    identity_url = models.URLField(max_length=500, blank=True)
-    canonical_identity = models.CharField(
+    origin = models.CharField(
+        max_length=16,
+        choices=Origin,
+        default=Origin.GENERIC,
+    )
+    producer = models.CharField(max_length=160, blank=True)
+    product_code = models.CharField(max_length=160, blank=True)
+    signature = models.CharField(
         max_length=64, null=True, blank=True, unique=True, editable=False
     )
     merged_into = models.ForeignKey(
@@ -47,13 +48,6 @@ class FoodItem(models.Model):
         blank=True,
         on_delete=models.PROTECT,
         related_name="merged_foods",
-        editable=False,
-    )
-    shared_fingerprint = models.CharField(
-        max_length=64,
-        null=True,
-        blank=True,
-        unique=True,
         editable=False,
     )
     owner = models.ForeignKey(
@@ -81,51 +75,43 @@ class FoodItem(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=(
-                    Q(scope="shared", owner__isnull=True)
-                    | Q(scope="personal", owner__isnull=False)
+                    Q(visibility="public", owner__isnull=True)
+                    | Q(visibility="private", owner__isnull=False)
                 ),
-                name="food_scope_matches_owner",
+                name="food_visibility_matches_owner",
             ),
             models.CheckConstraint(
-                condition=(Q(shared_fingerprint__isnull=True) | Q(scope="shared")),
-                name="food_shared_fingerprint_scope",
+                condition=(Q(signature__isnull=True) | Q(visibility="public")),
+                name="food_signature_public",
             ),
         ]
         indexes = [
-            models.Index(fields=["scope", "name"]),
+            models.Index(fields=["visibility", "name"]),
             models.Index(fields=["owner", "name"]),
         ]
 
     def clean(self):
         super().clean()
-        if self.canonical_identity and self.scope != self.Scope.SHARED:
-            raise ValidationError(
-                {"canonical_identity": "Only shared foods have canonical identities."}
-            )
+        if self.signature and self.visibility != self.Visibility.PUBLIC:
+            raise ValidationError({"signature": "Only public foods have signatures."})
         if self.merged_into_id and (
-            self.scope != self.Scope.SHARED
-            or self.merged_into.scope != self.Scope.SHARED
+            self.visibility != self.Visibility.PUBLIC
+            or self.merged_into.visibility != self.Visibility.PUBLIC
             or self.merged_into_id == self.pk
         ):
             raise ValidationError(
                 {"merged_into": "Only distinct shared foods can be consolidated."}
             )
-        if self.scope == self.Scope.SHARED and self.owner_id is not None:
-            raise ValidationError({"owner": "Shared foods cannot have an owner."})
-        if self.scope == self.Scope.PERSONAL and self.owner_id is None:
-            raise ValidationError({"owner": "Personal foods require an owner."})
-        if self.scope == self.Scope.PERSONAL and self.shared_fingerprint is not None:
-            raise ValidationError(
-                {
-                    "shared_fingerprint": "Personal foods cannot have a shared fingerprint."
-                }
-            )
+        if self.visibility == self.Visibility.PUBLIC and self.owner_id is not None:
+            raise ValidationError({"owner": "Public foods cannot have an owner."})
+        if self.visibility == self.Visibility.PRIVATE and self.owner_id is None:
+            raise ValidationError({"owner": "Private foods require an owner."})
         if (
-            self.origin_type in {self.OriginType.BRANDED, self.OriginType.RESTAURANT}
-            and not self.provider_name.strip()
+            self.origin in {self.Origin.BRANDED, self.Origin.RESTAURANT}
+            and not self.producer.strip()
         ):
             raise ValidationError(
-                {"provider_name": "Branded and restaurant foods require a provider."}
+                {"producer": "Branded and restaurant foods require a producer."}
             )
         if (
             self.current_version_id
@@ -137,8 +123,8 @@ class FoodItem(models.Model):
             )
 
     def __str__(self):
-        if self.provider_name:
-            return f"{self.provider_name} — {self.name}"
+        if self.producer:
+            return f"{self.producer} — {self.name}"
         return self.name
 
 
@@ -313,11 +299,11 @@ class FoodItemVersion(models.Model):
             )
         if (
             self.food_item_id
-            and self.food_item.scope == FoodItem.Scope.SHARED
+            and self.food_item.visibility == FoodItem.Visibility.PUBLIC
             and self.confidence_score is None
         ):
             raise ValidationError(
-                {"confidence_score": "Shared food versions require confidence."}
+                {"confidence_score": "Public food versions require confidence."}
             )
 
     def __str__(self):
@@ -420,19 +406,19 @@ class FoodComponent(models.Model):
         parent_food = self.parent_version.food_item
         child_food = self.child_version.food_item
         if (
-            parent_food.scope == FoodItem.Scope.SHARED
-            and child_food.scope != FoodItem.Scope.SHARED
+            parent_food.visibility == FoodItem.Visibility.PUBLIC
+            and child_food.visibility != FoodItem.Visibility.PUBLIC
         ):
             raise ValidationError(
-                {"child_version": "Shared foods can contain only shared foods."}
+                {"child_version": "Public foods can contain only public foods."}
             )
         if (
-            parent_food.scope == FoodItem.Scope.PERSONAL
-            and child_food.scope == FoodItem.Scope.PERSONAL
+            parent_food.visibility == FoodItem.Visibility.PRIVATE
+            and child_food.visibility == FoodItem.Visibility.PRIVATE
             and parent_food.owner_id != child_food.owner_id
         ):
             raise ValidationError(
-                {"child_version": "Personal foods cannot use another user's food."}
+                {"child_version": "Private foods cannot use another user's food."}
             )
 
         pending = [self.child_version_id]

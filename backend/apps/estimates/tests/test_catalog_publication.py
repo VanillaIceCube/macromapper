@@ -114,9 +114,11 @@ class CatalogPublicationTests(ProposalFixtures, TestCase):
             )
 
         self.assertEqual(created.status_code, 201)
-        shared_apple = FoodItem.objects.get(name="Apple", scope=FoodItem.Scope.SHARED)
+        shared_apple = FoodItem.objects.get(
+            name="Apple", visibility=FoodItem.Visibility.PUBLIC
+        )
         self.assertIsNone(shared_apple.owner)
-        self.assertIsNotNone(shared_apple.shared_fingerprint)
+        self.assertIsNotNone(shared_apple.signature)
         self.assertEqual(
             shared_apple.current_version.provenance,
             FoodItemVersion.Provenance.AI_ESTIMATE,
@@ -164,7 +166,9 @@ class CatalogPublicationTests(ProposalFixtures, TestCase):
         other_version = (
             MealEntry.objects.get(pk=accepted.data["id"]).items.get().food_version
         )
-        self.assertEqual(other_version.food_item.scope, FoodItem.Scope.PERSONAL)
+        self.assertEqual(
+            other_version.food_item.visibility, FoodItem.Visibility.PRIVATE
+        )
         self.assertEqual(other_version.food_item.owner, self.other_user)
         self.assertEqual(other_version.derived_from_id, shared_apple.current_version_id)
         self.assertEqual(shared_apple.current_version.calories, Decimal("95"))
@@ -187,12 +191,12 @@ class CatalogPublicationTests(ProposalFixtures, TestCase):
         saved_version = (
             MealEntry.objects.get(pk=accepted.data["id"]).items.get().food_version
         )
-        self.assertEqual(saved_version.food_item.scope, FoodItem.Scope.SHARED)
+        self.assertEqual(saved_version.food_item.visibility, FoodItem.Visibility.PUBLIC)
         self.assertEqual(
             saved_version.provenance, FoodItemVersion.Provenance.AI_ESTIMATE
         )
         self.assertEqual(
-            FoodItem.objects.filter(scope=FoodItem.Scope.PERSONAL).count(), 0
+            FoodItem.objects.filter(visibility=FoodItem.Visibility.PRIVATE).count(), 0
         )
 
     def test_equivalent_ai_outputs_are_deduplicated(self):

@@ -23,22 +23,22 @@ class FoodModelIntegrityTests(FoodModelFixtures, TestCase):
         with self.assertRaises(IntegrityError), transaction.atomic():
             FoodItem.objects.create(
                 name="Ownerless food",
-                scope=FoodItem.Scope.PERSONAL,
+                visibility=FoodItem.Visibility.PRIVATE,
             )
 
-    def test_personal_food_cannot_use_a_shared_fingerprint(self):
+    def test_personal_food_cannot_use_a_signature(self):
         with self.assertRaises(IntegrityError), transaction.atomic():
             FoodItem.objects.create(
                 name="Personal fingerprint",
-                scope=FoodItem.Scope.PERSONAL,
+                visibility=FoodItem.Visibility.PRIVATE,
                 owner=self.user,
-                shared_fingerprint="a" * 64,
+                signature="a" * 64,
             )
 
     def test_shared_version_requires_confidence(self):
         shared_food = FoodItem.objects.create(
             name="Shared food",
-            scope=FoodItem.Scope.SHARED,
+            visibility=FoodItem.Visibility.PUBLIC,
         )
         version = FoodItemVersion(
             food_item=shared_food,
@@ -55,18 +55,18 @@ class FoodModelIntegrityTests(FoodModelFixtures, TestCase):
     def test_component_validation_rejects_cycles(self):
         first = create_food_item(
             name="First food",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin=FoodItem.Origin.GENERIC,
+            producer="",
             owner=self.user,
             definition=food_definition(),
             created_by=self.user,
         )
         second = create_food_item(
             name="Second food",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin=FoodItem.Origin.GENERIC,
+            producer="",
             owner=self.user,
             definition=food_definition(),
             created_by=self.user,
@@ -88,18 +88,18 @@ class FoodModelIntegrityTests(FoodModelFixtures, TestCase):
     def test_shared_composite_cannot_expose_a_personal_component(self):
         personal_food = create_food_item(
             name="Private component",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin=FoodItem.Origin.GENERIC,
+            producer="",
             owner=self.user,
             definition=food_definition(confidence=None),
             created_by=self.user,
         )
         shared_food = create_food_item(
             name="Shared composite",
-            scope=FoodItem.Scope.SHARED,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PUBLIC,
+            origin=FoodItem.Origin.GENERIC,
+            producer="",
             owner=None,
             definition=food_definition(),
             created_by=self.user,
@@ -116,9 +116,9 @@ class FoodModelIntegrityTests(FoodModelFixtures, TestCase):
     def test_new_version_preserves_the_old_nutrient_values(self):
         food = create_food_item(
             name="Versioned food",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin=FoodItem.Origin.GENERIC,
+            producer="",
             owner=self.user,
             definition=food_definition(calories="100"),
             created_by=self.user,

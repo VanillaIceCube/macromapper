@@ -10,9 +10,6 @@ from django.test import TestCase
 from apps.foods.models import FoodItem, FoodItemVersion
 
 from ..models import MealProposal
-from ..provider import (
-    EstimationProviderError,
-)
 from ..services import (
     _catalog_food,
     _shared_estimate_items,
@@ -95,7 +92,7 @@ class RecipeEvidenceIntegrationTests(TestCase):
         version = FoodItemVersion.objects.get(pk=version_id)
         self.assertEqual(version.calories, Decimal("710"))
         self.assertTrue(version.sources.get().is_official)
-        self.assertEqual(FoodItem.objects.filter(scope="personal").count(), 0)
+        self.assertEqual(FoodItem.objects.filter(visibility="private").count(), 0)
 
     def test_reparenting_invalidates_parent_verification_and_rolls_up_recipe_once(self):
         proposal = self.verified_recipe(fraction="0.75")
@@ -151,33 +148,13 @@ class RecipeEvidenceIntegrationTests(TestCase):
         self.assertTrue(version.sources.get().is_official)
         self.assertTrue(version.sources.get().evidence["retrieved"])
 
-    def test_conflicting_market_and_evidence_region_rejects_publication_atomically(
-        self,
-    ):
-        item = researched_pizza(components=True)
-        item["market"] = "GB"
-        self.assertEqual(item["region"], "US")
-        self.assertEqual(item["sources"][0]["evidence"]["region"], "US")
-        with self.assertRaises(EstimationProviderError):
-            _shared_estimate_items(researched_estimate(item))
-        self.assertEqual(FoodItem.objects.count(), 0)
-        self.assertEqual(FoodItemVersion.objects.count(), 0)
-
-    def test_market_only_and_region_only_share_verified_regional_identity(self):
-        region_only = _shared_estimate_items(researched_estimate(researched_pizza()))[0]
-        canonical = FoodItem.objects.get(pk=region_only["food_item_id"])
-        self.assertEqual(canonical.market, "US")
-        market_item = researched_pizza()
-        market_item.pop("region")
-        market_item["evidence"] = {"research_status": "found"}
-        market_item["market"] = "US"
-        market_only = _shared_estimate_items(researched_estimate(market_item))[0]
-        self.assertEqual(market_only["food_item_id"], region_only["food_item_id"])
-        self.assertEqual(market_only["food_version_id"], region_only["food_version_id"])
-        self.assertEqual(market_only["provenance"], "official")
-        self.assertEqual(market_only["evidence"]["region"], "US")
-        self.assertEqual(
-            market_only["evidence"]["nutrients"]["calories"]["status"],
-            "official_verified",
-        )
-        self.assertEqual(canonical.versions.count(), 1)
+    def test_region_remains_part_of_evidence_only(self):
+        verified = _shared_estimate_items(researched_estimate(researched_pizza()))[0]
+        self.assertEqual(verified["evidence"]["region"], "US")
+        self.assertEqual(verified["provenance"], "official")
+        raw = researched_pizza()
+        raw["region"] = "GB"
+        other = _shared_estimate_items(researched_estimate(raw))[0]
+        self.assertEqual(verified["food_item_id"], other["food_item_id"])
+        self.assertNotEqual(verified["food_version_id"], other["food_version_id"])
+        self.assertNotEqual(other["provenance"], "official")

@@ -39,9 +39,9 @@ class ComponentGraphTests(TestCase):
     def make_food(cls, name, components):
         return create_food_item(
             name=name,
-            scope=FoodItem.Scope.SHARED,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PUBLIC,
+            origin=FoodItem.Origin.GENERIC,
+            producer="",
             owner=None,
             definition={
                 **definition(components=components),
@@ -188,8 +188,8 @@ class ComponentGraphTests(TestCase):
             "food_item_id": True,
             "food_version_id": "1",
             "food_name": None,
-            "provider_name": [],
-            "origin_type": "unknown",
+            "producer": [],
+            "origin": "unknown",
             "servings": "NaN",
             "serving_quantity": 1,
             "serving_unit": {},

@@ -27,9 +27,9 @@ const editableLeaf = (overrides = {}) => ({
 const catalogFood = {
   id: 7,
   name: 'Apple',
-  provider_name: 'Orchard',
-  origin_type: 'branded',
-  scope: 'shared',
+  producer: 'Orchard',
+  origin: 'branded',
+  visibility: 'public',
   current_version: {
     id: 9,
     serving_quantity: '1',

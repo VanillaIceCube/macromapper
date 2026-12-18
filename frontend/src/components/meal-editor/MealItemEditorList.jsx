@@ -272,7 +272,7 @@ function MealItemEditorRow({
         <NutritionSourceDetails
           label={item.name + ' source details'}
           provenance={draftFoodSourceLabel(item)}
-          provider={item.provider_name}
+          provider={item.producer}
           confidence={item.confidence_score}
           sources={item.sources}
         />

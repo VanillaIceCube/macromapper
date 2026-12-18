@@ -90,7 +90,7 @@ application's writable serializers.
 
 | Area | Read tools | Direct routine changes | Separate app approval |
 | --- | --- | --- | --- |
-| Foods | `search_foods`, `get_food` | Create/update personal foods | Archive |
+| Foods | `search_foods`, `get_food` | Create foods and update private foods | Archive |
 | Meals | `meal_diary`, `get_meal`, `nutrition_totals` | Create named meals/drafts; edit fields or replace items through `meal.update`/`meal.draft_update` | Delete |
 | Proposals | `list_proposals` (summaries), `get_proposal` (current-item pages) | Edit fields/items; accept a reviewed proposal into a new meal | Delete |
 | Paid estimation | Read proposals before acceptance | All four estimate/follow-up/adjustment actions, with separate estimate scope | None by default; optional preparation remains available |
@@ -172,7 +172,7 @@ the change and reservation.
 Meal drafts validate the same catalog authorization and component rules as
 saving. Every draft item must reference a visible catalog food/version pair. For
 a manual food, first execute `food.create`, then use its returned food/version
-IDs in `meal.draft_create` or `meal.draft_update`. This preserves personal-food
+IDs in `meal.draft_create` or `meal.draft_update`. Use origin, producer and product_code for food identity. Only pass public visibility after explicit consent. Omit visibility to keep the food private. This preserves personal-food
 ownership and provenance; a source URL or `user_entered` label alone does not
 create a catalog food. Draft creation saves the diary directly without an AI call.
 Invalid drafts fail before a request receipt or business change is stored.

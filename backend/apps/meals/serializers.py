@@ -16,8 +16,8 @@ REQUIRED_SNAPSHOT_FIELDS = {
     "food_item_id",
     "food_version_id",
     "food_name",
-    "provider_name",
-    "origin_type",
+    "producer",
+    "origin",
     "servings",
     "serving_quantity",
     "serving_unit",
@@ -80,11 +80,11 @@ def _is_valid_component_snapshot(components):
         ):
             return False
         if not _has_string_fields(
-            component, ("food_name", "provider_name", "serving_label")
+            component, ("food_name", "producer", "serving_label")
         ):
             return False
         for field, choices in (
-            ("origin_type", FoodItem.OriginType.values),
+            ("origin", FoodItem.Origin.values),
             ("serving_unit", FoodItemVersion.ServingUnit.values),
             ("provenance", FoodItemVersion.Provenance.values),
         ):
@@ -157,7 +157,7 @@ class MealItemSerializer(serializers.ModelSerializer):
     nutrients = serializers.SerializerMethodField()
     component_snapshot = serializers.SerializerMethodField()
     portion_options = serializers.SerializerMethodField()
-    origin_type = serializers.CharField(source="food_version.food_item.origin_type")
+    origin = serializers.CharField(source="food_version.food_item.origin")
     serving_weight_grams = serializers.DecimalField(
         source="food_version.serving_weight_grams",
         max_digits=10,
@@ -179,8 +179,8 @@ class MealItemSerializer(serializers.ModelSerializer):
             "food_item_id",
             "food_version_id",
             "food_name",
-            "provider_name",
-            "origin_type",
+            "producer",
+            "origin",
             "servings",
             "order",
             "serving_quantity",

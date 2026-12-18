@@ -19,17 +19,17 @@ from ..provider import (
 def shared_food(
     *,
     name,
-    provider_name="",
-    origin_type="generic",
+    producer="",
+    origin="generic",
     components=None,
     provenance=FoodItemVersion.Provenance.OFFICIAL,
     confidence="0.990",
 ):
     return create_food_item(
         name=name,
-        scope=FoodItem.Scope.SHARED,
-        origin_type=origin_type,
-        provider_name=provider_name,
+        visibility=FoodItem.Visibility.PUBLIC,
+        origin=origin,
+        producer=producer,
         owner=None,
         definition={
             "serving_quantity": Decimal("1"),
@@ -46,7 +46,7 @@ def shared_food(
             "sources": [
                 {
                     "title": f"{name} nutrition",
-                    "provider": provider_name or "Example source",
+                    "provider": producer or "Example source",
                     "url": f"https://example.com/{name.lower().replace(' ', '-')}",
                 }
             ],
@@ -79,8 +79,8 @@ def ai_estimate():
         "food_item_id": None,
         "food_version_id": None,
         "name": "Burger patty",
-        "provider_name": "Example Restaurant",
-        "origin_type": "restaurant",
+        "producer": "Example Restaurant",
+        "origin": "restaurant",
         "servings": "2",
         "serving_quantity": "1",
         "serving_unit": "item",
@@ -104,8 +104,8 @@ def ai_estimate():
                 "food_item_id": None,
                 "food_version_id": None,
                 "name": "Restaurant burger",
-                "provider_name": "Example Restaurant",
-                "origin_type": "restaurant",
+                "producer": "Example Restaurant",
+                "origin": "restaurant",
                 "servings": "1",
                 "serving_quantity": "1",
                 "serving_unit": "item",
@@ -128,8 +128,8 @@ def simple_ai_estimate(*, name="Apple", calories="95"):
     item.update(
         {
             "name": name,
-            "provider_name": "",
-            "origin_type": "generic",
+            "producer": "",
+            "origin": "generic",
             "servings": "1",
             "serving_label": f"one {name.lower()}",
             "serving_weight_grams": "182",
@@ -150,8 +150,8 @@ URL = "https://www.costco.com/food-court-nutrition.pdf"
 def pizza(*, components=False):
     item = simple_ai_estimate(name="Cheese Pizza Slice", calories="710")["items"][0]
     item.update(
-        provider_name="Costco Food Court",
-        origin_type="restaurant",
+        producer="Costco Food Court",
+        origin="restaurant",
         region="US",
         serving_label="1 slice",
         serving_weight_grams="300",
@@ -166,7 +166,7 @@ def pizza(*, components=False):
             "evidence": {
                 "retrieved": True,
                 "product_name": item["name"],
-                "brand": item["provider_name"],
+                "brand": item["producer"],
                 "region": "US",
                 "serving_label": "1 slice",
                 "serving_quantity": "1",

@@ -314,7 +314,7 @@ test('compares saved portions by calories and reveals the selected food’s stor
     {
       id: 2,
       food_name: 'Yogurt',
-      provider_name: 'Dairy kitchen',
+      producer: 'Dairy kitchen',
       provenance: 'official',
       confidence_score: '0',
       servings: '0.5',

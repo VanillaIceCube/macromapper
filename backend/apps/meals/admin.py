@@ -99,7 +99,7 @@ class MealEntryAdmin(admin.ModelAdmin):
         "owner__username",
         "owner__email",
         "items__food_name",
-        "items__provider_name",
+        "items__producer",
     )
     autocomplete_fields = ("owner",)
     date_hierarchy = "entry_date"
@@ -180,7 +180,7 @@ class MealItemAdmin(admin.ModelAdmin):
     list_filter = ("meal_entry__entry_date", "serving_unit")
     search_fields = (
         "food_name",
-        "provider_name",
+        "producer",
         "meal_entry__name",
         "meal_entry__owner__username",
         "meal_entry__owner__email",
@@ -197,7 +197,7 @@ class MealItemAdmin(admin.ModelAdmin):
         "servings",
         "order",
         "food_name",
-        "provider_name",
+        "producer",
         "serving_quantity",
         "serving_unit",
         "serving_label",
@@ -221,7 +221,7 @@ class MealItemAdmin(admin.ModelAdmin):
             {
                 "fields": (
                     "food_name",
-                    "provider_name",
+                    "producer",
                     "servings",
                     ("serving_quantity", "serving_unit"),
                     "serving_label",

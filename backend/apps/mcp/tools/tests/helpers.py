@@ -59,9 +59,9 @@ class MCPToolFixtures:
         self.raw = "fixture-local-token"
         self.food = create_food_item(
             name="Apple",
-            scope="shared",
-            origin_type="generic",
-            provider_name="",
+            visibility="public",
+            origin="generic",
+            producer="",
             owner=None,
             definition=definition(),
             created_by=None,
@@ -150,9 +150,9 @@ class MealToolFixtures(MCPToolFixtures):
             data["nutrients"] = dict.fromkeys(NUTRIENT_FIELDS, "1")
             child = create_food_item(
                 name=f"Synthetic ingredient {index}",
-                scope="shared",
-                origin_type="generic",
-                provider_name="",
+                visibility="public",
+                origin="generic",
+                producer="",
                 owner=None,
                 definition=data,
                 created_by=None,
@@ -162,9 +162,9 @@ class MealToolFixtures(MCPToolFixtures):
         data["components"] = children
         return create_food_item(
             name="Synthetic composite",
-            scope="shared",
-            origin_type="generic",
-            provider_name="",
+            visibility="public",
+            origin="generic",
+            producer="",
             owner=None,
             definition=data,
             created_by=None,

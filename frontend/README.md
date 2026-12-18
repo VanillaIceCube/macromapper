@@ -107,8 +107,8 @@ nested-component controls are used for AI-reviewed meals, manual mapping, and
 editing existing diary entries. Existing meals save back to the same entry
 rather than creating a duplicate.
 The desktop editor shows the catalog beside the draft. On phones, **Find food**
-and **Your meal** share a draft and a save action. Filter the catalog by scope,
-type, provider or provenance. Select a food’s name to inspect its nutrition and
+and **Your meal** share a draft and a save action. Filter the catalog by visibility,
+origin, producer or provenance. Select a food’s name to inspect its nutrition and
 sources, or use the plus or check to add or remove it. Portion edits update the
 chart and totals. Each saved meal shows its provenance and confidence.
 Official/verified, catalog-estimate, AI-estimate, and **AI estimate — adjusted

@@ -81,8 +81,8 @@ class MCPMealDraftTests(MealToolFixtures, TestCase):
                     "food.create",
                     payload={
                         "name": "Synthetic manual bar",
-                        "origin_type": "generic",
-                        "provider_name": "",
+                        "origin": "generic",
+                        "producer": "",
                         "definition": definition("180"),
                     },
                 )
@@ -212,9 +212,9 @@ class MCPMealDraftTests(MealToolFixtures, TestCase):
     ):
         foreign = create_food_item(
             name="Private food",
-            scope="personal",
-            origin_type="generic",
-            provider_name="",
+            visibility="private",
+            origin="generic",
+            producer="",
             owner=self.other,
             definition=definition(),
             created_by=self.other,

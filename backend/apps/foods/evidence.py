@@ -29,7 +29,7 @@ def source_matches(item, source):
     return bool(
         evidence.get("retrieved") is True
         and normalized(evidence.get("product_name")) == normalized(item.get("name"))
-        and normalized(evidence.get("brand")) == normalized(item.get("provider_name"))
+        and normalized(evidence.get("brand")) == normalized(item.get("producer"))
         and evidence.get("region")
         and normalized(evidence["region"]) == normalized(item.get("region"))
         and evidence.get("serving_quantity") is not None

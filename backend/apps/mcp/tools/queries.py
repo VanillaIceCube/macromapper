@@ -189,7 +189,7 @@ def catalog_state(food_ids, version_ids, owner):
 
     foods = list(rows(FoodItem).filter(pk__in=food_ids).order_by("pk"))
     if len(foods) != len(food_ids) or any(
-        food.scope == "personal" and food.owner_id != owner.pk for food in foods
+        food.visibility == "private" and food.owner_id != owner.pk for food in foods
     ):
         raise ValidationError("Food unavailable.")
     pending |= {food.current_version_id for food in foods if food.current_version_id}
@@ -236,7 +236,8 @@ def catalog_state(food_ids, version_ids, owner):
         .values()
     )
     if any(
-        food["scope"] == "personal" and food["owner_id"] != owner.pk for food in related
+        food["visibility"] == "private" and food["owner_id"] != owner.pk
+        for food in related
     ):
         raise ValidationError("Food unavailable.")
     sources = list(

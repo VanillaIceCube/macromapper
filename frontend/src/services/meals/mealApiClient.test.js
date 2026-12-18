@@ -122,15 +122,15 @@ describe('mealApiClient', () => {
     const results = await searchFoods('apple', {
       limit: 26,
       offset: 20,
-      scope: 'personal',
-      provider: 'Example Orchard',
+      visibility: 'private',
+      producer: 'Example Orchard',
       provenance: 'official',
-      originType: 'branded',
+      origin: 'branded',
     });
 
     expect(results).toEqual([{ id: 1, name: 'Apple' }]);
     expect(apiFetch).toHaveBeenCalledWith(
-      '/api/foods/?search=apple&limit=26&offset=20&scope=personal&provider=Example+Orchard&provenance=official&origin_type=branded',
+      '/api/foods/?search=apple&limit=26&offset=20&visibility=private&producer=Example+Orchard&provenance=official&origin=branded',
       undefined,
     );
   });

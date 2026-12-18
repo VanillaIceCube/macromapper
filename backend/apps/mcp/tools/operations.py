@@ -436,12 +436,10 @@ def operation_schema(raw, action):
             strings = {
                 "key",
                 "name",
-                "provider_name",
+                "producer",
                 "serving_label",
                 "selected_portion_key",
-                "market",
-                "product_identifier",
-                "identity_url",
+                "product_code",
             }
             decimals = {
                 "servings",
@@ -482,9 +480,9 @@ def operation_schema(raw, action):
             )
             fields = schema["items"]["fields"]
             fields["natural_servings"] = natural_servings_schema
-            fields["origin_type"] = {
+            fields["origin"] = {
                 "type": "string",
-                "choices": list(FoodItem.OriginType.values),
+                "choices": list(FoodItem.Origin.values),
             }
             fields["serving_unit"] = {
                 "type": "string",
@@ -596,7 +594,7 @@ def invoke(action, operation, actor, target, serializer, target_id, selected_ids
             output = settings_services.update_settings(actor, data)
         elif action == "food.create":
             output = serialize(
-                "foods", actor, food_services.create_personal_food(actor, data)
+                "foods", actor, food_services.create_manual_food(actor, data)
             )
         elif action == "food.update":
             output = serialize(

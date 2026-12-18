@@ -54,7 +54,7 @@ class NaturalServingSelectionTests(NaturalServingFixtures, TestCase):
         self.assertFalse(reviewed[0]["is_user_modified"])
         meal = accept_reviewed_proposal(self.user, proposal)
         self.assertEqual(meal.items.get().calories, 240)
-        self.assertEqual(FoodItem.objects.filter(scope="personal").count(), 0)
+        self.assertEqual(FoodItem.objects.filter(visibility="private").count(), 0)
         client = APIClient()
         client.force_authenticate(self.user)
         response = client.get(f"/api/meals/{meal.pk}/")
@@ -81,8 +81,8 @@ class NaturalServingSelectionTests(NaturalServingFixtures, TestCase):
         branded = generic.model_copy(
             update={
                 "name": "Jumbo Apple Snack",
-                "provider_name": "Example",
-                "origin_type": "branded",
+                "producer": "Example",
+                "origin": "branded",
             }
         )
         self.assertEqual(
@@ -179,7 +179,7 @@ class NaturalServingSelectionTests(NaturalServingFixtures, TestCase):
         self.assertEqual(meal.items.get(order=1).calories, Decimal("120"))
         self.assertEqual(meal.items.get(order=1).selected_portion_key, "size:large")
         self.assertEqual(self.apple.versions.count(), 1)
-        self.assertEqual(FoodItem.objects.filter(scope="personal").count(), 0)
+        self.assertEqual(FoodItem.objects.filter(visibility="private").count(), 0)
 
     def test_serialized_size_selection_survives_canonical_name_and_generic_label(self):
         self.apple.current_version.refresh_from_db()
@@ -255,4 +255,4 @@ class NaturalServingSelectionTests(NaturalServingFixtures, TestCase):
         )
         self.assertEqual(meal.items.get(order=1).selected_portion_key, "size:large")
         self.assertEqual(self.apple.versions.count(), 1)
-        self.assertEqual(FoodItem.objects.filter(scope="personal").count(), 0)
+        self.assertEqual(FoodItem.objects.filter(visibility="private").count(), 0)

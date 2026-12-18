@@ -194,13 +194,12 @@ def _catalog_food_rank(food, *, user):
     if owner_priority and version.derived_from_id:
         base = version.derived_from
         if (
-            base.food_item.scope == FoodItem.Scope.SHARED
-            and product_name(food.name, food.provider_name)
-            == product_name(base.food_item.name, base.food_item.provider_name)
-            and provider_identity(food.provider_name)
-            == provider_identity(base.food_item.provider_name)
-            and food.market == base.food_item.market
-            and food.product_identifier == base.food_item.product_identifier
+            base.food_item.visibility == FoodItem.Visibility.PUBLIC
+            and product_name(food.name, food.producer)
+            == product_name(base.food_item.name, base.food_item.producer)
+            and provider_identity(food.producer)
+            == provider_identity(base.food_item.producer)
+            and food.product_code == base.food_item.product_code
             and (version.content_fingerprint or version_fingerprint(version))
             == (base.content_fingerprint or version_fingerprint(base))
         ):
@@ -232,7 +231,7 @@ def _shared_provider_context(*, description, foods, user):
     ]
     providers = {}
     for food in foods:
-        provider_tokens = _identity_tokens(food.provider_name)
+        provider_tokens = _identity_tokens(food.producer)
         if not provider_tokens:
             continue
         match = _best_phrase_span(
@@ -247,7 +246,7 @@ def _shared_provider_context(*, description, foods, user):
             len(provider_tokens),
             len(identity),
             _catalog_food_rank(food, user=user),
-            food.provider_name,
+            food.producer,
         )
         if identity not in providers or candidate > providers[identity]:
             providers[identity] = candidate
@@ -256,11 +255,11 @@ def _shared_provider_context(*, description, foods, user):
     return next(iter(providers.values()))[-1]
 
 
-def _append_provider_context(description, provider_name):
-    if not description or not provider_name:
+def _append_provider_context(description, producer):
+    if not description or not producer:
         return description
     provider_match = _best_phrase_span(
-        phrase_tokens=_identity_tokens(provider_name),
+        phrase_tokens=_identity_tokens(producer),
         query_tokens=[
             token
             for token in _query_tokens(description)
@@ -270,7 +269,7 @@ def _append_provider_context(description, provider_name):
     )
     if provider_match is not None and provider_match["score"] >= 0.78:
         return description
-    return f"{description} {provider_name}"
+    return f"{description} {producer}"
 
 
 def _has_partial_catalog_conflict(*, description, matches, unmatched_tokens):
@@ -305,10 +304,10 @@ def _quantity_for_match(*, match, all_tokens, used_quantity_indexes):
     food = match["food"]
     natural_sizes = (
         {option["key"] for option in food.current_version.natural_servings}
-        if food.origin_type == FoodItem.OriginType.GENERIC
+        if food.origin == FoodItem.Origin.GENERIC
         else set()
     )
-    if food.origin_type == FoodItem.OriginType.GENERIC and not food.provider_name:
+    if food.origin == FoodItem.Origin.GENERIC and not food.producer:
         declared_size = _size_key(food.current_version.serving_label)
         if declared_size:
             natural_sizes.add(declared_size)
@@ -429,11 +428,9 @@ def _catalog_food(
         "food_item_id": food.pk,
         "food_version_id": version.pk,
         "name": food.name,
-        "provider_name": food.provider_name,
-        "origin_type": food.origin_type,
-        "market": food.market,
-        "product_identifier": food.product_identifier,
-        "identity_url": food.identity_url,
+        "producer": food.producer,
+        "origin": food.origin,
+        "product_code": food.product_code,
         "servings": str(servings),
         "serving_quantity": str(version.serving_quantity),
         "serving_unit": version.serving_unit,
@@ -510,7 +507,7 @@ def _tokens_are_covered(required_tokens, candidate_tokens, *, threshold=0.86):
 
 
 def _intent_search_tokens(intent):
-    provider_tokens = set(_identity_tokens(intent.get("provider_name", "")))
+    provider_tokens = set(_identity_tokens(intent.get("producer", "")))
     return [
         token
         for token in _identity_tokens(intent.get("search_name", ""))
@@ -529,7 +526,7 @@ def _intent_defining_tokens(intent):
 
 def _intent_queries(intent):
     values = [intent.get("search_name", ""), *intent.get("aliases", [])]
-    provider_tokens = set(_identity_tokens(intent.get("provider_name", "")))
+    provider_tokens = set(_identity_tokens(intent.get("producer", "")))
     queries = []
     seen = set()
     for value in values:
@@ -575,7 +572,7 @@ def _resolve_catalog_intent(*, intent, user, foods):
             ]
         )
     )
-    if not intent.get("provider_name"):
+    if not intent.get("producer"):
         intent["search_name"] = canonical_generic_name(intent.get("search_name", ""))
         intent["defining_terms"] = [
             canonical_generic_name(term + " food").removesuffix(" food")
@@ -586,7 +583,7 @@ def _resolve_catalog_intent(*, intent, user, foods):
         intent["aliases"] = [
             canonical_generic_name(alias) for alias in intent.get("aliases", [])
         ]
-    provider_tokens = _identity_tokens(intent.get("provider_name", ""))
+    provider_tokens = _identity_tokens(intent.get("producer", ""))
     provider_identity = "".join(provider_tokens)
     defining_tokens = _intent_defining_tokens(intent)
     queries = _intent_queries(intent)
@@ -595,7 +592,7 @@ def _resolve_catalog_intent(*, intent, user, foods):
 
     candidates = []
     for food in foods:
-        if food.origin_type == FoodItem.OriginType.GENERIC and not food.provider_name:
+        if food.origin == FoodItem.Origin.GENERIC and not food.producer:
             if not _catalog_supports_size(food, requested_size):
                 continue
             requested_weight = intent.get("requested_serving_weight_grams")
@@ -609,7 +606,7 @@ def _resolve_catalog_intent(*, intent, user, foods):
                 )
             ):
                 continue
-        food_provider_tokens = _identity_tokens(food.provider_name)
+        food_provider_tokens = _identity_tokens(food.producer)
         food_provider_identity = "".join(food_provider_tokens)
         if provider_identity:
             provider_score = _token_similarity(
@@ -620,9 +617,9 @@ def _resolve_catalog_intent(*, intent, user, foods):
                 continue
         else:
             provider_score = 0
-            if food.origin_type in {
-                FoodItem.OriginType.BRANDED,
-                FoodItem.OriginType.RESTAURANT,
+            if food.origin in {
+                FoodItem.Origin.BRANDED,
+                FoodItem.Origin.RESTAURANT,
             }:
                 continue
 
@@ -705,7 +702,7 @@ def _validated_search_intents(result):
             {
                 "raw_text": raw_text[:300],
                 "search_name": search_name[:200],
-                "provider_name": str(item.get("provider_name", "")).strip()[:160],
+                "producer": str(item.get("producer", "")).strip()[:160],
                 "quantity": quantity,
                 "defining_terms": [
                     str(term).strip()[:80]
@@ -743,8 +740,7 @@ def resolve_catalog_intents(*, intents, user):
         food = match["food"]
         size_key = (
             _size_key(match["raw_text"])
-            if food.origin_type == FoodItem.OriginType.GENERIC
-            and not food.provider_name
+            if food.origin == FoodItem.Origin.GENERIC and not food.producer
             else ""
         )
         portion_identity = (food.pk, size_key)
@@ -777,7 +773,7 @@ def _resolve_catalog_clause(*, description, user, foods):
     best_identity_foods = {}
     for food in foods:
         identity = (
-            "".join(_identity_tokens(food.provider_name)),
+            "".join(_identity_tokens(food.producer)),
             "".join(_identity_tokens(food.name)),
         )
         existing = best_identity_foods.get(identity)
@@ -804,13 +800,13 @@ def _resolve_catalog_clause(*, description, user, foods):
             + FOOD_ITEM_BOUNDARY_PATTERN.split(description[end:])[0]
         )
         if (
-            food.origin_type == FoodItem.OriginType.GENERIC
-            and not food.provider_name
+            food.origin == FoodItem.Origin.GENERIC
+            and not food.producer
             and not _catalog_supports_size(food, _size_key(match_context))
         ):
             continue
         provider_match = _best_phrase_span(
-            phrase_tokens=_identity_tokens(food.provider_name),
+            phrase_tokens=_identity_tokens(food.producer),
             query_tokens=query_tokens,
         )
         provider_indexes = (
@@ -869,7 +865,7 @@ def _resolve_catalog_clause(*, description, user, foods):
     covered_indexes = claimed_name_indexes | used_quantity_indexes
     for match in selected:
         covered_indexes.update(match["provider_indexes"])
-        if match["food"].origin_type == FoodItem.OriginType.GENERIC:
+        if match["food"].origin == FoodItem.Origin.GENERIC:
             available = {
                 option["key"]
                 for option in match["food"].current_version.natural_servings
@@ -1146,10 +1142,10 @@ def _published_provider_item(item, *, depth=0):
     if not isinstance(nutrients, dict) or set(nutrients) - set(NUTRIENT_FIELDS):
         raise _catalog_publication_error()
 
-    origin_type = item.get("origin_type") or FoodItem.OriginType.GENERIC
+    origin = item.get("origin") or FoodItem.Origin.GENERIC
     serving_unit = item.get("serving_unit") or FoodItemVersion.ServingUnit.SERVING
     provenance = item.get("provenance") or FoodItemVersion.Provenance.AI_ESTIMATE
-    if origin_type not in FoodItem.OriginType.values:
+    if origin not in FoodItem.Origin.values:
         raise _catalog_publication_error()
     if serving_unit not in FoodItemVersion.ServingUnit.values:
         raise _catalog_publication_error()
@@ -1159,16 +1155,17 @@ def _published_provider_item(item, *, depth=0):
     }:
         raise _catalog_publication_error()
 
-    provider_name = _published_text(
-        item.get("provider_name", ""),
+    producer = _published_text(
+        item.get("producer", ""),
         max_length=160,
         allow_blank=True,
     )
-    if (
-        origin_type in {FoodItem.OriginType.BRANDED, FoodItem.OriginType.RESTAURANT}
-        and not provider_name
-    ):
+    if origin in {FoodItem.Origin.BRANDED, FoodItem.Origin.RESTAURANT} and not producer:
         raise _catalog_publication_error()
+
+    if origin == FoodItem.Origin.HOMEMADE:
+        # Only a human contributor may opt in to a public byline.
+        producer = ""
 
     nutrient_limits = {
         "calories": 10000,
@@ -1201,7 +1198,7 @@ def _published_provider_item(item, *, depth=0):
     if not isinstance(key, str) or not re.fullmatch(r"[A-Za-z0-9_.-]{1,160}", key):
         raise _catalog_publication_error()
     safe_name = _published_text(item.get("name"), max_length=200)
-    if origin_type == "generic" and not provider_name:
+    if origin == "generic" and not producer:
         safe_name = _published_text(canonical_generic_name(safe_name), max_length=200)
     try:
         natural_servings = clean_natural_servings(item.get("natural_servings", []))
@@ -1219,32 +1216,16 @@ def _published_provider_item(item, *, depth=0):
         max_length=80,
         allow_blank=True,
     )
-    market = _published_text(item.get("market", ""), max_length=80, allow_blank=True)
-    if (
-        region
-        and market
-        and _normalize_search_token(region) != _normalize_search_token(market)
-    ):
-        raise _catalog_publication_error()
-    # The identity's market and source verification's region describe the same
-    # explicitly supplied context; neither may contradict the other.
-    region, market = region or market, market or region
     result = {
         "region": region,
         "key": key,
         "name": safe_name,
         "natural_servings": natural_servings,
-        "market": market,
-        "product_identifier": _published_text(
-            item.get("product_identifier", ""), max_length=160, allow_blank=True
+        "product_code": _published_text(
+            item.get("product_code", ""), max_length=160, allow_blank=True
         ),
-        "identity_url": _published_source(
-            {"title": "Product identity", "url": item["identity_url"]}
-        )["url"]
-        if item.get("identity_url")
-        else "",
-        "provider_name": provider_name,
-        "origin_type": origin_type,
+        "producer": producer,
+        "origin": origin,
         "servings": _published_decimal(
             item.get("servings", "1"),
             positive=True,
@@ -1369,14 +1350,14 @@ def _shared_estimate_items(estimate):
 
 def _semantic_food_identity(item):
     return (
-        "".join(_identity_tokens(item.get("provider_name", ""))),
+        "".join(_identity_tokens(item.get("producer", ""))),
         "".join(_identity_tokens(item.get("name", ""))),
-        item.get("origin_type") or FoodItem.OriginType.GENERIC,
+        item.get("origin") or FoodItem.Origin.GENERIC,
     )
 
 
 def _select_described_size(item, description):
-    if item.get("origin_type") != FoodItem.OriginType.GENERIC:
+    if item.get("origin") != FoodItem.Origin.GENERIC:
         return
     # Require the size and food name in the same clause. Do not borrow the size
     # of another meal item, or reinterpret a branded marketed size.
@@ -1750,13 +1731,11 @@ def _follow_up_search_intent(item):
     search = item.get("_catalog_search")
     if not isinstance(search, dict):
         search = {}
-    provider_name = str(
-        search.get("provider_name") or item.get("provider_name", "")
-    ).strip()
+    producer = str(search.get("producer") or item.get("producer", "")).strip()
     search_name = str(search.get("search_name") or item.get("name", "")).strip()
     raw_text = " ".join(
         value
-        for value in (search_name, provider_name, item.get("serving_label", ""))
+        for value in (search_name, producer, item.get("serving_label", ""))
         if value
     )
     intents = _validated_search_intents(
@@ -1765,7 +1744,7 @@ def _follow_up_search_intent(item):
                 {
                     "raw_text": raw_text,
                     "search_name": search_name,
-                    "provider_name": provider_name,
+                    "producer": producer,
                     "quantity": item.get("servings", search.get("quantity", 1)),
                     "defining_terms": search.get("defining_terms", []),
                     "aliases": search.get("aliases", []),
@@ -2017,12 +1996,14 @@ def _visible_catalog_versions_map(*, owner, pairs, allowed_version_ids=()):
     visible = (
         Q(food_item__archived_at__isnull=True)
         | Q(
-            food_item__scope=FoodItem.Scope.SHARED,
-            food_item__merged_into__scope=FoodItem.Scope.SHARED,
+            food_item__visibility=FoodItem.Visibility.PUBLIC,
+            food_item__merged_into__visibility=FoodItem.Visibility.PUBLIC,
             food_item__merged_into__archived_at__isnull=True,
             food_item__merged_into__isnull=False,
         )
-    ) & (Q(food_item__scope=FoodItem.Scope.SHARED) | Q(food_item__owner=owner))
+    ) & (
+        Q(food_item__visibility=FoodItem.Visibility.PUBLIC) | Q(food_item__owner=owner)
+    )
     if allowed_version_ids:
         visible |= Q(pk__in=allowed_version_ids)
     versions = (
@@ -2051,12 +2032,14 @@ def _visible_catalog_version(
     visible = (
         Q(food_item__archived_at__isnull=True)
         | Q(
-            food_item__scope=FoodItem.Scope.SHARED,
-            food_item__merged_into__scope=FoodItem.Scope.SHARED,
+            food_item__visibility=FoodItem.Visibility.PUBLIC,
+            food_item__merged_into__visibility=FoodItem.Visibility.PUBLIC,
             food_item__merged_into__archived_at__isnull=True,
             food_item__merged_into__isnull=False,
         )
-    ) & (Q(food_item__scope=FoodItem.Scope.SHARED) | Q(food_item__owner=owner))
+    ) & (
+        Q(food_item__visibility=FoodItem.Visibility.PUBLIC) | Q(food_item__owner=owner)
+    )
     if version_id in allowed_version_ids:
         visible |= Q(pk=version_id)
     return queryset.filter(visible).select_related("food_item").first()
@@ -2576,17 +2559,17 @@ def _materialize_item(
     ):
         return catalog_version.food_item, catalog_version
 
-    origin_type = item.get("origin_type") or FoodItem.OriginType.GENERIC
-    provider_name = item.get("provider_name", "")
+    origin = item.get("origin") or FoodItem.Origin.GENERIC
+    producer = item.get("producer", "")
     if (
-        origin_type
+        origin
         in {
-            FoodItem.OriginType.BRANDED,
-            FoodItem.OriginType.RESTAURANT,
+            FoodItem.Origin.BRANDED,
+            FoodItem.Origin.RESTAURANT,
         }
-        and not provider_name.strip()
+        and not producer.strip()
     ):
-        origin_type = FoodItem.OriginType.GENERIC
+        origin = FoodItem.Origin.GENERIC
     definition = _definition(item, components)
     if catalog_version is not None:
         definition["provenance"] = FoodItemVersion.Provenance.USER_MODIFIED_ESTIMATE
@@ -2597,13 +2580,11 @@ def _materialize_item(
         definition["estimation_response_id"] = catalog_version.estimation_response_id
     food = create_food_item(
         name=item["name"],
-        scope=FoodItem.Scope.PERSONAL,
-        origin_type=origin_type,
-        provider_name=provider_name,
+        visibility=FoodItem.Visibility.PRIVATE,
+        origin=origin,
+        producer=producer,
         owner=owner,
-        market=item.get("market", ""),
-        product_identifier=item.get("product_identifier", ""),
-        identity_url=item.get("identity_url", ""),
+        product_code=item.get("product_code", ""),
         definition=definition,
         created_by=owner,
     )

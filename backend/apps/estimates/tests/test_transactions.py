@@ -26,10 +26,10 @@ class EstimationTransactionTests(TransactionTestCase):
         )
         food = create_food_item(
             name="Toast",
-            scope=FoodItem.Scope.PERSONAL,
+            visibility=FoodItem.Visibility.PRIVATE,
             owner=owner,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            origin=FoodItem.Origin.GENERIC,
+            producer="",
             definition={
                 "serving_quantity": Decimal("1"),
                 "serving_unit": FoodItemVersion.ServingUnit.ITEM,
@@ -104,7 +104,9 @@ class EstimationTransactionTests(TransactionTestCase):
         }
 
         def publish(estimate):
-            FoodItem.objects.create(name="Synthetic published food", scope="shared")
+            FoodItem.objects.create(
+                name="Synthetic published food", visibility="public"
+            )
             return []
 
         with (

@@ -27,9 +27,9 @@ class MealAdminTests(TestCase):
         )
         self.shake = create_food_item(
             name="Chocolate Shake",
-            scope=FoodItem.Scope.SHARED,
-            origin_type=FoodItem.OriginType.RESTAURANT,
-            provider_name="In-N-Out",
+            visibility=FoodItem.Visibility.PUBLIC,
+            origin=FoodItem.Origin.RESTAURANT,
+            producer="In-N-Out",
             owner=None,
             definition={
                 **definition(calories="610", protein="16"),
@@ -56,7 +56,7 @@ class MealAdminTests(TestCase):
             servings=Decimal("1"),
             order=0,
             food_name="Chocolate Shake",
-            provider_name="In-N-Out",
+            producer="In-N-Out",
             serving_quantity=Decimal("15"),
             serving_unit=FoodItemVersion.ServingUnit.FLUID_OUNCE,
             serving_label="15 fl oz shake",

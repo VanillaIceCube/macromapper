@@ -241,3 +241,133 @@ class CanonicalIdentitySchemaMigrationTests(TransactionTestCase):
         finally:
             latest = MigrationExecutor(connection)
             latest.migrate(latest.loader.graph.leaf_nodes())
+
+
+class FoodVisibilityMigrationTests(TransactionTestCase):
+    def test_legacy_ownership_product_codes_and_recipe_history_survive(self):
+        from apps.foods.identity import food_signature
+
+        before = [
+            ("foods", "0006_canonical_food_identity"),
+            ("meals", "0005_mealitem_selected_portion_key"),
+            ("estimates", "0007_ai_spending"),
+        ]
+        executor = MigrationExecutor(connection)
+        try:
+            executor.migrate(before)
+            old = executor.loader.project_state(before).apps
+            Food = old.get_model("foods", "FoodItem")
+            Version = old.get_model("foods", "FoodItemVersion")
+            user = old.get_model("authentication", "User").objects.create(
+                username="old-cook", email="old-cook@example.com"
+            )
+            private = Food.objects.create(
+                scope="personal",
+                owner=user,
+                name="My toast",
+                origin_type="branded",
+                provider_name="Bakery",
+            )
+            for market in ("US", "GB"):
+                Food.objects.create(
+                    scope="shared", name="Regional toast", market=market
+                )
+            food = Food.objects.create(
+                scope="shared",
+                name="Bread",
+                provider_name="Bakery",
+                origin_type="branded",
+                product_identifier="001",
+                identity_url="https://example.com/bread",
+                market="US",
+            )
+            child = Version.objects.create(
+                food_item=food,
+                version_number=1,
+                serving_quantity=1,
+                serving_unit="item",
+                calories=67,
+                provenance="ai_estimate",
+                confidence_score="0.6",
+            )
+            food.current_version = child
+            food.save()
+            parent = Version.objects.create(
+                food_item=private,
+                version_number=1,
+                serving_quantity=1,
+                serving_unit="item",
+                calories=134,
+                provenance="user_entered",
+            )
+            old.get_model("foods", "FoodComponent").objects.create(
+                parent_version=parent, child_version=child, servings=2
+            )
+            meal = old.get_model("meals", "MealEntry").objects.create(
+                owner=user, name="Toast", entry_date="2026-11-11"
+            )
+            snapshot = old.get_model("meals", "MealItem").objects.create(
+                meal_entry=meal,
+                food_version=parent,
+                servings=1,
+                order=0,
+                food_name="My toast",
+                provider_name="Bakery",
+                serving_quantity=1,
+                serving_unit="item",
+                calories=134,
+                component_snapshot=[
+                    {
+                        "food_version_id": child.pk,
+                        "provider_name": "Bakery",
+                        "origin_type": "branded",
+                        "nutrients": {"calories": "67"},
+                    }
+                ],
+            )
+        finally:
+            executor = MigrationExecutor(connection)
+            targets = executor.loader.graph.leaf_nodes()
+            executor.migrate(targets)
+        new = executor.loader.project_state(targets).apps
+        foods = new.get_model("foods", "FoodItem").objects
+        self.assertTrue(
+            foods.filter(
+                pk=private.pk, visibility="private", owner_id=user.pk, signature=None
+            ).exists()
+        )
+        self.assertEqual(
+            foods.filter(
+                name="Regional toast", visibility="public", signature=None
+            ).count(),
+            2,
+        )
+        bread = foods.get(pk=food.pk)
+        self.assertEqual(bread.product_code, "001")
+        self.assertEqual(
+            bread.signature,
+            food_signature(
+                name="Bread", producer="Bakery", origin="branded", product_code="001"
+            ),
+        )
+        self.assertEqual(
+            bread.current_version.estimate_evidence.get().metadata["legacy_identity"][
+                "url"
+            ],
+            "https://example.com/bread",
+        )
+        saved = new.get_model("meals", "MealItem").objects.get(pk=snapshot.pk)
+        self.assertEqual(saved.food_version_id, parent.pk)
+        self.assertEqual(saved.producer, "Bakery")
+        self.assertEqual(saved.calories, 134)
+        self.assertEqual(
+            saved.component_snapshot,
+            [
+                {
+                    "food_version_id": child.pk,
+                    "producer": "Bakery",
+                    "origin": "branded",
+                    "nutrients": {"calories": "67"},
+                }
+            ],
+        )

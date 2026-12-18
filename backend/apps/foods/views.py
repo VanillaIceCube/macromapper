@@ -13,7 +13,7 @@ class FoodItemViewSet(viewsets.ModelViewSet):
     filter_backends = []
     search_fields = [
         "name",
-        "provider_name",
+        "producer",
         "current_version__sources__title",
         "current_version__sources__provider",
     ]

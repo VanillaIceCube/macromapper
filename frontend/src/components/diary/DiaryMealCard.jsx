@@ -392,7 +392,7 @@ function MealNutritionBreakdown({ meal, mealTotals, view, listId, rowDetails, ch
                   <NutritionSourceDetails
                     label={`${item.name} source details`}
                     provenance={foodEvidenceLabel(item)}
-                    provider={item.provider_name}
+                    provider={item.producer}
                     confidence={item.confidence_score}
                     sources={item.sources}
                   />

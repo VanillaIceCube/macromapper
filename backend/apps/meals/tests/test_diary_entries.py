@@ -162,9 +162,9 @@ class DiaryEntryTests(MealEntryFixtures, APITestCase):
     def test_composite_component_tree_is_copied_into_meal(self):
         composite = create_food_item(
             name="Apple toast",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin=FoodItem.Origin.GENERIC,
+            producer="",
             owner=self.owner,
             definition=definition(
                 calories="0",
@@ -204,9 +204,9 @@ class DiaryEntryTests(MealEntryFixtures, APITestCase):
     def test_legacy_component_snapshot_is_returned_with_nutrients(self):
         composite = create_food_item(
             name="Apple toast",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin=FoodItem.Origin.GENERIC,
+            producer="",
             owner=self.owner,
             definition=definition(
                 components=[
@@ -238,9 +238,9 @@ class DiaryEntryTests(MealEntryFixtures, APITestCase):
     def test_malformed_component_snapshot_falls_back_to_tree(self):
         composite = create_food_item(
             name="Apple toast",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin=FoodItem.Origin.GENERIC,
+            producer="",
             owner=self.owner,
             definition=definition(
                 components=[
@@ -276,18 +276,18 @@ class DiaryEntryTests(MealEntryFixtures, APITestCase):
         }
         first_branch = create_food_item(
             name="First apple branch",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin=FoodItem.Origin.GENERIC,
+            producer="",
             owner=self.owner,
             definition=branch_definition,
             created_by=self.owner,
         )
         second_branch = create_food_item(
             name="Second apple branch",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin=FoodItem.Origin.GENERIC,
+            producer="",
             owner=self.owner,
             definition={
                 **branch_definition,
@@ -303,9 +303,9 @@ class DiaryEntryTests(MealEntryFixtures, APITestCase):
         )
         composite = create_food_item(
             name="Shared descendant composite",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin=FoodItem.Origin.GENERIC,
+            producer="",
             owner=self.owner,
             definition={
                 **definition(),

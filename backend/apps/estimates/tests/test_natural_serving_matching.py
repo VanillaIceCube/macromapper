@@ -197,7 +197,7 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
             ),
             Decimal("525"),
         )
-        self.assertEqual(FoodItem.objects.filter(scope="personal").count(), 0)
+        self.assertEqual(FoodItem.objects.filter(visibility="private").count(), 0)
 
     def test_custom_weight_fallback_remains_valid_without_natural_catalog_sizes(self):
         food, original = self.small_only_catalog_apple()
@@ -378,4 +378,4 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
         self.assertEqual(meal.items.get(order=0).calories, Decimal("240"))
         self.assertEqual(meal.items.get(order=1).calories, Decimal("240"))
         self.assertEqual(self.apple.versions.count(), 3)
-        self.assertEqual(FoodItem.objects.filter(scope="personal").count(), 0)
+        self.assertEqual(FoodItem.objects.filter(visibility="private").count(), 0)

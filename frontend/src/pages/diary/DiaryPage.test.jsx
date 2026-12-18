@@ -76,8 +76,8 @@ const responsiveStylesFor = (element) => {
 const apple = {
   id: 7,
   name: 'Apple',
-  provider_name: '',
-  scope: 'personal',
+  producer: '',
+  visibility: 'private',
   current_version: {
     id: 9,
     serving_quantity: '1.000',
@@ -114,8 +114,8 @@ const estimatedTaco = {
   ...apple,
   id: 8,
   name: 'Carne Asada Taco',
-  provider_name: 'San Diego Taco Co.',
-  scope: 'catalog',
+  producer: 'San Diego Taco Co.',
+  visibility: 'catalog',
   current_version: {
     ...apple.current_version,
     id: 10,
@@ -143,7 +143,7 @@ const breakfastBurrito = {
   ...estimatedTaco,
   id: 71,
   name: 'Breakfast Burrito',
-  provider_name: 'San Diego Breakfast Co.',
+  producer: 'San Diego Breakfast Co.',
   current_version: {
     ...estimatedTaco.current_version,
     id: 72,
@@ -196,8 +196,8 @@ const estimatedProposal = {
       food_item_id: 8,
       food_version_id: 10,
       name: 'Carne Asada Taco',
-      provider_name: 'San Diego Taco Co.',
-      origin_type: 'restaurant',
+      producer: 'San Diego Taco Co.',
+      origin: 'restaurant',
       servings: '1',
       serving_quantity: '1',
       serving_unit: 'item',
@@ -234,7 +234,7 @@ const meal = {
       food_item_id: 7,
       food_version_id: 9,
       food_name: 'Apple',
-      provider_name: '',
+      producer: '',
       servings: '1.0000',
       serving_quantity: '1.000',
       serving_unit: 'item',
@@ -654,7 +654,7 @@ describe('DiaryPage', () => {
       ...apple,
       id: 8,
       name: 'Shared Apple',
-      scope: 'shared',
+      visibility: 'public',
       current_version: { ...apple.current_version, id: 10 },
     };
     searchFoods.mockResolvedValue([apple, sharedApple]);
@@ -677,11 +677,11 @@ describe('DiaryPage', () => {
     await user.click(
       within(sharedResult).getByRole('button', { name: 'Show catalog details for Shared Apple' }),
     );
-    expect(within(personalResult).getByText('My Food')).toBeVisible();
-    expect(within(sharedResult).getByText('Shared')).toBeVisible();
+    expect(within(personalResult).getByText('Private')).toBeVisible();
+    expect(within(sharedResult).getByText('Public')).toBeVisible();
   });
 
-  test('keeps the catalog result viewport mounted while changing scope', async () => {
+  test('keeps the catalog result viewport mounted while changing visibility', async () => {
     const user = userEvent.setup();
     const scopedResults = deferred();
     const personalPear = {
@@ -701,7 +701,7 @@ describe('DiaryPage', () => {
     const resultViewport = within(dialog).getByRole('list', { name: 'Food search results' });
     resultViewport.scrollTop = 120;
 
-    await user.click(within(dialog).getByRole('button', { name: 'My Foods' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Private' }));
 
     expect(within(dialog).getByRole('list', { name: 'Food search results' })).toBe(resultViewport);
     expect(resultViewport).toHaveAttribute('aria-busy', 'true');
@@ -717,7 +717,7 @@ describe('DiaryPage', () => {
       limit: 21,
       offset: 0,
       ordering: '-created_at,-id',
-      scope: 'personal',
+      visibility: 'private',
     });
   });
 
@@ -757,11 +757,11 @@ describe('DiaryPage', () => {
     const dialog = await screen.findByRole('dialog', { name: /Map Your Meal/ });
     await within(dialog).findByText('Apple');
     await user.type(within(dialog).getByRole('textbox', { name: 'Search catalog' }), 'apple');
-    await user.click(within(dialog).getByRole('button', { name: 'My Foods' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Private' }));
     await user.click(within(dialog).getByRole('button', { name: 'Filters' }));
-    await user.click(within(dialog).getByRole('combobox', { name: 'Food type' }));
+    await user.click(within(dialog).getByRole('combobox', { name: 'Origin' }));
     await user.click(screen.getByRole('option', { name: 'Branded' }));
-    await user.type(within(dialog).getByRole('textbox', { name: 'Provider or brand' }), 'Orchard');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Producer' }), 'Orchard');
     await user.click(within(dialog).getByRole('combobox', { name: 'Provenance' }));
     await user.click(screen.getByRole('option', { name: 'Official' }));
     await user.click(within(dialog).getByRole('button', { name: 'search foods' }));
@@ -771,9 +771,9 @@ describe('DiaryPage', () => {
         limit: 21,
         offset: 0,
         ordering: 'relevance,name,id',
-        scope: 'personal',
-        originType: 'branded',
-        provider: 'Orchard',
+        visibility: 'private',
+        origin: 'branded',
+        producer: 'Orchard',
         provenance: 'official',
       }),
     );
@@ -793,23 +793,23 @@ describe('DiaryPage', () => {
     const dialog = await screen.findByRole('dialog', { name: /Map Your Meal/ });
     await within(dialog).findByText('Apple');
     await user.click(within(dialog).getByRole('button', { name: 'Filters' }));
-    await user.type(within(dialog).getByRole('textbox', { name: 'Provider or brand' }), 'Orchard');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Producer' }), 'Orchard');
     await user.click(within(dialog).getByRole('button', { name: 'Apply filters' }));
 
     const activeFilters = within(dialog).getByLabelText('Active catalog filters');
-    expect(within(activeFilters).getByText('Provider: Orchard')).toBeVisible();
+    expect(within(activeFilters).getByText('Producer: Orchard')).toBeVisible();
     expect(within(dialog).getByRole('button', { name: 'Filters (1)' })).toBeVisible();
 
-    await user.clear(within(dialog).getByRole('textbox', { name: 'Provider or brand' }));
-    await user.click(within(dialog).getByRole('combobox', { name: 'Food type' }));
+    await user.clear(within(dialog).getByRole('textbox', { name: 'Producer' }));
+    await user.click(within(dialog).getByRole('combobox', { name: 'Origin' }));
     await user.click(screen.getByRole('option', { name: 'Branded' }));
 
-    expect(within(activeFilters).getByText('Provider: Orchard')).toBeVisible();
-    expect(within(activeFilters).queryByText('Type: Branded')).not.toBeInTheDocument();
+    expect(within(activeFilters).getByText('Producer: Orchard')).toBeVisible();
+    expect(within(activeFilters).queryByText('Origin: Branded')).not.toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Filters (1)' })).toBeVisible();
   });
 
-  test('preserves applied criteria when scope and sorting change with unapplied drafts', async () => {
+  test('preserves applied criteria when visibility and sorting change with unapplied drafts', async () => {
     const user = userEvent.setup();
     searchFoods.mockResolvedValue([apple]);
     fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
@@ -819,15 +819,15 @@ describe('DiaryPage', () => {
     await user.click(screen.getByRole('button', { name: 'Chart your Course Manually' }));
     const dialog = await screen.findByRole('dialog', { name: /Map Your Meal/ });
     await within(dialog).findByText('Apple');
-    await user.click(within(dialog).getByRole('button', { name: 'My Foods' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Private' }));
     await user.click(within(dialog).getByRole('button', { name: 'Filters' }));
-    await user.type(within(dialog).getByRole('textbox', { name: 'Provider or brand' }), 'Orchard');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Producer' }), 'Orchard');
     await user.click(within(dialog).getByRole('button', { name: 'Apply filters' }));
 
     await user.type(within(dialog).getByRole('textbox', { name: 'Search catalog' }), 'pear');
-    await user.clear(within(dialog).getByRole('textbox', { name: 'Provider or brand' }));
-    await user.type(within(dialog).getByRole('textbox', { name: 'Provider or brand' }), 'Market');
-    await user.click(within(dialog).getByRole('combobox', { name: 'Food type' }));
+    await user.clear(within(dialog).getByRole('textbox', { name: 'Producer' }));
+    await user.type(within(dialog).getByRole('textbox', { name: 'Producer' }), 'Market');
+    await user.click(within(dialog).getByRole('combobox', { name: 'Origin' }));
     await user.click(screen.getByRole('option', { name: 'Branded' }));
 
     await user.click(within(dialog).getByRole('button', { name: 'All' }));
@@ -836,7 +836,7 @@ describe('DiaryPage', () => {
         limit: 21,
         offset: 0,
         ordering: 'relevance,name,id',
-        provider: 'Orchard',
+        producer: 'Orchard',
       }),
     );
 
@@ -847,12 +847,12 @@ describe('DiaryPage', () => {
         limit: 21,
         offset: 0,
         ordering: 'name,id',
-        provider: 'Orchard',
+        producer: 'Orchard',
       }),
     );
     const activeFilters = within(dialog).getByLabelText('Active catalog filters');
-    expect(within(activeFilters).getByText('Provider: Orchard')).toBeVisible();
-    expect(within(activeFilters).queryByText('Type: Branded')).not.toBeInTheDocument();
+    expect(within(activeFilters).getByText('Producer: Orchard')).toBeVisible();
+    expect(within(activeFilters).queryByText('Origin: Branded')).not.toBeInTheDocument();
   });
 
   test('paginates with the exact applied criteria instead of unapplied drafts', async () => {
@@ -871,14 +871,14 @@ describe('DiaryPage', () => {
     await user.click(screen.getByRole('button', { name: 'Chart your Course Manually' }));
     const dialog = await screen.findByRole('dialog', { name: /Map Your Meal/ });
     await within(dialog).findByText('Filtered food 01');
-    await user.click(within(dialog).getByRole('button', { name: 'My Foods' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Private' }));
     await user.click(within(dialog).getByRole('button', { name: 'Filters' }));
-    await user.type(within(dialog).getByRole('textbox', { name: 'Provider or brand' }), 'Orchard');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Producer' }), 'Orchard');
     await user.click(within(dialog).getByRole('button', { name: 'Apply filters' }));
 
-    await user.clear(within(dialog).getByRole('textbox', { name: 'Provider or brand' }));
-    await user.type(within(dialog).getByRole('textbox', { name: 'Provider or brand' }), 'Market');
-    await user.click(within(dialog).getByRole('combobox', { name: 'Food type' }));
+    await user.clear(within(dialog).getByRole('textbox', { name: 'Producer' }));
+    await user.type(within(dialog).getByRole('textbox', { name: 'Producer' }), 'Market');
+    await user.click(within(dialog).getByRole('combobox', { name: 'Origin' }));
     await user.click(screen.getByRole('option', { name: 'Branded' }));
     await user.click(within(dialog).getByRole('button', { name: 'Show 20 more' }));
 
@@ -887,13 +887,13 @@ describe('DiaryPage', () => {
         limit: 21,
         offset: 20,
         ordering: '-created_at,-id',
-        scope: 'personal',
-        provider: 'Orchard',
+        visibility: 'private',
+        producer: 'Orchard',
       }),
     );
     const activeFilters = within(dialog).getByLabelText('Active catalog filters');
-    expect(within(activeFilters).getByText('Provider: Orchard')).toBeVisible();
-    expect(within(activeFilters).queryByText('Type: Branded')).not.toBeInTheDocument();
+    expect(within(activeFilters).getByText('Producer: Orchard')).toBeVisible();
+    expect(within(activeFilters).queryByText('Origin: Branded')).not.toBeInTheDocument();
   });
 
   test('isolates shared catalog foods', async () => {
@@ -906,14 +906,14 @@ describe('DiaryPage', () => {
     await user.click(screen.getByRole('button', { name: 'Chart your Course Manually' }));
     const dialog = await screen.findByRole('dialog', { name: /Map Your Meal/ });
     await within(dialog).findByText('Apple');
-    await user.click(within(dialog).getByRole('button', { name: 'Shared' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Public' }));
 
     await waitFor(() =>
       expect(searchFoods).toHaveBeenLastCalledWith('', {
         limit: 21,
         offset: 0,
         ordering: '-created_at,-id',
-        scope: 'shared',
+        visibility: 'public',
       }),
     );
   });
@@ -933,7 +933,7 @@ describe('DiaryPage', () => {
     expect(within(dialog).queryByText('0 recent')).not.toBeInTheDocument();
     expect(
       within(dialog).queryByText(
-        'No recent foods are available yet. Search the catalog or create a personal food.',
+        'No recent foods are available yet. Search the catalog or create a private food.',
       ),
     ).not.toBeInTheDocument();
 
@@ -992,7 +992,7 @@ describe('DiaryPage', () => {
     const dialog = await screen.findByRole('dialog', { name: /Map Your Meal/ });
     expect(
       await within(dialog).findByText(
-        'No recent foods are available yet. Search the catalog or create a personal food.',
+        'No recent foods are available yet. Search the catalog or create a private food.',
       ),
     ).toBeVisible();
 
@@ -1017,22 +1017,22 @@ describe('DiaryPage', () => {
     const dialog = await screen.findByRole('dialog', { name: /Map Your Meal/ });
     await within(dialog).findByText('Apple');
     await user.type(within(dialog).getByRole('textbox', { name: 'Search catalog' }), 'apple');
-    await user.click(within(dialog).getByRole('button', { name: 'My Foods' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Private' }));
     await user.click(within(dialog).getByRole('button', { name: 'Filters' }));
-    await user.click(within(dialog).getByRole('combobox', { name: 'Food type' }));
+    await user.click(within(dialog).getByRole('combobox', { name: 'Origin' }));
     await user.click(screen.getByRole('option', { name: 'Branded' }));
-    await user.type(within(dialog).getByRole('textbox', { name: 'Provider or brand' }), 'Orchard');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Producer' }), 'Orchard');
     await user.click(within(dialog).getByRole('combobox', { name: 'Provenance' }));
     await user.click(screen.getByRole('option', { name: 'Official' }));
     await user.click(within(dialog).getByRole('button', { name: 'Apply filters' }));
 
     const activeFilters = within(dialog).getByLabelText('Active catalog filters');
     const providerChip = within(activeFilters)
-      .getByText('Provider: Orchard')
+      .getByText('Producer: Orchard')
       .closest('.MuiChip-root');
     await user.click(providerChip.querySelector('[data-testid="CancelIcon"]'));
     await waitFor(() =>
-      expect(within(activeFilters).queryByText('Provider: Orchard')).not.toBeInTheDocument(),
+      expect(within(activeFilters).queryByText('Producer: Orchard')).not.toBeInTheDocument(),
     );
 
     await user.click(within(dialog).getByRole('button', { name: 'Clear all' }));
@@ -1040,13 +1040,13 @@ describe('DiaryPage', () => {
       'aria-pressed',
       'true',
     );
-    expect(within(dialog).getByRole('combobox', { name: 'Food type' })).toHaveTextContent(
-      'Any food type',
+    expect(within(dialog).getByRole('combobox', { name: 'Origin' })).toHaveTextContent(
+      'Any origin',
     );
     expect(within(dialog).getByRole('combobox', { name: 'Provenance' })).toHaveTextContent(
       'Any provenance',
     );
-    expect(within(dialog).getByRole('textbox', { name: 'Provider or brand' })).toHaveValue('');
+    expect(within(dialog).getByRole('textbox', { name: 'Producer' })).toHaveValue('');
     expect(within(dialog).queryByLabelText('Active catalog filters')).not.toBeInTheDocument();
     expect(searchFoods).toHaveBeenLastCalledWith('apple', {
       limit: 21,
@@ -1466,8 +1466,8 @@ describe('DiaryPage', () => {
       ...estimatedProposal.items[0],
       key,
       name,
-      provider_name: '',
-      origin_type: 'generic',
+      producer: '',
+      origin: 'generic',
       servings,
       nutrients: { calories },
     });
@@ -1706,7 +1706,7 @@ describe('DiaryPage', () => {
       items: [
         {
           ...meal.items[0],
-          provider_name: 'Orchard kitchen',
+          producer: 'Orchard kitchen',
           sources: [{ title: 'Kitchen nutrition sheet', url: 'https://example.com/kitchen' }],
         },
       ],
@@ -1727,7 +1727,7 @@ describe('DiaryPage', () => {
             food_item_id: 7,
             food_version_id: 9,
             name: 'Apple',
-            provider_name: '',
+            producer: '',
             servings: '2',
             serving_unit: 'item',
             serving_label: 'one apple',

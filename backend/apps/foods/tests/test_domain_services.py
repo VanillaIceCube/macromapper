@@ -26,12 +26,12 @@ class FoodDomainServiceTests(FoodApiFixtures, TestCase):
     def test_direct_create_rejects_foreign_private_components_atomically(self):
         count = FoodItem.objects.count()
         with self.assertRaises(ValidationError):
-            services.create_personal_food(
+            services.create_manual_food(
                 self.owner,
                 {
                     "name": "Private recipe",
-                    "origin_type": "generic",
-                    "provider_name": "",
+                    "origin": "generic",
+                    "producer": "",
                     "definition": food_definition(
                         components=[
                             {

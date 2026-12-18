@@ -13,7 +13,7 @@ from .models import (
 )
 from .nutrients import NUTRIENT_METADATA
 from .portions import clean_natural_servings, portion_options_for_version
-from .services import create_personal_food, update_personal_food, validate_food_data
+from .services import create_manual_food, update_personal_food, validate_food_data
 
 
 def _actor(context):
@@ -81,10 +81,9 @@ class FoodComponentSerializer(serializers.ModelSerializer):
     food_item_id = serializers.IntegerField(source="child_version.food_item_id")
     food_item_name = serializers.CharField(source="child_version.food_item.name")
     food_version_id = serializers.IntegerField(source="child_version_id")
-    provider_name = serializers.CharField(
-        source="child_version.food_item.provider_name"
-    )
-    origin_type = serializers.CharField(source="child_version.food_item.origin_type")
+    producer = serializers.CharField(source="child_version.food_item.producer")
+    origin = serializers.CharField(source="child_version.food_item.origin")
+    product_code = serializers.CharField(source="child_version.food_item.product_code")
     serving_quantity = serializers.DecimalField(
         source="child_version.serving_quantity",
         max_digits=10,
@@ -111,8 +110,9 @@ class FoodComponentSerializer(serializers.ModelSerializer):
             "food_item_id",
             "food_item_name",
             "food_version_id",
-            "provider_name",
-            "origin_type",
+            "producer",
+            "origin",
+            "product_code",
             "servings",
             "order",
             "serving_quantity",
@@ -362,12 +362,10 @@ class FoodItemSerializer(serializers.ModelSerializer):
         fields = (
             "id",
             "name",
-            "scope",
-            "origin_type",
-            "provider_name",
-            "market",
-            "product_identifier",
-            "identity_url",
+            "visibility",
+            "origin",
+            "producer",
+            "product_code",
             "merged_into",
             "current_version",
             "definition",
@@ -376,7 +374,6 @@ class FoodItemSerializer(serializers.ModelSerializer):
         )
         read_only_fields = (
             "id",
-            "scope",
             "merged_into",
             "current_version",
             "created_at",
@@ -387,7 +384,7 @@ class FoodItemSerializer(serializers.ModelSerializer):
         return validate_food_data(_actor(self.context), attrs, self.instance)
 
     def create(self, validated_data):
-        return create_personal_food(_actor(self.context), validated_data)
+        return create_manual_food(_actor(self.context), validated_data)
 
     def update(self, instance, validated_data):
         return update_personal_food(_actor(self.context), instance, validated_data)

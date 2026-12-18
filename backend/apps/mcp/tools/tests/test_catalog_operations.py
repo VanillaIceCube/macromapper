@@ -22,8 +22,8 @@ class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
     def test_personal_food_create_update_archive_uses_rest_validation(self):
         payload = {
             "name": "Personal food",
-            "origin_type": "generic",
-            "provider_name": "",
+            "origin": "generic",
+            "producer": "",
             "definition": definition(),
         }
         food_id = self.execute(self.request("food.create", payload=payload))["result"][
@@ -62,8 +62,7 @@ class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
             descriptor = operations.operation_schema(self.raw, action)["data"][
                 "fields"
             ]["items"]["items"]["fields"]
-            for identity_field in ("market", "product_identifier", "identity_url"):
-                self.assertEqual(descriptor[identity_field]["type"], "string")
+            self.assertEqual(descriptor["product_code"]["type"], "string")
             self.assertEqual(descriptor["natural_servings"]["type"], "array")
             self.assertEqual(descriptor["natural_servings"]["max_length"], 12)
             self.assertEqual(

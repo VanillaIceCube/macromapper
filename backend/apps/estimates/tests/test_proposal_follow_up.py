@@ -17,8 +17,8 @@ class ProposalFollowUpTests(ProposalFixtures, TestCase):
         shared_food(name="Burger")
         kfc_fries = shared_food(
             name="KFC Crinkle Cut Fries",
-            provider_name="KFC",
-            origin_type=FoodItem.OriginType.RESTAURANT,
+            producer="KFC",
+            origin=FoodItem.Origin.RESTAURANT,
         )
         proposal_response = self.client.post(
             "/api/meal-proposals/",
@@ -31,11 +31,11 @@ class ProposalFollowUpTests(ProposalFixtures, TestCase):
         )["items"][0]
         addition.update(
             {
-                "provider_name": "KFC",
-                "origin_type": FoodItem.OriginType.RESTAURANT,
+                "producer": "KFC",
+                "origin": FoodItem.Origin.RESTAURANT,
                 "_catalog_search": {
                     "search_name": "fries",
-                    "provider_name": "KFC",
+                    "producer": "KFC",
                     "quantity": 1,
                     "defining_terms": ["fries"],
                     "aliases": ["Crinkle Cut Fries"],

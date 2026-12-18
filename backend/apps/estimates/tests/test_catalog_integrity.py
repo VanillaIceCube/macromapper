@@ -67,9 +67,9 @@ class CatalogIntegrityTests(TestCase):
         with self.assertRaisesMessage(ValidationError, "usable nutrition"):
             create_food_item(
                 name="Empty cheese",
-                scope="shared",
-                origin_type="generic",
-                provider_name="",
+                visibility="public",
+                origin="generic",
+                producer="",
                 owner=None,
                 created_by=None,
                 definition={
@@ -98,7 +98,7 @@ class CatalogIntegrityTests(TestCase):
         )
 
     def test_returned_source_without_tool_retrieval_cannot_verify(self):
-        item = sdk_food(pizza()).model_copy(update={"provider_name": ""})
+        item = sdk_food(pizza()).model_copy(update={"producer": ""})
         source = EstimatedSource(
             title="Claimed label",
             provider="Costco",
@@ -269,7 +269,7 @@ class CatalogIntegrityTests(TestCase):
             is_official=True,
             evidence=SourceEvidence(
                 product_name=food.name,
-                brand=food.provider_name,
+                brand=food.producer,
                 region="US",
                 serving_label="1 slice",
                 serving_quantity=1,

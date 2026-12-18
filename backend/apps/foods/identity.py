@@ -5,7 +5,6 @@ import json
 import re
 import unicodedata
 from decimal import Decimal
-from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 from .nutrients import NUTRIENT_FIELDS
 
@@ -47,60 +46,24 @@ def product_name(value, provider=""):
     return normalized
 
 
-def canonical_url(value):
-    parsed = urlsplit(value)
-    host = (parsed.hostname or "").casefold().removeprefix("www.")
-    query = urlencode(
-        sorted(
-            (key, val)
-            for key, val in parse_qsl(parsed.query, keep_blank_values=True)
-            if not key.casefold().startswith("utm_")
-            and key.casefold() not in {"fbclid", "gclid"}
-        )
-    )
-    return urlunsplit(("https", host, parsed.path.rstrip("/") or "/", query, ""))
-
-
-def identity_source_url(*, provider_name, sources):
-    """Use provider-name hostname hints; this is not an ownership verifier."""
-    provider = provider_identity(provider_name)
-    if not provider:
-        return ""
-    urls = []
-    for source in sources:
-        url = source.get("url", "")
-        host = (urlsplit(url).hostname or "").casefold().removeprefix("www.")
-        if host.split(".")[0] == provider:
-            urls.append(canonical_url(url))
-    return min(urls, default="")
-
-
-def canonical_food_identity(
+def food_signature(
     *,
     name,
-    provider_name="",
-    origin_type="generic",
-    market="",
-    product_identifier="",
-    identity_url="",
-    sources=(),
+    producer="",
+    origin="generic",
+    product_code="",
 ):
-    if origin_type == "generic" and not provider_name:
+    if origin == "generic" and not producer:
         from .portions import canonical_generic_name
 
         name = canonical_generic_name(name)
-    url = identity_url or identity_source_url(
-        provider_name=provider_name, sources=sources
-    )
     return digest(
         {
-            "name": product_name(name, provider_name),
-            "provider": provider_identity(provider_name),
+            "name": product_name(name, producer),
+            "producer": provider_identity(producer),
             # Restaurant/branded classification is presentation metadata for a named provider.
-            "kind": "provider" if provider_name else origin_type,
-            "market": identity_text(market),
-            "product_identifier": str(product_identifier).strip().casefold(),
-            "url": canonical_url(url) if url and not product_identifier else "",
+            "kind": "company" if producer and origin != "homemade" else origin,
+            "product_code": str(product_code).strip().casefold(),
         }
     )
 
@@ -126,15 +89,12 @@ def definition_fingerprint(definition):
         child = version.food_item
         components.append(
             {
-                "food": child.canonical_identity
-                or canonical_food_identity(
+                "food": child.signature
+                or food_signature(
                     name=child.name,
-                    provider_name=child.provider_name,
-                    origin_type=child.origin_type,
-                    market=child.market,
-                    product_identifier=child.product_identifier,
-                    identity_url=child.identity_url,
-                    sources=[{"url": source.url} for source in version.sources.all()],
+                    producer=child.producer,
+                    origin=child.origin,
+                    product_code=child.product_code,
                 ),
                 "version": version.content_fingerprint or version_fingerprint(version),
                 "servings": number(component["servings"]),

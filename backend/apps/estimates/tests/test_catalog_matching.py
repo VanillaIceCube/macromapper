@@ -17,8 +17,8 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
         patty = shared_food(name="Beef patty")
         shared_food(
             name="Double-Double",
-            provider_name="In-N-Out",
-            origin_type=FoodItem.OriginType.RESTAURANT,
+            producer="In-N-Out",
+            origin=FoodItem.Origin.RESTAURANT,
             components=[{"food_item": patty, "servings": Decimal("2"), "order": 0}],
         )
 
@@ -47,9 +47,9 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
     def test_personal_catalog_match_retains_user_entered_source(self):
         personal = create_food_item(
             name="My overnight oats",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin=FoodItem.Origin.GENERIC,
+            producer="",
             owner=self.user,
             definition={
                 "serving_quantity": Decimal("1"),
@@ -83,23 +83,23 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
         self,
     ):
         for name in ("Bacon", "Egg", "Cheese", "Biscuit"):
-            shared_food(name=name, provider_name="McDonald's")
+            shared_food(name=name, producer="McDonald's")
         biscuit = shared_food(
             name="Bacon, Egg & Cheese Biscuit",
-            provider_name="McDonald's",
-            origin_type=FoodItem.OriginType.RESTAURANT,
+            producer="McDonald's",
+            origin=FoodItem.Origin.RESTAURANT,
         )
         preferred_hash_browns = shared_food(
             name="Hash Browns",
-            provider_name="McDonald's",
-            origin_type=FoodItem.OriginType.RESTAURANT,
+            producer="McDonald's",
+            origin=FoodItem.Origin.RESTAURANT,
             provenance=FoodItemVersion.Provenance.AI_ESTIMATE,
             confidence="0.970",
         )
         shared_food(
             name="Hash Browns",
-            provider_name="McDonald's",
-            origin_type=FoodItem.OriginType.RESTAURANT,
+            producer="McDonald's",
+            origin=FoodItem.Origin.RESTAURANT,
             provenance=FoodItemVersion.Provenance.AI_ESTIMATE,
             confidence="0.930",
         )
@@ -133,11 +133,11 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
             [item["name"] for item in response.data["items"]],
         )
 
-    def test_catalog_resolver_applies_quantity_before_the_provider_name(self):
+    def test_catalog_resolver_applies_quantity_before_the_producer(self):
         biscuit = shared_food(
             name="Bacon, Egg & Cheese Biscuit",
-            provider_name="McDonald's",
-            origin_type=FoodItem.OriginType.RESTAURANT,
+            producer="McDonald's",
+            origin=FoodItem.Origin.RESTAURANT,
         )
 
         with patch("apps.estimates.services.get_estimation_provider") as provider:
@@ -158,8 +158,8 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
     def test_catalog_resolver_handles_heavily_typoed_provider_and_food(self):
         hash_browns = shared_food(
             name="Hash Browns",
-            provider_name="McDonald's",
-            origin_type=FoodItem.OriginType.RESTAURANT,
+            producer="McDonald's",
+            origin=FoodItem.Origin.RESTAURANT,
         )
 
         with patch("apps.estimates.services.get_estimation_provider") as provider:
@@ -181,13 +181,13 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
     def test_ai_intents_resolve_same_food_from_two_providers(self):
         kfc_fries = shared_food(
             name="KFC Crinkle Cut Fries",
-            provider_name="KFC",
-            origin_type=FoodItem.OriginType.RESTAURANT,
+            producer="KFC",
+            origin=FoodItem.Origin.RESTAURANT,
         )
         mcdonalds_fries = shared_food(
             name="World Famous Fries",
-            provider_name="McDonald's",
-            origin_type=FoodItem.OriginType.RESTAURANT,
+            producer="McDonald's",
+            origin=FoodItem.Origin.RESTAURANT,
         )
         provider = Mock()
         provider.extract_intents.return_value = {
@@ -196,7 +196,7 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
                 {
                     "raw_text": "fries from KFC",
                     "search_name": "fries",
-                    "provider_name": "KFC",
+                    "producer": "KFC",
                     "quantity": 1,
                     "defining_terms": ["fries"],
                     "aliases": ["Crinkle Cut Fries"],
@@ -204,7 +204,7 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
                 {
                     "raw_text": "fries from McDonald's",
                     "search_name": "fries",
-                    "provider_name": "McDonald's",
+                    "producer": "McDonald's",
                     "quantity": 1,
                     "defining_terms": ["fries"],
                     "aliases": ["World Famous Fries"],
@@ -239,8 +239,8 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
     def test_ai_intents_estimate_only_the_provider_food_missing_from_catalog(self):
         kfc_fries = shared_food(
             name="KFC Crinkle Cut Fries",
-            provider_name="KFC",
-            origin_type=FoodItem.OriginType.RESTAURANT,
+            producer="KFC",
+            origin=FoodItem.Origin.RESTAURANT,
         )
         provider = Mock()
         provider.extract_intents.return_value = {
@@ -249,7 +249,7 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
                 {
                     "raw_text": "fries from KFC",
                     "search_name": "fries",
-                    "provider_name": "KFC",
+                    "producer": "KFC",
                     "quantity": 1,
                     "defining_terms": ["fries"],
                     "aliases": ["Crinkle Cut Fries"],
@@ -257,7 +257,7 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
                 {
                     "raw_text": "fries from McDonald's",
                     "search_name": "fries",
-                    "provider_name": "McDonald's",
+                    "producer": "McDonald's",
                     "quantity": 1,
                     "defining_terms": ["fries"],
                     "aliases": ["World Famous Fries"],
@@ -270,8 +270,8 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
         )
         provider.estimate.return_value["items"][0].update(
             {
-                "provider_name": "McDonald's",
-                "origin_type": FoodItem.OriginType.RESTAURANT,
+                "producer": "McDonald's",
+                "origin": FoodItem.Origin.RESTAURANT,
             }
         )
 
@@ -300,8 +300,8 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
     def test_mixed_catalog_and_ai_items_keep_same_name_from_different_providers(self):
         kfc_fries = shared_food(
             name="Fries",
-            provider_name="KFC",
-            origin_type=FoodItem.OriginType.RESTAURANT,
+            producer="KFC",
+            origin=FoodItem.Origin.RESTAURANT,
         )
         provider = Mock()
         provider.extract_intents.return_value = {
@@ -309,7 +309,7 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
                 {
                     "raw_text": "fries from KFC",
                     "search_name": "fries",
-                    "provider_name": "KFC",
+                    "producer": "KFC",
                     "quantity": 1,
                     "defining_terms": ["fries"],
                     "aliases": [],
@@ -317,7 +317,7 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
                 {
                     "raw_text": "fries from McDonald's",
                     "search_name": "fries",
-                    "provider_name": "McDonald's",
+                    "producer": "McDonald's",
                     "quantity": 1,
                     "defining_terms": ["fries"],
                     "aliases": [],
@@ -330,8 +330,8 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
         )
         provider.estimate.return_value["items"][0].update(
             {
-                "provider_name": "McDonald's",
-                "origin_type": FoodItem.OriginType.RESTAURANT,
+                "producer": "McDonald's",
+                "origin": FoodItem.Origin.RESTAURANT,
             }
         )
 
@@ -351,7 +351,7 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
         self.assertEqual(len(response.data["items"]), 2)
         self.assertEqual(response.data["items"][0]["food_item_id"], kfc_fries.pk)
         self.assertEqual(
-            [item["provider_name"] for item in response.data["items"]],
+            [item["producer"] for item in response.data["items"]],
             ["KFC", "McDonald's"],
         )
         self.assertEqual(
@@ -362,8 +362,8 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
     def test_ai_intent_does_not_match_fries_to_fried_chicken(self):
         fried_chicken = shared_food(
             name="KFC Fried Chicken Piece",
-            provider_name="KFC",
-            origin_type=FoodItem.OriginType.RESTAURANT,
+            producer="KFC",
+            origin=FoodItem.Origin.RESTAURANT,
         )
         provider = Mock()
         provider.extract_intents.return_value = {
@@ -371,7 +371,7 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
                 {
                     "raw_text": "fries from KFC",
                     "search_name": "fries",
-                    "provider_name": "KFC",
+                    "producer": "KFC",
                     "quantity": 1,
                     "defining_terms": ["fries"],
                     "aliases": [],
@@ -384,8 +384,8 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
         )
         provider.estimate.return_value["items"][0].update(
             {
-                "provider_name": "KFC",
-                "origin_type": FoodItem.OriginType.RESTAURANT,
+                "producer": "KFC",
+                "origin": FoodItem.Origin.RESTAURANT,
             }
         )
 
@@ -409,8 +409,8 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
     def test_catalog_resolver_uses_ai_only_for_unmatched_foods(self):
         biscuit = shared_food(
             name="Bacon, Egg & Cheese Biscuit",
-            provider_name="McDonald's",
-            origin_type=FoodItem.OriginType.RESTAURANT,
+            producer="McDonald's",
+            origin=FoodItem.Origin.RESTAURANT,
         )
         provider = Mock()
         provider.estimate.return_value = simple_ai_estimate(
@@ -442,13 +442,13 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
     def test_partial_catalog_match_sends_complete_food_clause_to_ai(self):
         shared_food(
             name="Bacon, Egg & Cheese Biscuit",
-            provider_name="McDonald's",
-            origin_type=FoodItem.OriginType.RESTAURANT,
+            producer="McDonald's",
+            origin=FoodItem.Origin.RESTAURANT,
         )
         hash_browns = shared_food(
             name="Hash Browns",
-            provider_name="McDonald's",
-            origin_type=FoodItem.OriginType.RESTAURANT,
+            producer="McDonald's",
+            origin=FoodItem.Origin.RESTAURANT,
         )
         estimate = simple_ai_estimate(
             name="Bacon, Egg & Cheese McGriddles",
@@ -456,8 +456,8 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
         )
         estimate["items"][0].update(
             {
-                "provider_name": "McDonald's",
-                "origin_type": FoodItem.OriginType.RESTAURANT,
+                "producer": "McDonald's",
+                "origin": FoodItem.Origin.RESTAURANT,
                 "serving_label": "1 sandwich",
             }
         )

@@ -2,6 +2,24 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-17
+
+### Added
+
+- Filter the food catalog by Homemade and credit a recipe creator with an optional byline.
+
+### Fixed
+
+- Meal review retains product codes, including leading zeros.
+
+### Changed
+
+- Catalog filters and food payloads use visibility (Public or Private), origin, producer and product code. Existing private foods stay private.
+
+### Removed
+
+- Market and product links no longer split one food into separate catalog entries. Sources still retain regional evidence.
+
 ## 2026-12-16
 
 ### Fixed

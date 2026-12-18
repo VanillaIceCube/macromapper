@@ -95,11 +95,11 @@ MacroMapper uses the template’s five account endpoints under `/auth/` for regi
 All food and nutrient endpoints require a JWT access token.
 
 - `GET /api/foods/`
-  - Returns active shared foods plus personal foods owned by the current user.
-  - Accepts `?search=` for case-insensitive name, provider, and source lookup.
-  - Filters combine with search: `scope=personal|shared`, a partial `provider`,
+  - Returns active public foods plus private foods owned by the current user.
+  - Accepts `?search=` for case-insensitive name, producer, and source lookup.
+  - Filters combine with search: `visibility=private|public`, a partial `producer`,
     one or more comma-separated `provenance` values, and
-    `origin_type=generic|branded|restaurant`.
+    `origin=generic|branded|restaurant|homemade`.
   - Accepts bounded `limit` and supported `ordering` parameters so catalog
     browsing does not require loading the full visible catalog.
 - `GET /api/foods/{id}/`
@@ -107,13 +107,14 @@ All food and nutrient endpoints require a JWT access token.
     provenance, confidence, nutrients, sources,
     and exact component-version references.
 - `POST /api/foods/`
-  - Creates a private personal Food Item and its first definition.
+  - Send visibility "public" only when the contributor confirms sharing with signed-in users. A public entry uses community provenance and cannot include private components. A homemade recipe can have an optional producer byline. No account name is inferred.
+  - Only homemade foods accept an explicit "private" choice. Omitted visibility keeps legacy requests private regardless of origin. PATCH cannot publish existing foods.
 - `PATCH /api/foods/{id}/`
   - Updates owned identity fields and creates a new immutable definition when
     `definition` is supplied.
 - `DELETE /api/foods/{id}/`
   - Archives an owned personal food without erasing its definitions.
-Shared foods are read-only through the user API. Other users' personal foods
+Public foods cannot be edited through PATCH. Other users’ private foods
 resolve as not found. Use `food_item_id` for each component's catalog reference.
 Composite definitions store quantities as a decimal count
 of each child's serving and pin the exact child version, so later catalog edits
@@ -131,8 +132,9 @@ Create and update requests supply a nested `definition` object:
 ```json
 {
   "name": "Example toast",
-  "origin_type": "branded",
-  "provider_name": "Example Bakery",
+  "origin": "branded",
+  "producer": "Example Bakery",
+  "product_code": "00123",
   "definition": {
     "serving_quantity": "1",
     "serving_unit": "item",
@@ -265,7 +267,7 @@ Estimation can reuse a visible catalog match without a provider call. Research f
 
 ### Canonical food identity
 
-A food identifies a product. A version records its serving definition, nutrients, pinned ingredients and evidence. Identity uses the normalized name, provider, market and product identifier or qualifying URL. A generic food can have several portion sizes. A marketed size or SKU can identify a different product. Keep unknown markets and ambiguous matches distinct. [Identity rules](apps/foods/identity.py) · [Matching examples](apps/foods/tests/test_canonical_identity.py)
+A food identifies a product. A version records its serving definition, nutrients, pinned ingredients and evidence. The public food signature uses the normalized name, producer, origin and optional product code. Branded and restaurant classifications may describe the same named commercial product. A homemade byline stays separate from a commercial producer. URLs and regions remain evidence. If existing records collide after migration, they keep their IDs and need review before another publication under the same signature. [Identity rules](apps/foods/identity.py) · [Matching examples](apps/foods/tests/test_canonical_identity.py)
 
 Reuse a shared version for equivalent definitions. New citations or confidence observations can attach to that version. Changed nutrients, components or verification coverage create a new version. Catalog selection favors verified coverage. Saving a substantive personal edit creates a private version linked to the shared original. [Publication and version-selection tests](apps/foods/tests/test_version_publication.py)
 

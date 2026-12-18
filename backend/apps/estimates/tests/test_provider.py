@@ -50,7 +50,7 @@ class OpenAIProviderTests(TestCase):
                 FoodSearchIntent(
                     raw_text="fries from KFC",
                     search_name="fries",
-                    provider_name="KFC",
+                    producer="KFC",
                     quantity=1,
                     defining_terms=["fries"],
                     aliases=["Crinkle Cut Fries"],
@@ -58,7 +58,7 @@ class OpenAIProviderTests(TestCase):
                 FoodSearchIntent(
                     raw_text="fries from McDonald's",
                     search_name="fries",
-                    provider_name="McDonald's",
+                    producer="McDonald's",
                     quantity=1,
                     defining_terms=["fries"],
                     aliases=["World Famous Fries"],
@@ -80,7 +80,7 @@ class OpenAIProviderTests(TestCase):
         self.assertEqual(request["text_format"], MealSearchPlan)
         self.assertFalse(request["store"])
         self.assertEqual(
-            [item["provider_name"] for item in result["items"]],
+            [item["producer"] for item in result["items"]],
             ["KFC", "McDonald's"],
         )
         self.assertEqual(result["name"], "KFC & McDonald's Fries")
@@ -163,8 +163,8 @@ class OpenAIProviderTests(TestCase):
             items=[
                 EstimatedFood(
                     name="Hash Browns",
-                    provider_name="McDonald's",
-                    origin_type="restaurant",
+                    producer="McDonald's",
+                    origin="restaurant",
                     servings=Decimal("5.5"),
                     serving_quantity=1,
                     serving_unit="item",

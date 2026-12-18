@@ -34,7 +34,7 @@ class FoodAdminTests(TestCase):
         food_admin = FoodItemAdmin(FoodItem, self.site)
         existing_food = FoodItem(
             name="Private food",
-            scope=FoodItem.Scope.PERSONAL,
+            visibility=FoodItem.Visibility.PRIVATE,
             owner_id=1,
         )
 
@@ -45,10 +45,10 @@ class FoodAdminTests(TestCase):
         )
 
         self.assertIn("current_version", add_readonly_fields)
-        self.assertNotIn("scope", add_readonly_fields)
+        self.assertNotIn("visibility", add_readonly_fields)
         self.assertNotIn("owner", add_readonly_fields)
         self.assertIn("current_version", change_readonly_fields)
-        self.assertIn("scope", change_readonly_fields)
+        self.assertIn("visibility", change_readonly_fields)
         self.assertIn("owner", change_readonly_fields)
         self.assertNotIn(
             "current_version", food_admin.get_autocomplete_fields(self.request)
@@ -89,9 +89,9 @@ class FoodAdminTests(TestCase):
         )
         food = create_food_item(
             name="Chocolate Shake",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.RESTAURANT,
-            provider_name="In-N-Out",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin=FoodItem.Origin.RESTAURANT,
+            producer="In-N-Out",
             owner=owner,
             definition={
                 **food_definition(calories="610", confidence=None),

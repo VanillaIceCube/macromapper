@@ -26,10 +26,10 @@ from apps.meals.models import MealItem
 
 from .evidence import usable_nutrition
 from .identity import (
-    canonical_food_identity,
     definition_fingerprint,
     digest,
     evidence_metadata,
+    food_signature,
 )
 from .models import (
     FoodComponent,
@@ -81,29 +81,23 @@ def _version_has_nutrition(version, visited=None):
 def create_food_item(
     *,
     name,
-    scope,
-    origin_type,
-    provider_name,
+    visibility,
+    origin,
+    producer,
     owner,
     definition,
     created_by,
-    shared_fingerprint=None,
-    canonical_identity=None,
-    market="",
-    product_identifier="",
-    identity_url="",
+    signature=None,
+    product_code="",
 ):
     food_item = FoodItem(
         name=name,
-        scope=scope,
-        origin_type=origin_type,
-        provider_name=provider_name,
+        visibility=visibility,
+        origin=origin,
+        producer=producer,
         owner=owner,
-        shared_fingerprint=shared_fingerprint,
-        canonical_identity=canonical_identity,
-        market=market,
-        product_identifier=product_identifier,
-        identity_url=identity_url,
+        signature=signature,
+        product_code=product_code,
     )
     food_item.full_clean()
     food_item.save()
@@ -122,7 +116,7 @@ def create_food_version(*, food_item, definition, created_by):
         locked_item.versions.aggregate(highest=Max("version_number"))["highest"] or 0
     ) + 1
 
-    if locked_item.scope == FoodItem.Scope.SHARED:
+    if locked_item.visibility == FoodItem.Visibility.PUBLIC:
         children_usable = [
             _version_has_nutrition(
                 component.get("food_version") or component["food_item"].current_version
@@ -151,7 +145,7 @@ def create_food_version(*, food_item, definition, created_by):
         **candidate_fields,
     ).full_clean()
     fingerprint = definition_fingerprint(definition)
-    if locked_item.scope == FoodItem.Scope.SHARED and locked_item.canonical_identity:
+    if locked_item.visibility == FoodItem.Visibility.PUBLIC and locked_item.signature:
         existing = locked_item.versions.filter(content_fingerprint=fingerprint).first()
         if existing is not None:
             for source_data in definition.get("sources", []):
@@ -228,7 +222,7 @@ def create_food_version(*, food_item, definition, created_by):
 
     _add_version_evidence(version, {**definition, "sources": sources})
     locked_item.current_version = version
-    if locked_item.scope == FoodItem.Scope.SHARED and locked_item.canonical_identity:
+    if locked_item.visibility == FoodItem.Visibility.PUBLIC and locked_item.signature:
         _select_shared_current(locked_item)
     locked_item.full_clean()
     locked_item.save(update_fields=["current_version", "updated_at"])
@@ -308,45 +302,59 @@ def _select_shared_current(food):
 
 
 @transaction.atomic
-def publish_shared_food(*, item, definition):
+def publish_shared_food(*, item, definition, created_by=None):
     """The caller must validate all public item/source fields before publication."""
     from django.db import IntegrityError
 
-    identity = canonical_food_identity(
-        **{
-            key: item.get(key, "")
-            for key in (
-                "name",
-                "provider_name",
-                "market",
-                "product_identifier",
-                "identity_url",
-            )
-        },
-        origin_type=item.get("origin_type") or FoodItem.OriginType.GENERIC,
-        sources=definition.get("sources", []),
-    )
-    food = (
-        FoodItem.objects.select_for_update().filter(canonical_identity=identity).first()
-    )
+    attributes = {
+        "name": item["name"],
+        "producer": item.get("producer", ""),
+        "origin": item.get("origin") or FoodItem.Origin.GENERIC,
+        "product_code": item.get("product_code", ""),
+    }
+    identity = food_signature(**attributes)
+    food = FoodItem.objects.select_for_update().filter(signature=identity).first()
     if food is None:
+        # A migration collision needs a human decision before another publication.
+        unresolved = (
+            FoodItem.objects.active()
+            .filter(
+                visibility=FoodItem.Visibility.PUBLIC,
+                signature=None,
+                merged_into=None,
+            )
+            .select_for_update()
+            .values("id", *attributes)
+        )
+        matches = [
+            row["id"]
+            for row in unresolved
+            if food_signature(**{k: row[k] for k in attributes}) == identity
+        ]
+        if len(matches) > 1:
+            raise ValidationError(
+                {
+                    "name": "An existing food needs review. Choose a catalog match or specify a distinct product code."
+                }
+            )
         try:
             with transaction.atomic():
-                food = FoodItem.objects.create(
-                    name=item["name"],
-                    scope=FoodItem.Scope.SHARED,
-                    origin_type=item.get("origin_type") or FoodItem.OriginType.GENERIC,
-                    provider_name=item.get("provider_name", ""),
-                    canonical_identity=identity,
-                    shared_fingerprint=identity,
-                    market=item.get("market", ""),
-                    product_identifier=item.get("product_identifier", ""),
-                    identity_url=item.get("identity_url", ""),
-                )
+                if matches:
+                    food = FoodItem.objects.get(pk=matches[0])
+                    food.signature = identity
+                    food.save(update_fields=["signature"])
+                else:
+                    food = FoodItem.objects.create(
+                        **attributes,
+                        visibility=FoodItem.Visibility.PUBLIC,
+                        signature=identity,
+                    )
         except IntegrityError:
-            food = FoodItem.objects.select_for_update().get(canonical_identity=identity)
+            food = FoodItem.objects.select_for_update().get(signature=identity)
+    if food.archived_at or food.merged_into_id:
+        raise ValidationError({"name": "This food is no longer available."})
     version = create_food_version(
-        food_item=food, definition=definition, created_by=None
+        food_item=food, definition=definition, created_by=created_by
     )
     return food, version
 
@@ -358,8 +366,8 @@ def foods_for(actor, query=None, *, retrieve=False):
         available = FoodItem.objects.filter(
             Q(archived_at__isnull=True)
             | Q(
-                scope=FoodItem.Scope.SHARED,
-                merged_into__scope=FoodItem.Scope.SHARED,
+                visibility=FoodItem.Visibility.PUBLIC,
+                merged_into__visibility=FoodItem.Visibility.PUBLIC,
                 merged_into__archived_at__isnull=True,
                 merged_into__isnull=False,
             )
@@ -396,24 +404,24 @@ def foods_for(actor, query=None, *, retrieve=False):
             relevance=Case(
                 When(name__iexact=search_query, then=Value(0)),
                 When(name__istartswith=search_query, then=Value(1)),
-                When(provider_name__iexact=search_query, then=Value(2)),
+                When(producer__iexact=search_query, then=Value(2)),
                 When(name__icontains=search_query, then=Value(3)),
-                When(provider_name__istartswith=search_query, then=Value(4)),
+                When(producer__istartswith=search_query, then=Value(4)),
                 default=Value(5),
                 output_field=IntegerField(),
             )
         )
     else:
         queryset = queryset.annotate(relevance=Value(0, output_field=IntegerField()))
-    scope = query.get("scope", "").strip()
-    if scope:
-        if scope not in FoodItem.Scope.values:
-            raise APIValidationError({"scope": "Choose personal or shared."})
-        queryset = queryset.filter(scope=scope)
+    visibility = query.get("visibility", "").strip()
+    if visibility:
+        if visibility not in FoodItem.Visibility.values:
+            raise APIValidationError({"visibility": "Choose private or public."})
+        queryset = queryset.filter(visibility=visibility)
 
-    provider = query.get("provider", "").strip()
-    if provider:
-        queryset = queryset.filter(provider_name__icontains=provider)
+    producer = query.get("producer", "").strip()
+    if producer:
+        queryset = queryset.filter(producer__icontains=producer)
 
     provenance = query.get("provenance", "").strip()
     if provenance:
@@ -423,16 +431,16 @@ def foods_for(actor, query=None, *, retrieve=False):
             raise APIValidationError({"provenance": "Choose a valid provenance."})
         queryset = queryset.filter(current_version__provenance__in=requested)
 
-    origin_type = query.get("origin_type", "").strip()
-    if origin_type:
-        if origin_type not in FoodItem.OriginType.values:
-            raise APIValidationError({"origin_type": "Choose a valid food type."})
-        queryset = queryset.filter(origin_type=origin_type)
+    origin = query.get("origin", "").strip()
+    if origin:
+        if origin not in FoodItem.Origin.values:
+            raise APIValidationError({"origin": "Choose a valid food type."})
+        queryset = queryset.filter(origin=origin)
     return filter_foods(queryset, query)
 
 
 def require_personal_owner(actor, food):
-    if food.scope != FoodItem.Scope.PERSONAL or food.owner_id != actor.pk:
+    if food.visibility != FoodItem.Visibility.PRIVATE or food.owner_id != actor.pk:
         raise PermissionDenied("You do not have permission to perform this action.")
     if food.archived_at is not None:
         raise PermissionDenied("This food is no longer available.")
@@ -446,12 +454,24 @@ def _validation_details(error):
     )
 
 
-def create_personal_food(actor, data):
+def create_manual_food(actor, data):
     data = validate_food_data(actor, dict(data))
     definition = data.pop("definition")
+    # Only an explicit public submission can leave a private catalog.
+    visibility = data.pop("visibility", FoodItem.Visibility.PRIVATE)
     try:
+        if visibility == FoodItem.Visibility.PUBLIC:
+            definition = {
+                **definition,
+                "provenance": FoodItemVersion.Provenance.COMMUNITY_ESTIMATE,
+                "confidence_score": 0,
+            }
+            food, _ = publish_shared_food(
+                item=data, definition=definition, created_by=actor
+            )
+            return food
         return create_food_item(
-            scope=FoodItem.Scope.PERSONAL,
+            visibility=FoodItem.Visibility.PRIVATE,
             owner=actor,
             created_by=actor,
             definition=definition,
@@ -488,6 +508,21 @@ def archive_personal_food(actor, food):
 
 
 def validate_food_data(actor, attrs, instance=None):
+    visibility = attrs.get("visibility")
+    if visibility is not None:
+        if instance is not None:
+            raise APIValidationError(
+                {"visibility": "Create a new food to change its visibility."}
+            )
+        if visibility not in FoodItem.Visibility.values:
+            raise APIValidationError({"visibility": "Choose private or public."})
+        if (
+            visibility == FoodItem.Visibility.PRIVATE
+            and attrs.get("origin") != FoodItem.Origin.HOMEMADE
+        ):
+            raise APIValidationError(
+                {"visibility": "Only homemade foods can be marked Private."}
+            )
     for component in (attrs.get("definition") or {}).get("components", []):
         food = component["food_item"]
         if (
@@ -498,6 +533,17 @@ def validate_food_data(actor, attrs, instance=None):
         ):
             raise APIValidationError(
                 {"definition": {"components": "This food is not available."}}
+            )
+        if (
+            visibility == FoodItem.Visibility.PUBLIC
+            and food.visibility == FoodItem.Visibility.PRIVATE
+        ):
+            raise APIValidationError(
+                {
+                    "definition": {
+                        "components": "Replace private ingredients with public foods or keep this recipe private."
+                    }
+                }
             )
     definition = attrs.get("definition")
     if instance is None and definition is None:
@@ -516,25 +562,25 @@ def validate_food_data(actor, attrs, instance=None):
         raise APIValidationError({"name": "This field may not be blank."})
     attrs["name"] = name
 
-    provider_name = attrs.get(
-        "provider_name",
-        getattr(instance, "provider_name", ""),
+    producer = attrs.get(
+        "producer",
+        getattr(instance, "producer", ""),
     ).strip()
-    attrs["provider_name"] = provider_name
-    origin_type = attrs.get(
-        "origin_type",
-        getattr(instance, "origin_type", FoodItem.OriginType.GENERIC),
+    attrs["producer"] = producer
+    origin = attrs.get(
+        "origin",
+        getattr(instance, "origin", FoodItem.Origin.GENERIC),
     )
     if (
-        origin_type
+        origin
         in {
-            FoodItem.OriginType.BRANDED,
-            FoodItem.OriginType.RESTAURANT,
+            FoodItem.Origin.BRANDED,
+            FoodItem.Origin.RESTAURANT,
         }
-        and not provider_name
+        and not producer
     ):
         raise APIValidationError(
-            {"provider_name": "Branded and restaurant foods require a provider."}
+            {"producer": "Branded and restaurant foods require a producer."}
         )
     return attrs
 
@@ -556,7 +602,7 @@ def filter_foods(rows, query):
         for term in terms:
             matched = matched.filter(
                 Q(name__icontains=term)
-                | Q(provider_name__icontains=term)
+                | Q(producer__icontains=term)
                 | Q(current_version__sources__title__icontains=term)
                 | Q(current_version__sources__provider__icontains=term)
             )

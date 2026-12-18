@@ -85,8 +85,8 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
         item = created.data["items"][0]
         shared_parent = FoodItem.objects.get(pk=item["food_item_id"])
         shared_child = FoodItem.objects.get(pk=item["components"][0]["food_item_id"])
-        self.assertEqual(shared_parent.scope, FoodItem.Scope.SHARED)
-        self.assertEqual(shared_child.scope, FoodItem.Scope.SHARED)
+        self.assertEqual(shared_parent.visibility, FoodItem.Visibility.PUBLIC)
+        self.assertEqual(shared_child.visibility, FoodItem.Visibility.PUBLIC)
         self.assertEqual(
             shared_parent.current_version.components.get().child_version_id,
             shared_child.current_version_id,
@@ -144,13 +144,15 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
         self.assertEqual(saved_item.component_snapshot[0]["food_name"], "Burger patty")
         self.assertEqual(saved_item.component_snapshot[0]["servings"], "1.0000")
         self.assertEqual(
-            saved_item.food_version.food_item.scope, FoodItem.Scope.PERSONAL
+            saved_item.food_version.food_item.visibility, FoodItem.Visibility.PRIVATE
         )
         self.assertEqual(
             saved_item.food_version.provenance,
             FoodItemVersion.Provenance.USER_MODIFIED_ESTIMATE,
         )
-        self.assertEqual(saved_item.food_version.derived_from.food_item.scope, "shared")
+        self.assertEqual(
+            saved_item.food_version.derived_from.food_item.visibility, "public"
+        )
         self.assertEqual(
             saved_item.food_version.sources.get().url,
             "https://example.com/nutrition",
@@ -331,7 +333,9 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
             MealEntry.objects.get(pk=accepted.data["id"]).items.get().food_version
         )
         self.assertNotEqual(saved_version.food_item_id, catalog_food.pk)
-        self.assertEqual(saved_version.food_item.scope, FoodItem.Scope.PERSONAL)
+        self.assertEqual(
+            saved_version.food_item.visibility, FoodItem.Visibility.PRIVATE
+        )
         self.assertEqual(
             saved_version.provenance,
             FoodItemVersion.Provenance.USER_MODIFIED_ESTIMATE,
@@ -462,7 +466,9 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
             MealProposalRevision.objects.filter(proposal_id=created.data["id"]).exists()
         )
         self.assertTrue(
-            FoodItem.objects.filter(name="Apple", scope=FoodItem.Scope.SHARED).exists()
+            FoodItem.objects.filter(
+                name="Apple", visibility=FoodItem.Visibility.PUBLIC
+            ).exists()
         )
 
     def test_proposals_are_owner_scoped(self):

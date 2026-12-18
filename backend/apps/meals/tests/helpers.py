@@ -43,18 +43,18 @@ class MealEntryFixtures:
         )
         self.apple = create_food_item(
             name="Apple",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin=FoodItem.Origin.GENERIC,
+            producer="",
             owner=self.owner,
             definition=definition(calories="95", protein="0.5"),
             created_by=self.owner,
         )
         self.toast = create_food_item(
             name="Toast",
-            scope=FoodItem.Scope.SHARED,
-            origin_type=FoodItem.OriginType.BRANDED,
-            provider_name="Example Bakery",
+            visibility=FoodItem.Visibility.PUBLIC,
+            origin=FoodItem.Origin.BRANDED,
+            producer="Example Bakery",
             owner=None,
             definition={
                 **definition(calories="80", protein="3"),
@@ -65,9 +65,9 @@ class MealEntryFixtures:
         )
         self.other_food = create_food_item(
             name="Private pear",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin=FoodItem.Origin.GENERIC,
+            producer="",
             owner=self.other_user,
             definition=definition(),
             created_by=self.other_user,

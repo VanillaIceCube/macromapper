@@ -116,13 +116,14 @@ export const searchFoods = async (query, options = {}) => {
   if (options.ordering) params.set('ordering', options.ordering);
   if (options.limit) params.set('limit', String(options.limit));
   if (options.offset) params.set('offset', String(options.offset));
-  if (options.scope && options.scope !== 'all') params.set('scope', options.scope);
-  if (options.provider) params.set('provider', options.provider);
+  if (options.visibility && options.visibility !== 'all')
+    params.set('visibility', options.visibility);
+  if (options.producer) params.set('producer', options.producer);
   if (options.provenance && options.provenance !== 'all') {
     params.set('provenance', options.provenance);
   }
-  if (options.originType && options.originType !== 'all') {
-    params.set('origin_type', options.originType);
+  if (options.origin && options.origin !== 'all') {
+    params.set('origin', options.origin);
   }
   const response = await requestMeal(`/api/foods/?${params.toString()}`, undefined, '');
   const results = (await safeReadJson(response)) || [];
