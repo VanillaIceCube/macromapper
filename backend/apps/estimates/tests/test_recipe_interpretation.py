@@ -171,13 +171,13 @@ class InitialRecipeInterpretationTests(TestCase):
             )
         configured.extract_intents.assert_not_called()
         configured.estimate.assert_called_once_with(description)
-        self.assertEqual(len(proposal.items), 1)
+        self.assertEqual(len(proposal.meal_items), 1)
         self.assertEqual(
-            [child["name"] for child in proposal.items[0]["components"]],
+            [child["name"] for child in proposal.meal_items[0]["components"]],
             ["Tilapia", "Egg", "Flour", "Breading"],
         )
         self.assertEqual(
-            Decimal(proposal.items[0]["components"][1]["servings"]), Decimal("2")
+            Decimal(proposal.meal_items[0]["components"][1]["servings"]), Decimal("2")
         )
 
     def test_maximum_natural_sizes_and_measurements_survive_review_validation(self):
@@ -205,8 +205,8 @@ class InitialRecipeInterpretationTests(TestCase):
                 description="Fruit smoothie",
                 entry_date=date(2026, 11, 11),
             )
-        self.assertEqual(len(proposal.items[0]["portion_options"]), 20)
-        reviewed = ProposalItemsField().run_validation(proposal.items)
+        self.assertEqual(len(proposal.meal_items[0]["portion_options"]), 20)
+        reviewed = ProposalItemsField().run_validation(proposal.meal_items)
         self.assertEqual(len(reviewed[0]["portion_options"]), 20)
 
     def sized_apple(self):
@@ -241,20 +241,20 @@ class InitialRecipeInterpretationTests(TestCase):
                 entry_date=date(2026, 11, 11),
             )
         configured.assert_not_called()
-        self.assertEqual(len(proposal.items), 2)
-        self.assertEqual(len({item["key"] for item in proposal.items}), 2)
+        self.assertEqual(len(proposal.meal_items), 2)
+        self.assertEqual(len({item["key"] for item in proposal.meal_items}), 2)
         self.assertEqual(
-            [item["food_item_id"] for item in proposal.items], [apple.pk, apple.pk]
+            [item["food_item_id"] for item in proposal.meal_items], [apple.pk, apple.pk]
         )
         self.assertEqual(
-            [item["selected_portion_key"] for item in proposal.items],
+            [item["selected_portion_key"] for item in proposal.meal_items],
             ["size:small", "size:large"],
         )
         self.assertEqual(
-            [Decimal(item["servings"]) for item in proposal.items],
+            [Decimal(item["servings"]) for item in proposal.meal_items],
             [Decimal("1"), Decimal("1.5")],
         )
-        ProposalItemsField().run_validation(proposal.items)
+        ProposalItemsField().run_validation(proposal.meal_items)
         meal = accept_reviewed_proposal(self.owner, proposal)
         self.assertEqual(
             sum(item.calories for item in meal.items.all()), Decimal("250")
@@ -292,20 +292,20 @@ class InitialRecipeInterpretationTests(TestCase):
             )
         configured.extract_intents.assert_called_once_with(description)
         configured.estimate.assert_not_called()
-        self.assertEqual(len(proposal.items), 2)
-        self.assertEqual(len({item["key"] for item in proposal.items}), 2)
+        self.assertEqual(len(proposal.meal_items), 2)
+        self.assertEqual(len({item["key"] for item in proposal.meal_items}), 2)
         self.assertEqual(
-            [item["food_item_id"] for item in proposal.items], [apple.pk, apple.pk]
+            [item["food_item_id"] for item in proposal.meal_items], [apple.pk, apple.pk]
         )
         self.assertEqual(
-            [item["selected_portion_key"] for item in proposal.items],
+            [item["selected_portion_key"] for item in proposal.meal_items],
             ["size:small", "size:large"],
         )
         self.assertEqual(
-            [Decimal(item["servings"]) for item in proposal.items],
+            [Decimal(item["servings"]) for item in proposal.meal_items],
             [Decimal("2"), Decimal("3")],
         )
-        ProposalItemsField().run_validation(proposal.items)
+        ProposalItemsField().run_validation(proposal.meal_items)
         meal = accept_reviewed_proposal(self.owner, proposal)
         self.assertEqual(
             sum(item.calories for item in meal.items.all()), Decimal("500")

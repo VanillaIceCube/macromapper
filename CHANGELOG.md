@@ -11,13 +11,29 @@ All notable changes to this project are documented in this file.
 ### Fixed
 
 - Meal review retains product codes, including leading zeros.
+- Marking a notification read or unread in admin now updates its read time just as it does in the app.
+- Invalid nutrient payloads and ingredients without a current version return validation errors before saving.
 
 ### Changed
 
+- Proposals read the meal title, date, notes and `meal_items` from `current_revision`. Numbered revisions retain the previous meal contents and record the `revision_type`. Clients still receive `items`, `kind` and the previous revision ID.
+- Meal proposals now store `estimation_method` as `catalog` or `ai` separately from the provider. The existing API keeps its `generator` values.
+- New proposal revisions record the meal date with the title, notes and foods. A saved date or notes change now appears in history even when the AI makes no food changes. Deleting a saved meal leaves the original proposal accepted.
+- Saved meals, proposals and revisions now store the meal’s `title`. The API still uses `name`, and food names stay unchanged.
+- Each logged ingredient now has a `MealIngredient` row with its own quantity, nutrition evidence and private edits. The meal API keeps its existing nested ingredient format.
+- `MealItem.food_version_evidence` identifies the check used at logging. The catalog uses `FoodVersionEvidence.is_preferred` to select evidence for display. Both logged portions and their ingredients use `portion_key` internally and keep `selected_portion_key` in the API.
+- Logged portions use the current food name and producer, even in older meals. Serving details come from the version used at logging. Saved nutrition totals and ingredient edits stay with the meal.
+- Editing nutrition or ingredients in a meal keeps the change in that meal. The original food stays available with its original nutrition and visibility, and My Foods stays free of automatic copies.
+- The `FoodIngredient` model records the recipe, ingredient, position and servings. Existing recipes and the catalog API keep their ingredient order.
+- `NutritionSource` links each citation to its `food_version_evidence` record and stores its `publisher` and `retrieved_facts`. The API keeps the existing source format.
+- Food evidence now separates `holistic_provenance` from required `nutrient_provenance`. Verified AI estimates retain their AI attribution, and manual entries record the origin of each supplied nutrient.
 - Catalog filters and food payloads use visibility (Public or Private), origin, producer and product code. Existing private foods stay private.
+- Food, version and evidence records use `signature` for matching. New citations, confidence scores and verification can support the same nutrition without creating another version. A change to how a recipe calculates nutrition still creates a version.
+- Each observation keeps its own sources and confidence. The catalog can use stronger evidence while preserving original AI attribution and the evidence used for past meals.
 
 ### Removed
 
+- Food migration `0012` permanently removes the old links from private copies to their originals and unused migration metadata. Existing foods, meal records and source citations remain.
 - Market and product links no longer split one food into separate catalog entries. Sources still retain regional evidence.
 
 ## 2026-12-16

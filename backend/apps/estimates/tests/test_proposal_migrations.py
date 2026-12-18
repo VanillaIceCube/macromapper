@@ -1,0 +1,150 @@
+"""Acceptance and revision history must survive schema changes in either direction."""
+
+from datetime import date
+
+from django.db import connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TransactionTestCase
+from django.utils import timezone
+
+
+class ProposalMigrationTests(TransactionTestCase):
+    def migrate(self, targets):
+        executor = MigrationExecutor(connection)
+        executor.migrate(targets)
+        return executor.loader.project_state(targets).apps
+
+    def test_titles_and_acceptance_round_trip_without_guessing_revision_dates(self):
+        before = [
+            ("estimates", "0007_ai_spending"),
+            ("meals", "0011_evidence_and_portion_keys"),
+        ]
+        after = [("estimates", "0010_estimation_method"), ("meals", "0012_meal_title")]
+        self.addCleanup(
+            self.migrate, MigrationExecutor(connection).loader.graph.leaf_nodes()
+        )
+        old = self.migrate(before)
+        owner = old.get_model("authentication", "User").objects.create(
+            username="proposal-owner"
+        )
+        day = date(2026, 12, 1)
+        meal = old.get_model("meals", "MealEntry").objects.create(
+            owner=owner, entry_date=day, name="Saturday dinner"
+        )
+        proposals = old.get_model("estimates", "MealProposal").objects
+        proposal = proposals.create(
+            owner=owner,
+            entry_date=day,
+            name="Dinner draft",
+            generator="openai",
+            provider_name="Example",
+            provider_model="Test",
+            provider_response_id="test-1",
+            accepted_meal=meal,
+            status="accepted",
+        )
+        draft = proposals.create(
+            owner=owner, entry_date=day, name="Lunch", generator="catalog"
+        )
+        revisions = old.get_model("estimates", "MealProposalRevision").objects
+        first = revisions.create(
+            proposal=proposal, name="First draft", revision_number=1, kind="generated"
+        )
+        items = [{"name": "Burger", "components": [{"name": "Patty"}]}]
+        second = revisions.create(
+            proposal=proposal,
+            name="Second draft",
+            revision_number=2,
+            kind="ai_follow_up",
+            parent_revision=first,
+            items=items,
+            follow_up="Remove cheese",
+            message="Removed cheese",
+        )
+        with self.assertRaisesMessage(ValueError, "Review acceptance"):
+            self.migrate(after)
+        proposal.accepted_at = timezone.now()
+        # The title rename has already committed before the acceptance check.
+        proposal.save(update_fields=["accepted_at"])
+        current = self.migrate(after)
+        revision = current.get_model("estimates", "MealProposalRevision").objects.get(
+            pk=second.pk
+        )
+        saved = revision.proposal
+        self.assertEqual(saved.title, "Dinner draft")
+        self.assertEqual(saved.meal_entry.title, "Saturday dinner")
+        self.assertEqual(saved.accepted_at, proposal.accepted_at)
+        self.assertEqual(saved.estimation_method, "ai")
+        self.assertEqual(saved.estimation_provider, "Example")
+        proposals = current.get_model("estimates", "MealProposal").objects
+        self.assertEqual(proposals.get(pk=draft.pk).estimation_method, "catalog")
+        self.assertEqual(saved.estimation_model, "Test")
+        self.assertEqual(saved.estimation_response_id, "test-1")
+        self.assertIsNone(revision.entry_date)
+        self.assertEqual(revision.parent_id, first.pk)
+        self.assertEqual(revision.parent.title, "First draft")
+        self.assertEqual(revision.title, "Second draft")
+        self.assertEqual(revision.items, items)
+        self.assertEqual(revision.change_request, "Remove cheese")
+        self.assertEqual(revision.change_summary, "Removed cheese")
+        # A matching draft already has a complete revision. A different draft
+        # has no history, and the accepted meal has only undated old revisions.
+        exact = proposals.create(
+            owner_id=owner.pk,
+            entry_date=day,
+            title="Snack",
+            notes="Shared",
+            estimation_method="catalog",
+            items=items,
+        )
+        existing = exact.revisions.create(
+            title="Snack",
+            notes="Shared",
+            entry_date=day,
+            items=items,
+            revision_number=1,
+            kind="generated",
+            created_by_id=owner.pk,
+        )
+        latest = [("estimates", "0011_current_revision"), after[1]]
+        revisions = current.get_model("estimates", "MealProposalRevision").objects
+        revisions.filter(pk=second.pk).update(parent_id=None)
+        with self.assertRaisesMessage(ValueError, "Review non-linear history"):
+            self.migrate(latest)
+        revisions.filter(pk=second.pk).update(parent_id=first.pk)
+        moved = self.migrate(latest)
+        proposals = moved.get_model("estimates", "MealProposal").objects
+        unchanged = proposals.get(pk=exact.pk)
+        self.assertEqual(unchanged.current_revision_id, existing.pk)
+        self.assertEqual(unchanged.revisions.count(), 1)
+        self.assertEqual(unchanged.current_revision.created_by_id, owner.pk)
+        self.assertEqual(unchanged.current_revision.meal_items, items)
+        self.assertEqual(proposals.get(pk=draft.pk).current_revision.title, "Lunch")
+        saved = proposals.get(pk=proposal.pk)
+        self.assertEqual(saved.current_revision.title, "Dinner draft")
+        self.assertEqual(saved.current_revision.revision_number, 3)
+        self.assertEqual(saved.current_revision.revision_type, "accepted")
+        self.assertEqual(saved.current_revision.entry_date, day)
+        prior = saved.revisions.get(pk=second.pk)
+        self.assertIsNone(prior.entry_date)
+        self.assertEqual(prior.meal_items, items)
+        self.assertEqual(prior.change_request, "Remove cheese")
+        saved.meal_entry.delete()
+        restored = self.migrate(before)
+        proposals = restored.get_model("estimates", "MealProposal").objects
+        self.assertEqual(proposals.get(pk=draft.pk).status, "draft")
+        accepted = proposals.get(pk=proposal.pk)
+        self.assertEqual(accepted.status, "accepted")
+        self.assertEqual(accepted.generator, "openai")
+        self.assertEqual(proposals.get(pk=draft.pk).generator, "catalog")
+        self.assertIsNone(accepted.accepted_meal_id)
+        self.assertEqual(accepted.name, "Dinner draft")
+        self.assertEqual(proposals.get(pk=exact.pk).items, items)
+        self.assertEqual(proposals.get(pk=exact.pk).notes, "Shared")
+        self.assertEqual(
+            accepted.revisions.get(revision_number=3).parent_revision_id, second.pk
+        )
+        self.assertEqual(accepted.provider_response_id, "test-1")
+        self.assertEqual(
+            accepted.revisions.get(pk=second.pk).parent_revision_id, first.pk
+        )

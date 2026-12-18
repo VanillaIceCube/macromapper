@@ -136,6 +136,11 @@ class ProposalFollowUpTests(ProposalFixtures, TestCase):
             response.data["proposal"]["notes"], "Use the homemade version."
         )
         self.assertEqual(str(response.data["proposal"]["entry_date"]), "2026-08-18")
+        history = response.data["proposal"]["revisions"]
+        self.assertEqual(
+            [str(row["entry_date"]) for row in history], ["2026-08-16", "2026-08-18"]
+        )
+        self.assertEqual(history[1]["parent_revision_id"], history[0]["id"])
         self.assertEqual(
             response.data["proposal"]["revisions"][-1]["message"],
             "Changed the apple to half a serving.",
@@ -240,3 +245,10 @@ class ProposalFollowUpTests(ProposalFixtures, TestCase):
         proposal = MealProposal.objects.get(pk=proposal_response.data["id"])
         self.assertEqual(proposal.entry_date, date(2026, 8, 17))
         self.assertEqual(proposal.notes, "Move this entry, but keep my note.")
+        revisions = list(proposal.revisions.all())
+        self.assertEqual(len(revisions), 2)
+        self.assertEqual(revisions[1].revision_type, "user_reviewed")
+        self.assertEqual(revisions[1].entry_date, proposal.entry_date)
+        self.assertEqual(revisions[1].notes, proposal.notes)
+        self.assertEqual(revisions[1].change_request, "")
+        self.assertEqual(revisions[0].meal_items, revisions[1].meal_items)

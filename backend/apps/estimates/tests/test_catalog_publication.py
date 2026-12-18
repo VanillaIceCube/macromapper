@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 
 from django.test import TestCase
 
-from apps.foods.models import FoodItem, FoodItemVersion
+from apps.foods.models import FoodItem, FoodVersionEvidence
 from apps.meals.models import MealEntry
 
 from ..models import MealProposal
@@ -120,11 +120,15 @@ class CatalogPublicationTests(ProposalFixtures, TestCase):
         self.assertIsNone(shared_apple.owner)
         self.assertIsNotNone(shared_apple.signature)
         self.assertEqual(
-            shared_apple.current_version.provenance,
-            FoodItemVersion.Provenance.AI_ESTIMATE,
+            shared_apple.current_version.preferred_evidence.holistic_provenance,
+            FoodVersionEvidence.Provenance.AI_ESTIMATE,
         )
-        self.assertEqual(shared_apple.current_version.estimation_provider, "OpenAI")
-        self.assertEqual(shared_apple.current_version.estimation_model, "gpt-test")
+        self.assertEqual(
+            shared_apple.current_version.original_evidence.estimation_provider, "OpenAI"
+        )
+        self.assertEqual(
+            shared_apple.current_version.original_evidence.estimation_model, "gpt-test"
+        )
         self.assertEqual(
             shared_apple.current_version.serving_weight_grams, Decimal("182")
         )
@@ -148,7 +152,7 @@ class CatalogPublicationTests(ProposalFixtures, TestCase):
 
         self.assertEqual(reused.status_code, 201)
         other_provider.assert_not_called()
-        self.assertEqual(reused.data["generator"], MealProposal.Generator.CATALOG)
+        self.assertEqual(reused.data["generator"], "catalog")
         self.assertEqual(reused.data["items"][0]["food_item_id"], shared_apple.pk)
         self.assertEqual(FoodItem.objects.filter(name="Apple").count(), 1)
 
@@ -163,15 +167,19 @@ class CatalogPublicationTests(ProposalFixtures, TestCase):
 
         self.assertEqual(reviewed.status_code, 200)
         self.assertEqual(accepted.status_code, 201)
-        other_version = (
-            MealEntry.objects.get(pk=accepted.data["id"]).items.get().food_version
-        )
-        self.assertEqual(
-            other_version.food_item.visibility, FoodItem.Visibility.PRIVATE
-        )
-        self.assertEqual(other_version.food_item.owner, self.other_user)
-        self.assertEqual(other_version.derived_from_id, shared_apple.current_version_id)
+        edited = MealEntry.objects.get(pk=accepted.data["id"]).items.get()
+        self.assertTrue(edited.is_user_modified)
+        self.assertEqual(edited.food_version_id, shared_apple.current_version_id)
+        self.assertEqual(edited.calories, Decimal("120"))
+        self.assertEqual(FoodItem.objects.count(), 1)
         self.assertEqual(shared_apple.current_version.calories, Decimal("95"))
+        self.client.force_authenticate(self.user)
+        self.assertEqual(
+            self.client.get(f"/api/meals/{accepted.data['id']}/").status_code, 404
+        )
+        catalog = self.client.get(f"/api/foods/{shared_apple.pk}/")
+        self.assertEqual(catalog.status_code, 200)
+        self.assertEqual(shared_apple.versions.count(), 1)
 
     def test_unmodified_ai_estimate_acceptance_reuses_shared_version(self):
         provider = Mock()
@@ -193,7 +201,8 @@ class CatalogPublicationTests(ProposalFixtures, TestCase):
         )
         self.assertEqual(saved_version.food_item.visibility, FoodItem.Visibility.PUBLIC)
         self.assertEqual(
-            saved_version.provenance, FoodItemVersion.Provenance.AI_ESTIMATE
+            saved_version.preferred_evidence.holistic_provenance,
+            FoodVersionEvidence.Provenance.AI_ESTIMATE,
         )
         self.assertEqual(
             FoodItem.objects.filter(visibility=FoodItem.Visibility.PRIVATE).count(), 0

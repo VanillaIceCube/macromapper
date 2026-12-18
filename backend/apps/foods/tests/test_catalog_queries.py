@@ -13,6 +13,7 @@ from apps.meals.models import MealEntry, MealItem
 from ..models import (
     FoodItem,
     FoodItemVersion,
+    FoodVersionEvidence,
 )
 from ..services import (
     create_food_item,
@@ -91,17 +92,17 @@ class CatalogQueryTests(FoodApiFixtures, APITestCase):
         owner_shared_meal = MealEntry.objects.create(
             owner=self.owner,
             entry_date=date(2026, 8, 10),
-            name="Shared apple meal",
+            title="Shared apple meal",
         )
         owner_personal_meal = MealEntry.objects.create(
             owner=self.owner,
             entry_date=date(2026, 8, 12),
-            name="Owner smoothie meal",
+            title="Owner smoothie meal",
         )
         other_shared_meal = MealEntry.objects.create(
             owner=self.other_user,
             entry_date=date(2026, 8, 20),
-            name="Other user's shared apple meal",
+            title="Other user's shared apple meal",
         )
         for meal, food in (
             (owner_shared_meal, self.shared_food),
@@ -111,13 +112,8 @@ class CatalogQueryTests(FoodApiFixtures, APITestCase):
             version = food.current_version
             MealItem.objects.create(
                 meal_entry=meal,
-                food_version=version,
+                food_version_evidence=version.preferred_evidence,
                 servings=Decimal("1"),
-                food_name=food.name,
-                producer=food.producer,
-                serving_quantity=version.serving_quantity,
-                serving_unit=version.serving_unit,
-                serving_label=version.serving_label,
             )
         self.client.force_authenticate(user=self.owner)
 
@@ -156,9 +152,12 @@ class CatalogQueryTests(FoodApiFixtures, APITestCase):
     def test_catalog_search_matches_source_metadata(self):
         self.client.force_authenticate(user=self.owner)
 
-        response = self.client.get("/api/foods/?search=Official%20apple%20data")
-
-        self.assertEqual([item["id"] for item in response.data], [self.shared_food.id])
+        for query in ("Official apple data", "Example source"):
+            with self.subTest(search=query):
+                response = self.client.get("/api/foods/", {"search": query})
+                self.assertEqual(
+                    [item["id"] for item in response.data], [self.shared_food.id]
+                )
 
     def test_catalog_rejects_invalid_filter_values(self):
         self.client.force_authenticate(user=self.owner)
@@ -219,7 +218,7 @@ class CatalogQueryTests(FoodApiFixtures, APITestCase):
         component_queries = [
             query
             for query in captured.captured_queries
-            if "foods_foodcomponent" in query["sql"].lower()
+            if "foods_foodingredient" in query["sql"].lower()
         ]
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.assertEqual(
@@ -266,7 +265,7 @@ class CatalogQueryTests(FoodApiFixtures, APITestCase):
         component_queries = [
             query
             for query in captured.captured_queries
-            if "foods_foodcomponent" in query["sql"].lower()
+            if "foods_foodingredient" in query["sql"].lower()
         ]
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.assertLessEqual(
@@ -288,7 +287,7 @@ class CatalogQueryTests(FoodApiFixtures, APITestCase):
                 "serving_quantity": "1",
                 "serving_unit": FoodItemVersion.ServingUnit.ITEM,
                 "serving_label": "one combo",
-                "provenance": FoodItemVersion.Provenance.USER_ENTERED,
+                "provenance": FoodVersionEvidence.Provenance.USER_ENTERED,
                 "confidence_score": None,
                 "nutrients": {"calories": "300"},
                 "sources": [],
@@ -309,7 +308,7 @@ class CatalogQueryTests(FoodApiFixtures, APITestCase):
         read_component_queries = [
             query
             for query in captured.captured_queries
-            if 'WHERE "foods_foodcomponent"."parent_version_id" IN' in query["sql"]
+            if 'WHERE "foods_foodingredient"."recipe_id" IN' in query["sql"]
         ]
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
         self.assertLessEqual(
@@ -330,9 +329,13 @@ class CatalogQueryTests(FoodApiFixtures, APITestCase):
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         definition = response.data["current_version"]
-        self.assertEqual(definition["provenance"], FoodItemVersion.Provenance.OFFICIAL)
-        self.assertEqual(definition["confidence_score"], "0.990")
         self.assertEqual(
-            definition["sources"][0]["url"],
-            "https://example.com/apple",
+            definition["provenance"], FoodVersionEvidence.Provenance.OFFICIAL
         )
+        self.assertEqual(definition["confidence_score"], "0.990")
+        source = definition["sources"][0]
+        self.assertEqual(source["url"], "https://example.com/apple")
+        self.assertEqual(source["provider"], "Example source")
+        self.assertEqual(source["evidence"], {})
+        self.assertNotIn("publisher", source)
+        self.assertNotIn("retrieved_facts", source)

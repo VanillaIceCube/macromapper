@@ -6,18 +6,21 @@ from django.contrib.admin.sites import AdminSite
 from django.test import RequestFactory, TestCase
 
 from ..admin import (
-    FoodComponentAdmin,
-    FoodComponentInline,
+    FoodIngredientAdmin,
+    FoodIngredientInline,
     FoodItemAdmin,
     FoodItemVersionAdmin,
-    SourceReferenceAdmin,
-    SourceReferenceInline,
+    FoodVersionEvidenceAdmin,
+    NutritionSourceAdmin,
+    NutritionSourceInline,
+    ObservationInline,
 )
 from ..models import (
-    FoodComponent,
+    FoodIngredient,
     FoodItem,
     FoodItemVersion,
-    SourceReference,
+    FoodVersionEvidence,
+    NutritionSource,
 )
 from ..services import (
     create_food_item,
@@ -57,8 +60,9 @@ class FoodAdminTests(TestCase):
     def test_version_and_related_records_are_immutable_in_admin(self):
         admin_classes = (
             (FoodItemVersionAdmin, FoodItemVersion),
-            (FoodComponentAdmin, FoodComponent),
-            (SourceReferenceAdmin, SourceReference),
+            (FoodVersionEvidenceAdmin, FoodVersionEvidence),
+            (FoodIngredientAdmin, FoodIngredient),
+            (NutritionSourceAdmin, NutritionSource),
         )
 
         for admin_class, model in admin_classes:
@@ -70,13 +74,14 @@ class FoodAdminTests(TestCase):
 
     def test_version_related_inlines_are_immutable_in_admin(self):
         inline_classes = (
-            SourceReferenceInline,
-            FoodComponentInline,
+            (NutritionSourceInline, FoodVersionEvidence),
+            (ObservationInline, FoodItemVersion),
+            (FoodIngredientInline, FoodItemVersion),
         )
 
-        for inline_class in inline_classes:
+        for inline_class, parent in inline_classes:
             with self.subTest(inline=inline_class.__name__):
-                inline = inline_class(FoodItemVersion, self.site)
+                inline = inline_class(parent, self.site)
                 self.assertFalse(inline.has_add_permission(self.request))
                 self.assertFalse(inline.has_change_permission(self.request))
                 self.assertFalse(inline.has_delete_permission(self.request))
@@ -114,6 +119,40 @@ class FoodAdminTests(TestCase):
         )
         self.assertEqual(food_admin.version_count(listed_food), 1)
         self.assertEqual(food_admin.meal_log_count(listed_food), 0)
+
+    def test_admin_can_follow_version_to_read_only_evidence_and_sources(self):
+        admin_user = User.objects.create_superuser(
+            username="reader", email="reader@example.test", password="example"
+        )
+        self.client.force_login(admin_user)
+        food = create_food_item(
+            name="Toast",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin=FoodItem.Origin.HOMEMADE,
+            producer="",
+            owner=admin_user,
+            definition={
+                **food_definition(calories="85", confidence=None),
+                "sources": [
+                    {"url": "https://example.com/toast", "title": "Toast label"}
+                ],
+            },
+            created_by=admin_user,
+        )
+        version = food.current_version
+        observation = version.preferred_evidence
+        url = f"/admin/foods/foodversionevidence/{observation.pk}/change/"
+        detail = self.client.get(f"/admin/foods/fooditemversion/{version.pk}/change/")
+        self.assertContains(detail, url)
+        self.assertNotContains(detail, 'name="_save"')
+        evidence = self.client.get(url)
+        self.assertContains(evidence, "Toast label")
+        self.assertNotContains(evidence, 'name="_save"')
+        source = observation.sources.get()
+        citation = self.client.get(f"/admin/foods/nutritionsource/{source.pk}/change/")
+        self.assertContains(citation, url)
+        self.assertContains(citation, source.url)
+        self.assertNotContains(citation, 'name="_save"')
 
     def test_food_add_page_renders_grouped_fields(self):
         admin_user = User.objects.create_superuser(

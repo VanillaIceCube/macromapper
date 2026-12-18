@@ -5,7 +5,7 @@ from decimal import Decimal
 from django.contrib.auth import get_user_model
 from rest_framework import status
 
-from apps.foods.models import FoodItem, FoodItemVersion
+from apps.foods.models import FoodItem, FoodItemVersion, FoodVersionEvidence
 from apps.foods.services import (
     create_food_item,
 )
@@ -18,7 +18,7 @@ def definition(*, calories="100", protein="5", components=None):
         "serving_quantity": Decimal("1"),
         "serving_unit": FoodItemVersion.ServingUnit.ITEM,
         "serving_label": "one item",
-        "provenance": FoodItemVersion.Provenance.USER_ENTERED,
+        "provenance": FoodVersionEvidence.Provenance.USER_ENTERED,
         "confidence_score": None,
         "nutrients": {
             "calories": Decimal(calories),
@@ -58,7 +58,7 @@ class MealEntryFixtures:
             owner=None,
             definition={
                 **definition(calories="80", protein="3"),
-                "provenance": FoodItemVersion.Provenance.OFFICIAL,
+                "provenance": FoodVersionEvidence.Provenance.OFFICIAL,
                 "confidence_score": Decimal("0.990"),
             },
             created_by=self.owner,

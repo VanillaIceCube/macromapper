@@ -224,7 +224,7 @@ or medical interpretation.
 - Keep labels, semantic colors, gradients, and chart decoration in
   `components/nutrition/nutritionPresentation.js`. Share locale-aware number
   formatting through `utils/nutritionFormatting.js`.
-
+- Use `provenance` for the origin of a food estimate and `evidence` for nutrient verification. Keep AI attribution visible when a source verifies some or all of the numbers. [Evidence statuses](../backend/README.md#publication-and-research)
 - Present daily totals as bordered data cards with tabular numerals. Use the
   semantic calorie, protein, carbohydrate, and fat tokens; keep secondary
   nutrients on neutral paper surfaces. Calories use Midnight ink as a neutral

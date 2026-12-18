@@ -6,8 +6,8 @@ from types import SimpleNamespace
 from django.contrib.auth import get_user_model
 from rest_framework.test import APIClient
 
-from apps.foods.evidence import nutrition_evidence
-from apps.foods.models import FoodItem, FoodItemVersion
+from apps.foods.evidence import estimate_evidence
+from apps.foods.models import FoodItem, FoodItemVersion, FoodVersionEvidence
 from apps.foods.nutrients import NUTRIENT_FIELDS
 from apps.foods.services import create_food_item
 
@@ -22,7 +22,7 @@ def shared_food(
     producer="",
     origin="generic",
     components=None,
-    provenance=FoodItemVersion.Provenance.OFFICIAL,
+    provenance=FoodVersionEvidence.Provenance.OFFICIAL,
     confidence="0.990",
 ):
     return create_food_item(
@@ -182,7 +182,7 @@ def pizza(*, components=False):
         child["sources"] = []
         child["confidence_score"] = "0.5"
         item["components"] = [child]
-    item["evidence"] = nutrition_evidence(item, research_status="found")
+    item["evidence"] = estimate_evidence(item, research_status="found")
     return item
 
 

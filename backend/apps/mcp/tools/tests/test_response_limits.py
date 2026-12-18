@@ -72,7 +72,7 @@ class MCPResponseLimitTests(MealToolFixtures, TestCase):
         self.assertEqual(item_ids, list(meal.items.values_list("id", flat=True)))
         with self.assertRaises(Http404):
             foreign = MealEntry.objects.create(
-                owner=self.other, entry_date=meal.entry_date, name="Private"
+                owner=self.other, entry_date=meal.entry_date, title="Private"
             )
             queries.get_meal(self.raw, foreign.pk)
         self.assertEqual(
@@ -175,9 +175,9 @@ class MCPResponseLimitTests(MealToolFixtures, TestCase):
                     **{
                         field.attname: getattr(item, field.attname)
                         for field in MealItem._meta.fields
-                        if not field.primary_key and field.name != "order"
+                        if not field.primary_key and field.name != "position"
                     },
-                    order=index,
+                    position=index,
                 )
                 for index in range(1, 1003)
             ]
@@ -193,7 +193,7 @@ class MCPResponseLimitTests(MealToolFixtures, TestCase):
                 MealEntry(
                     owner=self.user,
                     entry_date=meal.entry_date,
-                    name="Synthetic diary entry",
+                    title="Synthetic diary entry",
                 )
                 for _ in range(1002)
             ]

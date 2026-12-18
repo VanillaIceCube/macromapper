@@ -4,10 +4,11 @@ from django.urls import reverse
 from django.utils.html import format_html
 
 from .models import (
-    FoodComponent,
+    FoodIngredient,
     FoodItem,
     FoodItemVersion,
-    SourceReference,
+    FoodVersionEvidence,
+    NutritionSource,
 )
 
 
@@ -41,10 +42,23 @@ class ArchiveStatusFilter(admin.SimpleListFilter):
         return queryset
 
 
-class SourceReferenceInline(admin.TabularInline):
-    model = SourceReference
+class ImmutableAdminMixin:
+    """Expose versioned catalog records without mutable admin forms."""
+
+    def has_add_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+
+class NutritionSourceInline(ImmutableAdminMixin, admin.TabularInline):
+    model = NutritionSource
     extra = 0
-    fields = ("title", "provider", "source_link", "accessed_on")
+    fields = ("title", "publisher", "source_link", "accessed_on")
     readonly_fields = fields
     verbose_name = "nutrition source"
     verbose_name_plural = "Nutrition sources"
@@ -58,50 +72,19 @@ class SourceReferenceInline(admin.TabularInline):
             obj.url,
         )
 
-    def has_add_permission(self, request, obj=None):
-        return False
 
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
-
-
-class FoodComponentInline(admin.TabularInline):
-    model = FoodComponent
-    fk_name = "parent_version"
+class FoodIngredientInline(ImmutableAdminMixin, admin.TabularInline):
+    model = FoodIngredient
+    fk_name = "recipe"
     extra = 0
-    fields = ("order", "child_version_link", "servings")
+    fields = ("position", "ingredient_link", "servings")
     readonly_fields = fields
-    verbose_name = "component"
-    verbose_name_plural = "Components"
+    verbose_name = "ingredient"
+    verbose_name_plural = "Ingredients"
 
-    @admin.display(description="Food version")
-    def child_version_link(self, obj):
-        return admin_change_link(obj.child_version)
-
-    def has_add_permission(self, request, obj=None):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
-
-
-class ImmutableAdminMixin:
-    """Expose versioned catalog records without mutable admin forms."""
-
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
+    @admin.display(description="Ingredient")
+    def ingredient_link(self, obj):
+        return admin_change_link(obj.ingredient)
 
 
 @admin.register(FoodItem)
@@ -163,7 +146,9 @@ class FoodItemAdmin(admin.ModelAdmin):
             .select_related("owner", "current_version")
             .annotate(
                 _admin_version_count=Count("versions", distinct=True),
-                _admin_meal_log_count=Count("versions__meal_items", distinct=True),
+                _admin_meal_log_count=Count(
+                    "versions__observations__meal_items", distinct=True
+                ),
             )
         )
 
@@ -211,6 +196,41 @@ class FoodItemAdmin(admin.ModelAdmin):
         return obj.archived_at is None
 
 
+class ObservationInline(ImmutableAdminMixin, admin.TabularInline):
+    model = FoodVersionEvidence
+    extra = 0
+    fields = (
+        "holistic_provenance",
+        "confidence_score",
+        "is_original",
+        "is_preferred",
+        "created_at",
+    )
+    readonly_fields = fields
+    show_change_link = True
+
+
+@admin.register(FoodVersionEvidence)
+class FoodVersionEvidenceAdmin(ImmutableAdminMixin, admin.ModelAdmin):
+    list_display = (
+        "food_version",
+        "holistic_provenance",
+        "confidence_score",
+        "is_original",
+        "is_preferred",
+        "created_at",
+    )
+    list_filter = ("holistic_provenance", "is_preferred", "is_original")
+    list_select_related = ("food_version__food_item",)
+    readonly_fields = (
+        "signature",
+        "is_original",
+        "is_preferred",
+        "created_at",
+    )
+    inlines = (NutritionSourceInline,)
+
+
 @admin.register(FoodItemVersion)
 class FoodItemVersionAdmin(ImmutableAdminMixin, admin.ModelAdmin):
     list_display = (
@@ -220,13 +240,13 @@ class FoodItemVersionAdmin(ImmutableAdminMixin, admin.ModelAdmin):
         "serving_summary",
         "calories_display",
         "macro_summary",
-        "provenance",
+        "holistic_provenance",
         "source_count",
-        "component_count",
+        "ingredient_count",
         "created_at",
     )
     list_display_links = ("version_number",)
-    list_filter = ("provenance", "serving_unit", "created_at")
+    list_filter = ("serving_unit", "created_at")
     search_fields = (
         "food_item__name",
         "food_item__producer",
@@ -244,12 +264,8 @@ class FoodItemVersionAdmin(ImmutableAdminMixin, admin.ModelAdmin):
         "serving_label",
         "serving_weight_grams",
         "serving_volume_ml",
-        "provenance",
-        "confidence_score",
-        "derived_from",
-        "estimation_provider",
-        "estimation_model",
-        "estimation_response_id",
+        "signature",
+        "natural_servings",
         "calories",
         "protein",
         "carbohydrates",
@@ -262,7 +278,16 @@ class FoodItemVersionAdmin(ImmutableAdminMixin, admin.ModelAdmin):
         "created_at",
     )
     fieldsets = (
-        ("Food version", {"fields": ("food_item_link", "version_number")}),
+        (
+            "Food version",
+            {
+                "fields": (
+                    "food_item_link",
+                    "version_number",
+                    "signature",
+                )
+            },
+        ),
         (
             "Serving",
             {
@@ -272,6 +297,7 @@ class FoodItemVersionAdmin(ImmutableAdminMixin, admin.ModelAdmin):
                     "serving_label",
                     "serving_weight_grams",
                     "serving_volume_ml",
+                    "natural_servings",
                 )
             },
         ),
@@ -287,19 +313,6 @@ class FoodItemVersionAdmin(ImmutableAdminMixin, admin.ModelAdmin):
             },
         ),
         (
-            "Data quality",
-            {
-                "fields": (
-                    "provenance",
-                    "confidence_score",
-                    "derived_from",
-                    "estimation_provider",
-                    "estimation_model",
-                    "estimation_response_id",
-                )
-            },
-        ),
-        (
             "Record history",
             {
                 "classes": ("collapse",),
@@ -307,16 +320,21 @@ class FoodItemVersionAdmin(ImmutableAdminMixin, admin.ModelAdmin):
             },
         ),
     )
-    inlines = (SourceReferenceInline, FoodComponentInline)
+    inlines = (ObservationInline, FoodIngredientInline)
+
+    @admin.display(description="Holistic provenance")
+    def holistic_provenance(self, obj):
+        return obj.preferred_evidence.get_holistic_provenance_display()
 
     def get_queryset(self, request):
         return (
             super()
             .get_queryset(request)
             .select_related("food_item", "created_by")
+            .prefetch_related("observations")
             .annotate(
-                _admin_source_count=Count("sources", distinct=True),
-                _admin_component_count=Count("components", distinct=True),
+                _admin_source_count=Count("observations__sources__url", distinct=True),
+                _admin_ingredient_count=Count("ingredients", distinct=True),
             )
         )
 
@@ -353,77 +371,77 @@ class FoodItemVersionAdmin(ImmutableAdminMixin, admin.ModelAdmin):
     def source_count(self, obj):
         return obj._admin_source_count
 
-    @admin.display(description="Components", ordering="_admin_component_count")
-    def component_count(self, obj):
-        return obj._admin_component_count
+    @admin.display(description="Ingredients", ordering="_admin_ingredient_count")
+    def ingredient_count(self, obj):
+        return obj._admin_ingredient_count
 
 
-@admin.register(FoodComponent)
-class FoodComponentAdmin(ImmutableAdminMixin, admin.ModelAdmin):
+@admin.register(FoodIngredient)
+class FoodIngredientAdmin(ImmutableAdminMixin, admin.ModelAdmin):
     list_display = (
-        "parent_version_link",
-        "child_version_link",
+        "recipe_link",
+        "ingredient_link",
         "servings",
-        "order",
+        "position",
     )
     list_display_links = ("servings",)
     search_fields = (
-        "parent_version__food_item__name",
-        "child_version__food_item__name",
+        "recipe__food_item__name",
+        "ingredient__food_item__name",
     )
     list_select_related = (
-        "parent_version__food_item",
-        "child_version__food_item",
+        "recipe__food_item",
+        "ingredient__food_item",
     )
     readonly_fields = (
-        "parent_version_link",
-        "child_version_link",
+        "recipe_link",
+        "ingredient_link",
         "servings",
-        "order",
+        "position",
     )
     fields = readonly_fields
 
-    @admin.display(description="Composite food")
-    def parent_version_link(self, obj):
-        return admin_change_link(obj.parent_version)
+    @admin.display(description="Recipe")
+    def recipe_link(self, obj):
+        return admin_change_link(obj.recipe)
 
-    @admin.display(description="Component food")
-    def child_version_link(self, obj):
-        return admin_change_link(obj.child_version)
+    @admin.display(description="Ingredient")
+    def ingredient_link(self, obj):
+        return admin_change_link(obj.ingredient)
 
 
-@admin.register(SourceReference)
-class SourceReferenceAdmin(ImmutableAdminMixin, admin.ModelAdmin):
+@admin.register(NutritionSource)
+class NutritionSourceAdmin(ImmutableAdminMixin, admin.ModelAdmin):
     list_display = (
         "title",
-        "food_version_link",
-        "provider",
+        "food_version_evidence_link",
+        "publisher",
         "source_link",
         "accessed_on",
     )
     list_display_links = ("title",)
-    list_filter = ("provider", "accessed_on")
+    list_filter = ("publisher", "accessed_on")
     search_fields = (
         "title",
-        "provider",
+        "publisher",
         "url",
-        "food_version__food_item__name",
-        "food_version__food_item__producer",
+        "food_version_evidence__food_version__food_item__name",
+        "food_version_evidence__food_version__food_item__producer",
     )
     date_hierarchy = "accessed_on"
-    list_select_related = ("food_version__food_item",)
+    list_select_related = ("food_version_evidence__food_version__food_item",)
     readonly_fields = (
-        "food_version_link",
+        "food_version_evidence_link",
         "title",
-        "provider",
+        "publisher",
         "source_link",
         "accessed_on",
     )
     fields = readonly_fields
 
-    @admin.display(description="Food version")
-    def food_version_link(self, obj):
-        return admin_change_link(obj.food_version)
+    @admin.display(description="Food version evidence")
+    def food_version_evidence_link(self, obj):
+        return admin_change_link(obj.food_version_evidence)
 
     @admin.display(description="Source")
     def source_link(self, obj):

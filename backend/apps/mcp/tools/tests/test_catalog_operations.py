@@ -11,6 +11,8 @@ from rest_framework.exceptions import ValidationError
 from apps.estimates.models import MealProposal
 from apps.estimates.services import _catalog_food
 from apps.foods.models import FoodItem
+from apps.foods.services import publish_shared_food
+from apps.foods.tests.helpers import definition as estimate_definition
 from apps.meals.models import MealEntry
 
 from .. import operations, queries
@@ -19,6 +21,22 @@ from .helpers import MCPToolFixtures, definition
 
 @skipUnless(settings.MCP_ENABLED, "Run the enabled app-owned OAuth profile")
 class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
+    def test_catalog_approval_pins_original_estimate_only(self):
+        item = {"name": "Synthetic food", "origin": "generic", "producer": ""}
+        food, _ = publish_shared_food(item=item, definition=estimate_definition())
+        initial = queries.catalog_state([food.pk], [], self.user)
+        self.assertEqual(
+            initial["versions"][0]["signature"], food.current_version.signature
+        )
+        self.assertEqual(
+            initial["observations"][0]["estimation_response_id"], "mock-response"
+        )
+        repeat = {**estimate_definition(), "estimation_response_id": "later"}
+        publish_shared_food(item=item, definition=repeat)
+        updated = queries.catalog_state([food.pk], [], self.user)
+        self.assertEqual(updated["versions"], initial["versions"])
+        self.assertEqual(updated["observations"], initial["observations"])
+
     def test_personal_food_create_update_archive_uses_rest_validation(self):
         payload = {
             "name": "Personal food",
@@ -26,12 +44,27 @@ class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
             "producer": "",
             "definition": definition(),
         }
+        payload["definition"]["provenance"] = "official"
         food_id = self.execute(self.request("food.create", payload=payload))["result"][
             "data"
         ]["id"]
         food = FoodItem.objects.get(pk=food_id)
         self.assertEqual(food.owner_id, self.user.pk)
-        self.execute(self.request("food.update", food_id, {"name": "Renamed"}))
+        original = food.current_version.preferred_evidence
+        self.assertEqual(original.holistic_provenance, "user_entered")
+        payload["definition"]["nutrients"]["calories"] = "120"
+        self.execute(
+            self.request(
+                "food.update",
+                food_id,
+                {"name": "Renamed", "definition": payload["definition"]},
+            )
+        )
+        food.refresh_from_db()
+        edited = food.current_version.preferred_evidence
+        self.assertNotEqual(edited.pk, original.pk)
+        self.assertEqual(edited.holistic_provenance, "user_entered")
+        self.assertEqual(edited.nutrient_provenance["status"], "unverified")
         self.execute(self.request("food.archive", food_id, {}))
         food.refresh_from_db()
         self.assertIsNotNone(food.archived_at)
@@ -137,7 +170,7 @@ class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
         prepared = prepare_builder_proposal(**fields)
         self.assertFalse(MealProposal.objects.exists())
         proposal = create_builder_proposal(**fields)
-        self.assertEqual(proposal.name, prepared["name"])
+        self.assertEqual(proposal.title, prepared["title"])
         updated = self.execute(
             self.request("proposal.update", proposal.pk, {"name": "Reviewed"})
         )
@@ -207,7 +240,20 @@ class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
         proposal = create_builder_proposal(
             **(fields | {"items": [_catalog_food(self.food.current_version)]})
         )
+
+        def proposals(status):
+            return queries.list_records(
+                self.raw, "proposals", {"status": status}, 10, 0
+            )["data"]
+
+        self.assertEqual([row["id"] for row in proposals("draft")], [proposal.pk])
+        self.assertEqual(proposals("accepted"), [])
         accepted = self.execute(self.request("proposal.accept", proposal.pk, {}))
+        self.assertEqual(proposals("draft"), [])
+        self.assertEqual(
+            proposals("accepted")[0]["accepted_meal_id"],
+            accepted["result"]["data"]["id"],
+        )
         self.assertTrue(
             MealEntry.objects.filter(
                 pk=accepted["result"]["data"]["id"], owner=self.user

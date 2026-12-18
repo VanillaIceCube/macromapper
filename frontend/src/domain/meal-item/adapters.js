@@ -5,16 +5,17 @@ let mealItemSequence = 0;
 
 const nextKey = (prefix, identifier) => `${prefix}-${identifier}-${mealItemSequence++}`;
 
-const sourceKindForProvenance = (provenance) =>
-  provenance === 'official'
-    ? 'official_verified'
-    : provenance === 'ai_estimate'
-      ? 'ai_estimate'
-      : provenance === 'user_modified_estimate'
-        ? 'user_modified_estimate'
-        : provenance === 'user_entered'
-          ? 'user_entered'
-          : 'catalog_estimate';
+function sourceKind(provenance, evidence) {
+  if (provenance === 'user_modified_estimate' || provenance === 'user_entered') return provenance;
+  if (
+    provenance === 'official' ||
+    evidence?.status === 'official_verified' ||
+    evidence?.status === 'source_backed_ai_components'
+  ) {
+    return 'official_verified';
+  }
+  return provenance === 'ai_estimate' ? 'ai_estimate' : 'catalog_estimate';
+}
 
 const withPortionSelection = (item) => {
   const options = portionOptions(item);
@@ -48,7 +49,7 @@ const componentSnapshotToMealItem = (component) =>
     portion_options: component.portion_options || [],
     selected_portion_key: component.selected_portion_key,
     provenance: component.provenance || 'community_estimate',
-    source_kind: sourceKindForProvenance(component.provenance || 'community_estimate'),
+    source_kind: sourceKind(component.provenance, component.evidence),
     evidence: component.evidence,
     confidence_score: component.confidence_score,
     nutrients: nutrientArrayToValues(component.nutrients),
@@ -79,7 +80,7 @@ export const catalogFoodToMealItem = (food) => {
     portion_options: version.portion_options || [],
     selected_portion_key: version.selected_portion_key,
     provenance,
-    source_kind: sourceKindForProvenance(provenance),
+    source_kind: sourceKind(provenance, version.evidence),
     evidence: version.evidence,
     confidence_score: version.confidence_score,
     nutrients: nutrientArrayToValues(version.nutrients),
@@ -124,7 +125,7 @@ export const mealItemToProposalItem = (item) => ({
   portion_options: item.portion_options || [],
   selected_portion_key: item.selected_portion_key,
   provenance: item.provenance || 'community_estimate',
-  source_kind: item.source_kind || sourceKindForProvenance(item.provenance),
+  source_kind: item.source_kind || sourceKind(item.provenance, item.evidence),
   confidence_score: item.confidence_score ?? null,
   is_user_modified: Boolean(item.is_user_modified),
   nutrients: item.nutrients || {},
@@ -152,7 +153,7 @@ export const savedMealItemToEditableMealItem = (item) => {
     portion_options: item.portion_options || [],
     selected_portion_key: item.selected_portion_key,
     provenance: item.provenance,
-    source_kind: sourceKindForProvenance(item.provenance),
+    source_kind: sourceKind(item.provenance, item.evidence),
     evidence: item.evidence,
     confidence_score: item.confidence_score,
     nutrients: nutrientArrayToValues(item.nutrients, servings),

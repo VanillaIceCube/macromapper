@@ -14,7 +14,7 @@ from apps.foods.services import create_food_item
 from apps.meals.models import MealEntry, MealItem
 from apps.meals.serializers import MealEntrySerializer
 
-from .. import results
+from .. import results, services
 from ..models import Execution
 from .helpers import MealToolFixtures, definition
 
@@ -34,6 +34,11 @@ class MCPMealDraftTests(MealToolFixtures, TestCase):
                     ]
                 else:
                     payload = self.draft_payload([food] * 5)
+                    # The meal editor sends the reviewed values, not read-only evidence.
+                    for item in payload["items"]:
+                        item.pop("evidence")
+                        for ingredient in item["components"]:
+                            ingredient.pop("evidence")
                 results.json_value(payload)  # Existing 32-KiB / 2,000-node limit.
                 pending = self.request(action, meal.pk if meal else None, payload)
                 before = MealEntry.objects.count()
@@ -154,7 +159,7 @@ class MCPMealDraftTests(MealToolFixtures, TestCase):
             with self.assertRaises(DjangoValidationError):
                 self.execute(pending)
         meal.refresh_from_db()
-        self.assertEqual(meal.name, "Lunch")
+        self.assertEqual(meal.title, "Lunch")
         self.assertEqual(list(meal.items.values_list("pk", flat=True)), before_items)
         self.assertEqual(
             Execution.objects.get(pk=pending["request_id"]).state,
@@ -232,3 +237,17 @@ class MCPMealDraftTests(MealToolFixtures, TestCase):
             self.execute(self.request("meal.draft_create", payload=payload))
         self.assertFalse(MealEntry.objects.exists())
         self.assertFalse(Execution.objects.exists())
+
+    def test_changed_meal_ingredient_cancels_approved_update(self):
+        payload = self.meal_payload()
+        payload["item_inputs"][0]["food_item_id"] = self.composite().pk
+        result = self.execute(self.request(payload=payload))
+        meal = MealEntry.objects.get(pk=result["result"]["data"]["id"])
+        request = self.request("meal.update", meal.pk, {"name": "Approved title"})
+        arguments = self.prepare_approved(request)
+        meal.items.get().ingredients.filter(position=0).update(servings=2)
+        self.assertEqual(
+            services.confirm_change(self.raw, *arguments)["status"], "cancelled"
+        )
+        meal.refresh_from_db()
+        self.assertEqual(meal.title, "Lunch")

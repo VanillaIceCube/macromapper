@@ -38,6 +38,17 @@ test.each([
   },
 );
 
+test.each([
+  ['official_verified', 'official_verified', 'AI Estimate · Verified nutrients'],
+  ['source_backed_ai_components', 'official_verified', 'AI Estimate · Verified totals'],
+  ['partially_source_backed', 'ai_estimate', 'AI Estimate · Partially verified'],
+  ['ai_estimate', 'ai_estimate', 'AI Estimate'],
+])('keeps AI attribution for %s in the catalog, diary and draft', (status, sourceKind, label) => {
+  const item = { provenance: 'ai_estimate', evidence: { status }, confidence_score: '0.999' };
+  expect(foodEvidenceLabel(item)).toBe(label);
+  expect(draftFoodSourceLabel({ ...item, source_kind: sourceKind })).toBe(label);
+});
+
 test('preserves the draft edit context on a user-adjusted estimate', () => {
   expect(draftFoodSourceLabel({ source_kind: 'user_modified_estimate' })).toBe(
     'AI Estimate — Adjusted by You',

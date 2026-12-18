@@ -5,7 +5,7 @@ from unittest.mock import Mock, patch
 
 from django.test import TestCase
 
-from apps.foods.models import FoodItem, FoodItemVersion
+from apps.foods.models import FoodItem, FoodItemVersion, FoodVersionEvidence
 from apps.foods.services import create_food_item
 
 from ..models import MealProposal
@@ -34,7 +34,7 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
 
         self.assertEqual(response.status_code, 201)
         provider.assert_not_called()
-        self.assertEqual(response.data["generator"], MealProposal.Generator.CATALOG)
+        self.assertEqual(response.data["generator"], "catalog")
         self.assertEqual(response.data["items"][0]["source_kind"], "official_verified")
         self.assertEqual(
             response.data["items"][0]["components"][0]["name"], "Beef patty"
@@ -55,7 +55,7 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
                 "serving_quantity": Decimal("1"),
                 "serving_unit": FoodItemVersion.ServingUnit.SERVING,
                 "serving_label": "one bowl",
-                "provenance": FoodItemVersion.Provenance.USER_ENTERED,
+                "provenance": FoodVersionEvidence.Provenance.USER_ENTERED,
                 "confidence_score": None,
                 "nutrients": {"calories": Decimal("320")},
                 "sources": [],
@@ -93,14 +93,14 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
             name="Hash Browns",
             producer="McDonald's",
             origin=FoodItem.Origin.RESTAURANT,
-            provenance=FoodItemVersion.Provenance.AI_ESTIMATE,
+            provenance=FoodVersionEvidence.Provenance.AI_ESTIMATE,
             confidence="0.970",
         )
         shared_food(
             name="Hash Browns",
             producer="McDonald's",
             origin=FoodItem.Origin.RESTAURANT,
-            provenance=FoodItemVersion.Provenance.AI_ESTIMATE,
+            provenance=FoodVersionEvidence.Provenance.AI_ESTIMATE,
             confidence="0.930",
         )
 
@@ -118,7 +118,7 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
 
         self.assertEqual(response.status_code, 201)
         provider.assert_not_called()
-        self.assertEqual(response.data["generator"], MealProposal.Generator.CATALOG)
+        self.assertEqual(response.data["generator"], "catalog")
         self.assertEqual(len(response.data["items"]), 2)
         self.assertEqual(
             [item["food_item_id"] for item in response.data["items"]],
@@ -229,7 +229,7 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
             "I had fries from kfc and fries from mcdonalds"
         )
         provider.estimate.assert_not_called()
-        self.assertEqual(response.data["generator"], MealProposal.Generator.CATALOG)
+        self.assertEqual(response.data["generator"], "catalog")
         self.assertEqual(response.data["name"], "KFC & McDonald's Fries")
         self.assertEqual(
             [item["food_item_id"] for item in response.data["items"]],
@@ -431,7 +431,9 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
 
         self.assertEqual(response.status_code, 201)
         provider.estimate.assert_called_once_with("coffee McDonald's")
-        self.assertEqual(response.data["generator"], MealProposal.Generator.OPENAI)
+        self.assertEqual(response.data["generator"], "openai")
+        proposal = MealProposal.objects.get(pk=response.data["id"])
+        self.assertEqual(proposal.estimation_method, MealProposal.EstimationMethod.AI)
         self.assertEqual(
             [item["name"] for item in response.data["items"]],
             [biscuit.name, "Black coffee"],

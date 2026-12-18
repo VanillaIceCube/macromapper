@@ -15,6 +15,8 @@ from apps.foods.services import (
 )
 
 from ..models import MealEntry, MealItem
+from ..serializers import MealEntrySerializer
+from ..services import meals_for
 from .helpers import MealEntryFixtures, definition
 
 
@@ -40,7 +42,7 @@ class DiaryEntryTests(MealEntryFixtures, APITestCase):
                 self.assertIn("food_item_id", response.data["item_inputs"][0])
         self.assertFalse(MealEntry.objects.filter(owner=self.owner).exists())
 
-    def test_create_copies_food_and_nutrient_values(self):
+    def test_create_returns_pinned_serving_and_consumed_nutrition(self):
         self.apple.current_version.serving_weight_grams = Decimal("182")
         self.apple.current_version.save(update_fields=["serving_weight_grams"])
         response = self.create_meal()
@@ -84,20 +86,35 @@ class DiaryEntryTests(MealEntryFixtures, APITestCase):
         self.assertEqual(replacement.data["name"], "Meal-02")
         openai_client.assert_not_called()
 
-    def test_saved_meal_item_does_not_change_after_catalog_update(self):
+    def test_saved_meal_reflects_food_rename_but_keeps_pinned_serving_and_nutrition(
+        self,
+    ):
         response = self.create_meal(
             item_inputs=[{"food_item_id": self.apple.id, "servings": "1", "order": 0}]
         )
         saved_version = response.data["items"][0]["food_version_id"]
 
+        self.apple.name = "Red apple"
+        self.apple.producer = "Example orchard"
+        self.apple.save(update_fields=["name", "producer"])
         create_food_version(
             food_item=self.apple,
-            definition=definition(calories="120", protein="1"),
+            definition={
+                **definition(calories="120", protein="1"),
+                "serving_quantity": Decimal("150"),
+                "serving_label": "sliced apple",
+                "serving_unit": "g",
+            },
             created_by=self.owner,
         )
         detail = self.client.get(f"/api/meals/{response.data['id']}/")
 
         item = detail.data["items"][0]
+        self.assertEqual(item["food_name"], "Red apple")
+        self.assertEqual(item["producer"], "Example orchard")
+        self.assertEqual(item["serving_quantity"], "1.000")
+        self.assertEqual(item["serving_unit"], "item")
+        self.assertEqual(item["serving_label"], "one item")
         self.assertEqual(item["food_version_id"], saved_version)
         self.assertEqual(item["nutrients"][0]["amount"], "95.0000")
 
@@ -118,6 +135,19 @@ class DiaryEntryTests(MealEntryFixtures, APITestCase):
         edited_item = edit_response.data["items"][0]
         self.assertEqual(edited_item["food_version_id"], saved_version)
         self.assertEqual(edited_item["nutrients"][0]["amount"], "190.0000")
+
+    def test_diary_batches_food_and_serving_reads_for_multiple_portions(self):
+        self.create_meal()
+        self.create_meal(
+            item_inputs=[
+                {"food_item_id": self.apple.pk, "servings": "1", "order": 5},
+                {"food_item_id": self.toast.pk, "servings": "2", "order": 2},
+            ]
+        )
+        with self.assertNumQueries(4):
+            meals = MealEntrySerializer(meals_for(self.owner), many=True).data
+        self.assertEqual([item["order"] for item in meals[1]["items"]], [2, 5])
+        self.assertEqual(meals[1]["items"][0]["producer"], "Example Bakery")
 
     def test_archived_food_meal_item_can_reuse_its_saved_version(self):
         created = self.create_meal(
@@ -200,71 +230,6 @@ class DiaryEntryTests(MealEntryFixtures, APITestCase):
         }
         self.assertEqual(components["Apple"]["calories"], "95.0000")
         self.assertEqual(components["Toast"]["calories"], "80.0000")
-
-    def test_legacy_component_snapshot_is_returned_with_nutrients(self):
-        composite = create_food_item(
-            name="Apple toast",
-            visibility=FoodItem.Visibility.PRIVATE,
-            origin=FoodItem.Origin.GENERIC,
-            producer="",
-            owner=self.owner,
-            definition=definition(
-                components=[
-                    {"food_item": self.apple, "servings": Decimal("1"), "order": 0},
-                    {"food_item": self.toast, "servings": Decimal("1"), "order": 1},
-                ],
-            ),
-            created_by=self.owner,
-        )
-        created = self.create_meal(
-            item_inputs=[{"food_item_id": composite.id, "servings": "1", "order": 0}]
-        )
-        saved_item = MealItem.objects.get(pk=created.data["items"][0]["id"])
-        legacy_snapshot = saved_item.component_snapshot
-        for component in legacy_snapshot:
-            component.pop("nutrients", None)
-        saved_item.component_snapshot = legacy_snapshot
-        saved_item.save(update_fields=["component_snapshot"])
-
-        response = self.client.get(f"/api/meals/{created.data['id']}/")
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        returned_components = response.data["items"][0]["component_snapshot"]
-        self.assertTrue(returned_components)
-        self.assertTrue(
-            all(component["nutrients"] for component in returned_components)
-        )
-
-    def test_malformed_component_snapshot_falls_back_to_tree(self):
-        composite = create_food_item(
-            name="Apple toast",
-            visibility=FoodItem.Visibility.PRIVATE,
-            origin=FoodItem.Origin.GENERIC,
-            producer="",
-            owner=self.owner,
-            definition=definition(
-                components=[
-                    {"food_item": self.apple, "servings": Decimal("1"), "order": 0},
-                    {"food_item": self.toast, "servings": Decimal("1"), "order": 1},
-                ],
-            ),
-            created_by=self.owner,
-        )
-        created = self.create_meal(
-            item_inputs=[{"food_item_id": composite.id, "servings": "1", "order": 0}]
-        )
-        saved_item = MealItem.objects.get(pk=created.data["items"][0]["id"])
-        saved_item.component_snapshot = [{"food_item_id": 123}]
-        saved_item.save(update_fields=["component_snapshot"])
-
-        response = self.client.get(f"/api/meals/{created.data['id']}/")
-
-        self.assertEqual(response.status_code, status.HTTP_200_OK)
-        returned_components = response.data["items"][0]["component_snapshot"]
-        self.assertTrue(returned_components)
-        self.assertEqual(len(returned_components), 2)
-        self.assertIn("nutrients", returned_components[0])
-        self.assertIn("food_name", returned_components[0])
 
     def test_composite_reuses_descendant_across_independent_branches(self):
         branch_definition = {

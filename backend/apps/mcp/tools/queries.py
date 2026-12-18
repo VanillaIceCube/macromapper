@@ -6,7 +6,8 @@ from decimal import Decimal
 
 from django.core.exceptions import PermissionDenied
 from django.db import connection, transaction
-from django.db.models import Count, Prefetch, Q, Sum
+from django.db.models import Count, F, Min, Prefetch, Q, Sum
+from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
@@ -14,12 +15,19 @@ from rest_framework.exceptions import ValidationError
 from apps.estimates import services as proposal_services
 from apps.estimates import spending
 from apps.estimates.models import AIBudget, MealProposal
-from apps.estimates.serializers import MealProposalSerializer
+from apps.estimates.serializers import MealProposalSerializer, proposal_generator
 from apps.foods import services as food_services
-from apps.foods.models import FoodComponent, FoodItem, FoodItemVersion, SourceReference
+from apps.foods.models import (
+    FoodIngredient,
+    FoodItem,
+    FoodItemVersion,
+    FoodVersionEvidence,
+    NutritionSource,
+)
+from apps.foods.nutrients import NUTRIENT_FIELDS
 from apps.foods.serializers import FoodItemSerializer
 from apps.meals import services as meal_services
-from apps.meals.models import MealEntry, MealItem
+from apps.meals.models import MealEntry, MealIngredient, MealItem
 from apps.meals.serializers import MealEntrySerializer, MealItemSerializer
 from apps.meals.services import daily_totals
 from apps.notifications import services as notification_services
@@ -199,20 +207,23 @@ def catalog_state(food_ids, version_ids, owner):
         visited |= pending
         if len(visited) > 100:
             raise ValidationError("Food definition too complex.")
+        # Keep approval snapshot keys stable across database field renames.
         children = list(
-            rows(FoodComponent).filter(parent_version_id__in=pending).values()[:101]
+            rows(FoodIngredient)
+            .filter(recipe_id__in=pending)
+            .values(
+                "id", "ingredient_id", "position", "servings", food_id=F("recipe_id")
+            )[:101]
         )
         edges += children
         if len(edges) > 100:
             raise ValidationError("Food definition too complex.")
-        pending = {edge["child_version_id"] for edge in children} - visited
+        pending = {edge["ingredient_id"] for edge in children} - visited
     if pending:
         raise ValidationError("Food definition too deep.")
     adjacency = {}
     for edge in edges:
-        adjacency.setdefault(edge["parent_version_id"], []).append(
-            edge["child_version_id"]
-        )
+        adjacency.setdefault(edge["food_id"], []).append(edge["ingredient_id"])
 
     expanded = 0
 
@@ -229,6 +240,27 @@ def catalog_state(food_ids, version_ids, owner):
     versions = list(
         rows(FoodItemVersion).filter(pk__in=visited).order_by("pk").values()
     )
+    # Bind approval to the displayed evidence and the original attribution.
+    # Adding an unrelated observation must not invalidate an outstanding action.
+    observations = list(
+        rows(FoodVersionEvidence)
+        .filter(food_version_id__in=visited)
+        .filter(Q(is_preferred=True) | Q(is_original=True))
+        .order_by("id")
+        .values(
+            "id",
+            "food_version_id",
+            "is_original",
+            "signature",
+            "confidence_score",
+            "estimation_provider",
+            "estimation_model",
+            "estimation_response_id",
+            provenance=F("holistic_provenance"),
+            is_current=F("is_preferred"),
+            nutrition_evidence=F("nutrient_provenance"),
+        )
+    )
     related = list(
         rows(FoodItem)
         .filter(pk__in={v["food_item_id"] for v in versions})
@@ -240,10 +272,34 @@ def catalog_state(food_ids, version_ids, owner):
         for food in related
     ):
         raise ValidationError("Food unavailable.")
+    # The limit applies to catalog URLs, not repeated visits to the same URL.
+    citation_ids = (
+        NutritionSource.objects.filter(
+            food_version_evidence__food_version_id__in=visited
+        )
+        .order_by()
+        .values("food_version_evidence__food_version_id", "url")
+        .annotate(
+            selected=Coalesce(
+                Min("pk", filter=Q(food_version_evidence__is_preferred=True)), Min("pk")
+            )
+        )
+        .values("selected")
+    )
     sources = list(
-        SourceReference.objects.filter(food_version_id__in=visited)
+        rows(NutritionSource)
+        .filter(pk__in=citation_ids)
         .order_by("pk")
-        .values()[:101]
+        .values(
+            "id",
+            "title",
+            "url",
+            "is_official",
+            "accessed_on",
+            observation_id=F("food_version_evidence_id"),
+            provider=F("publisher"),
+            evidence=F("retrieved_facts"),
+        )[:101]
     )
     if len(sources) > 100:
         raise ValidationError("Food definition too complex.")
@@ -251,6 +307,7 @@ def catalog_state(food_ids, version_ids, owner):
         "foods": list(FoodItem.objects.filter(pk__in=food_ids).order_by("pk").values()),
         "related": related,
         "versions": versions,
+        "observations": observations,
         "edges": sorted(edges, key=lambda edge: edge["id"]),
         "sources": sources,
     }
@@ -273,7 +330,9 @@ def list_records(raw, kind, query, limit, offset):
     if kind == "notifications" and "is_read" in query:
         queryset = queryset.filter(is_read=query["is_read"] == "true")
     if kind == "proposals" and query.get("status"):
-        queryset = queryset.filter(status=query["status"])
+        queryset = queryset.filter(
+            accepted_at__isnull=query["status"] == MealProposal.Status.DRAFT
+        )
     if kind == "proposals":
         # Listing must remain usable after a successful oversized paid result.
         # Do not serialize repeated item snapshots merely to discover its ID.
@@ -300,7 +359,7 @@ def list_records(raw, kind, query, limit, offset):
 def meal_summary(meal):
     return {
         "id": meal.pk,
-        "name": meal.name[:120],
+        "name": meal.title[:120],
         "entry_date": meal.entry_date,
         "updated_at": meal.updated_at,
         "item_count": MealItem.objects.filter(meal_entry=meal).count(),
@@ -313,9 +372,7 @@ def list_meals(queryset, owner, limit, offset):
     queryset = queryset.prefetch_related(None).prefetch_related(
         Prefetch(
             "items",
-            queryset=MealItem.objects.select_related(
-                "food_version", "food_version__food_item"
-            ).order_by("order", "id")[:21],
+            queryset=meal_services.diary_items()[:21],
             to_attr="_mcp_items",
         )
     )
@@ -406,11 +463,7 @@ def get_meal(raw, target_id, item_limit=20, item_offset=0):
     serializer = MealEntrySerializer(meal, context={"actor": token.user})
     serializer.fields.pop("items")
     output = dict(serializer.data)
-    items_query = (
-        MealItem.objects.filter(meal_entry=meal)
-        .select_related("food_version", "food_version__food_item")
-        .order_by("order", "id")
-    )
+    items_query = meal_services.diary_items().filter(meal_entry=meal)
     total = items_query.count()
     items = list(items_query[item_offset : item_offset + item_limit])
     output.update(item_count=total, item_offset=item_offset)
@@ -463,12 +516,12 @@ def get_meal(raw, target_id, item_limit=20, item_offset=0):
 def proposal_summary(proposal):
     return {
         "id": proposal.pk,
-        "name": proposal.name,
+        "name": proposal.title,
         "entry_date": proposal.entry_date,
         "status": proposal.status,
-        "generator": proposal.generator,
-        "item_count": len(proposal.items),
-        "accepted_meal_id": proposal.accepted_meal_id,
+        "generator": proposal_generator(proposal),
+        "item_count": len(proposal.meal_items),
+        "accepted_meal_id": proposal.meal_entry_id,
         "updated_at": proposal.updated_at,
         "detail": "Read current review items with get_proposal; an estimate is not a diary meal.",
     }
@@ -491,16 +544,16 @@ def get_proposal(raw, target_id, item_limit=20, item_offset=0):
     serializer.fields.pop("revisions")
     output = dict(serializer.data)
     output.update(
-        item_count=len(proposal.items),
+        item_count=len(proposal.meal_items),
         item_offset=item_offset,
         revision_count=proposal.revisions.count(),
         detail="Current review items only. Follow next_offset for the remaining items before editing or accepting. Historical revision snapshots remain available in MacroMapper. Never repeat a paid call to recover detail.",
     )
-    items = proposal.items[item_offset : item_offset + item_limit]
+    items = proposal.meal_items[item_offset : item_offset + item_limit]
     while True:
         output["items"] = items
         next_offset = item_offset + len(items)
-        has_more = next_offset < len(proposal.items)
+        has_more = next_offset < len(proposal.meal_items)
         try:
             page = result(
                 output,
@@ -563,12 +616,50 @@ def snapshot(action, target, user, payload, selected_ids, *, details=False):
         if isinstance(target, FoodItem):
             food_ids.add(target.pk)
         if isinstance(target, MealEntry):
-            items = list(target.items.select_for_update().order_by("pk").values()[:21])
+            items = list(
+                target.items.select_for_update()
+                .order_by("pk")
+                # Preserve the approved item shape while reading its pinned serving.
+                .values(
+                    "id",
+                    "meal_entry_id",
+                    "servings",
+                    "is_user_modified",
+                    *NUTRIENT_FIELDS,
+                    food_version_id=F("food_version_evidence__food_version_id"),
+                    order=F("position"),
+                    recorded_evidence_id=F("food_version_evidence_id"),
+                    selected_portion_key=F("portion_key"),
+                    food_name=F("food_version_evidence__food_version__food_item__name"),
+                    producer=F(
+                        "food_version_evidence__food_version__food_item__producer"
+                    ),
+                    serving_quantity=F(
+                        "food_version_evidence__food_version__serving_quantity"
+                    ),
+                    serving_unit=F("food_version_evidence__food_version__serving_unit"),
+                    serving_label=F(
+                        "food_version_evidence__food_version__serving_label"
+                    ),
+                )[:21]
+            )
             if len(items) > 20:
                 raise ValidationError(
                     "Use the website for meals with more than twenty items."
                 )
             state["items"] = items
+            # Approval covers the exact ingredient tree, including moved ingredients
+            # that aren't in the catalog recipe and per-meal nutrient overrides.
+            ingredients = list(
+                MealIngredient.objects.select_for_update()
+                .filter(meal_item__meal_entry=target)
+                .order_by("pk")
+                .annotate(food_version_id=F("ingredient__food_version_id"))
+                .values()
+            )
+            if ingredients:
+                state["ingredients"] = ingredients
+                versions |= {row["food_version_id"] for row in ingredients}
             versions |= {item["food_version_id"] for item in items}
         if isinstance(target, MealProposal):
             state["revisions"] = list(target.revisions.order_by("pk").values()[:101])
@@ -597,7 +688,7 @@ def snapshot(action, target, user, payload, selected_ids, *, details=False):
 
     collect(payload)
     if isinstance(target, MealProposal):
-        collect(target.items)
+        collect(target.meal_items)
     state["catalog"] = catalog_state(food_ids, versions, user)
     state = json_value(state, maximum=262144, max_nodes=10000, max_collection=200)
     if details:

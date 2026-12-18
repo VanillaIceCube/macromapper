@@ -7,9 +7,10 @@ from django.db import IntegrityError, transaction
 from django.test import TestCase
 
 from ..models import (
-    FoodComponent,
+    FoodIngredient,
     FoodItem,
     FoodItemVersion,
+    FoodVersionEvidence,
 )
 from ..services import (
     create_food_item,
@@ -40,17 +41,44 @@ class FoodModelIntegrityTests(FoodModelFixtures, TestCase):
             name="Shared food",
             visibility=FoodItem.Visibility.PUBLIC,
         )
-        version = FoodItemVersion(
+        version = FoodItemVersion.objects.create(
             food_item=shared_food,
             version_number=1,
             serving_quantity=Decimal("1"),
             serving_unit=FoodItemVersion.ServingUnit.ITEM,
-            provenance=FoodItemVersion.Provenance.COMMUNITY_ESTIMATE,
+        )
+        observation = FoodVersionEvidence(
+            food_version=version,
+            signature="a" * 64,
+            holistic_provenance=FoodVersionEvidence.Provenance.COMMUNITY_ESTIMATE,
+            nutrient_provenance={"status": "unverified", "nutrients": {}},
             confidence_score=None,
         )
 
         with self.assertRaises(ValidationError):
-            version.full_clean()
+            observation.full_clean()
+
+    def test_nutrient_provenance_is_required_in_python_and_database(self):
+        food = create_food_item(
+            name="Toast",
+            visibility="private",
+            origin="homemade",
+            producer="",
+            owner=self.user,
+            definition=food_definition(),
+            created_by=self.user,
+        )
+        row = food.current_version.preferred_evidence
+        for blank in (None, {}, [], ""):
+            with self.subTest(blank=blank):
+                row.nutrient_provenance = blank
+                with self.assertRaises(ValidationError) as error:
+                    row.full_clean()
+                self.assertIn("nutrient_provenance", error.exception.message_dict)
+                with self.assertRaises(IntegrityError), transaction.atomic():
+                    FoodVersionEvidence.objects.filter(pk=row.pk).update(
+                        nutrient_provenance=blank
+                    )
 
     def test_component_validation_rejects_cycles(self):
         first = create_food_item(
@@ -71,14 +99,14 @@ class FoodModelIntegrityTests(FoodModelFixtures, TestCase):
             definition=food_definition(),
             created_by=self.user,
         )
-        FoodComponent.objects.create(
-            parent_version=first.current_version,
-            child_version=second.current_version,
+        FoodIngredient.objects.create(
+            recipe=first.current_version,
+            ingredient=second.current_version,
             servings=Decimal("1"),
         )
-        reverse_component = FoodComponent(
-            parent_version=second.current_version,
-            child_version=first.current_version,
+        reverse_component = FoodIngredient(
+            recipe=second.current_version,
+            ingredient=first.current_version,
             servings=Decimal("1"),
         )
 
@@ -104,9 +132,9 @@ class FoodModelIntegrityTests(FoodModelFixtures, TestCase):
             definition=food_definition(),
             created_by=self.user,
         )
-        component = FoodComponent(
-            parent_version=shared_food.current_version,
-            child_version=personal_food.current_version,
+        component = FoodIngredient(
+            recipe=shared_food.current_version,
+            ingredient=personal_food.current_version,
             servings=Decimal("1"),
         )
 

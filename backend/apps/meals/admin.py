@@ -6,6 +6,7 @@ from django.urls import reverse
 from django.utils.html import format_html
 
 from .models import MealEntry, MealItem
+from .services import diary_items
 
 
 def admin_change_link(obj, label=None):
@@ -29,34 +30,26 @@ def macro_summary(obj):
     )
 
 
-class MealItemInline(admin.TabularInline):
-    model = MealItem
-    extra = 0
-    fields = (
-        "order",
-        "food_name",
-        "servings_display",
-        "portion",
-        "calories_display",
-        "macros",
-        "food_version_link",
+class MealItemDisplay:
+    @admin.display(
+        description="Food name",
+        ordering="food_version_evidence__food_version__food_item__name",
     )
-    readonly_fields = fields
-    show_change_link = True
-    verbose_name = "meal item"
-    verbose_name_plural = "Meal items"
+    def food_name(self, obj):
+        return obj.food_version.food_item.name
 
     @admin.display(description="Portion")
     def portion(self, obj):
-        if obj.serving_label:
-            return obj.serving_label
-        return f"{display_number(obj.serving_quantity)} {obj.serving_unit}"
+        version = obj.food_version
+        if version.serving_label:
+            return version.serving_label
+        return f"{display_number(version.serving_quantity)} {version.serving_unit}"
 
-    @admin.display(description="Servings")
+    @admin.display(description="Servings", ordering="servings")
     def servings_display(self, obj):
         return display_number(obj.servings)
 
-    @admin.display(description="Calories")
+    @admin.display(description="Calories", ordering="calories")
     def calories_display(self, obj):
         return (
             f"{display_number(obj.calories)} kcal" if obj.calories is not None else "—"
@@ -69,6 +62,31 @@ class MealItemInline(admin.TabularInline):
     @admin.display(description="Catalog version")
     def food_version_link(self, obj):
         return admin_change_link(obj.food_version)
+
+
+class MealItemInline(MealItemDisplay, admin.TabularInline):
+    model = MealItem
+    extra = 0
+    fields = (
+        "position",
+        "food_name",
+        "servings_display",
+        "portion",
+        "calories_display",
+        "macros",
+        "food_version_link",
+    )
+    readonly_fields = fields
+    show_change_link = True
+    verbose_name = "meal item"
+    verbose_name_plural = "Meal items"
+
+    def get_queryset(self, request):
+        return (
+            super()
+            .get_queryset(request)
+            .select_related("food_version_evidence__food_version__food_item")
+        )
 
     def has_add_permission(self, request, obj=None):
         return False
@@ -83,7 +101,7 @@ class MealItemInline(admin.TabularInline):
 @admin.register(MealEntry)
 class MealEntryAdmin(admin.ModelAdmin):
     list_display = (
-        "name",
+        "title",
         "entry_date",
         "owner",
         "item_count",
@@ -94,12 +112,12 @@ class MealEntryAdmin(admin.ModelAdmin):
     )
     list_filter = ("entry_date",)
     search_fields = (
-        "name",
+        "title",
         "notes",
         "owner__username",
         "owner__email",
-        "items__food_name",
-        "items__producer",
+        "items__food_version_evidence__food_version__food_item__name",
+        "items__food_version_evidence__food_version__food_item__producer",
     )
     autocomplete_fields = ("owner",)
     date_hierarchy = "entry_date"
@@ -110,7 +128,7 @@ class MealEntryAdmin(admin.ModelAdmin):
     fieldsets = (
         (
             "Meal",
-            {"fields": ("owner", "entry_date", "name", "notes")},
+            {"fields": ("owner", "entry_date", "title", "notes")},
         ),
         (
             "Record history",
@@ -164,7 +182,7 @@ class MealEntryAdmin(admin.ModelAdmin):
 
 
 @admin.register(MealItem)
-class MealItemAdmin(admin.ModelAdmin):
+class MealItemAdmin(MealItemDisplay, admin.ModelAdmin):
     list_display = (
         "food_name",
         "meal_entry_link",
@@ -177,30 +195,32 @@ class MealItemAdmin(admin.ModelAdmin):
         "food_version_link",
     )
     list_display_links = ("food_name",)
-    list_filter = ("meal_entry__entry_date", "serving_unit")
+    list_filter = (
+        "meal_entry__entry_date",
+        "food_version_evidence__food_version__serving_unit",
+        "is_user_modified",
+    )
     search_fields = (
-        "food_name",
-        "producer",
-        "meal_entry__name",
+        "food_version_evidence__food_version__food_item__producer",
+        "meal_entry__title",
         "meal_entry__owner__username",
         "meal_entry__owner__email",
-        "food_version__food_item__name",
+        "food_version_evidence__food_version__food_item__name",
     )
     list_select_related = (
         "meal_entry__owner",
-        "food_version__food_item",
+        "food_version_evidence__food_version__food_item",
     )
     list_per_page = 50
     readonly_fields = (
         "meal_entry_link",
         "food_version_link",
+        "is_user_modified",
         "servings",
-        "order",
+        "position",
         "food_name",
         "producer",
-        "serving_quantity",
-        "serving_unit",
-        "serving_label",
+        "portion",
         "calories",
         "protein",
         "carbohydrates",
@@ -214,7 +234,14 @@ class MealItemAdmin(admin.ModelAdmin):
     fieldsets = (
         (
             "Diary context",
-            {"fields": ("meal_entry_link", "food_version_link", "order")},
+            {
+                "fields": (
+                    "meal_entry_link",
+                    "food_version_link",
+                    "is_user_modified",
+                    "position",
+                )
+            },
         ),
         (
             "Meal item",
@@ -223,8 +250,7 @@ class MealItemAdmin(admin.ModelAdmin):
                     "food_name",
                     "producer",
                     "servings",
-                    ("serving_quantity", "serving_unit"),
-                    "serving_label",
+                    "portion",
                 )
             },
         ),
@@ -247,19 +273,18 @@ class MealItemAdmin(admin.ModelAdmin):
 
     @admin.display(description="Components")
     def component_details(self, obj):
-        if not obj.component_snapshot:
+        components = diary_items().get(pk=obj.pk).component_snapshot
+        if not components:
             return "None"
-        return format_html(
-            "<pre>{}</pre>", json.dumps(obj.component_snapshot, indent=2)
-        )
+        return format_html("<pre>{}</pre>", json.dumps(components, indent=2))
 
-    @admin.display(description="Meal", ordering="meal_entry__name")
+    @admin.display(description="Meal", ordering="meal_entry__title")
     def meal_entry_link(self, obj):
         return admin_change_link(obj.meal_entry)
 
-    @admin.display(description="Catalog version")
-    def food_version_link(self, obj):
-        return admin_change_link(obj.food_version)
+    @admin.display(description="Producer")
+    def producer(self, obj):
+        return obj.food_version.food_item.producer
 
     @admin.display(description="Date", ordering="meal_entry__entry_date")
     def entry_date(self, obj):
@@ -268,26 +293,6 @@ class MealItemAdmin(admin.ModelAdmin):
     @admin.display(description="Owner", ordering="meal_entry__owner__email")
     def owner(self, obj):
         return obj.meal_entry.owner
-
-    @admin.display(description="Portion")
-    def portion(self, obj):
-        if obj.serving_label:
-            return obj.serving_label
-        return f"{display_number(obj.serving_quantity)} {obj.serving_unit}"
-
-    @admin.display(description="Servings", ordering="servings")
-    def servings_display(self, obj):
-        return display_number(obj.servings)
-
-    @admin.display(description="Calories", ordering="calories")
-    def calories_display(self, obj):
-        return (
-            f"{display_number(obj.calories)} kcal" if obj.calories is not None else "—"
-        )
-
-    @admin.display(description="Protein / carbs / fat")
-    def macros(self, obj):
-        return macro_summary(obj)
 
     def has_add_permission(self, request):
         return False

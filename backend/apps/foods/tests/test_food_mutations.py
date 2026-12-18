@@ -14,16 +14,20 @@ from .helpers import FoodApiFixtures
 class FoodMutationTests(FoodApiFixtures, APITestCase):
     def test_user_can_create_a_personal_food_with_unknown_and_zero_nutrients(self):
         self.client.force_authenticate(user=self.owner)
-
+        payload = self.personal_food_payload()
+        payload["definition"].update(
+            provenance="official", evidence={"status": "official_verified"}
+        )
         response = self.client.post(
             "/api/foods/",
-            self.personal_food_payload(),
+            payload,
             format="json",
         )
 
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
         created = FoodItem.objects.get(pk=response.data["id"])
         self.assertEqual(created.owner, self.owner)
+        self.assertEqual(response.data["current_version"]["provenance"], "user_entered")
         self.assertEqual(created.visibility, FoodItem.Visibility.PRIVATE)
         nutrient_values = {
             item["key"]: item["amount"]
@@ -31,6 +35,13 @@ class FoodMutationTests(FoodApiFixtures, APITestCase):
         }
         self.assertEqual(nutrient_values["fiber"], "0.0000")
         self.assertNotIn("sugar", nutrient_values)
+        evidence = response.data["current_version"]["evidence"]
+        self.assertEqual(evidence["status"], "unverified")
+        self.assertEqual(set(evidence["nutrients"]), {"calories", "fiber"})
+        self.assertEqual(
+            evidence["nutrients"]["fiber"],
+            {"status": "user_entered", "source_urls": []},
+        )
 
     def test_explicit_public_food_is_searchable_across_accounts_without_author_data(
         self,
@@ -47,6 +58,10 @@ class FoodMutationTests(FoodApiFixtures, APITestCase):
             first.data["current_version"]["provenance"], "community_estimate"
         )
         self.assertEqual(first.data["current_version"]["confidence_score"], "0.000")
+        self.assertEqual(
+            first.data["current_version"]["evidence"]["nutrients"]["calories"],
+            {"status": "community_estimate", "source_urls": []},
+        )
         self.client.force_authenticate(self.other_user)
         other = self.client.get(
             "/api/foods/", {"visibility": "public", "search": "Synthetic oat bar"}
@@ -105,15 +120,22 @@ class FoodMutationTests(FoodApiFixtures, APITestCase):
         self.assertEqual(success.data["producer"], "Cook")
         self.assertEqual(success.data["visibility"], "public")
 
-    def test_personal_food_rejects_an_unsupported_nutrient(self):
-        payload = self.personal_food_payload()
-        payload["definition"]["nutrients"]["potassium"] = "120"
+    def test_invalid_nutrients_are_rejected_without_creating_a_food(self):
         self.client.force_authenticate(user=self.owner)
-
-        response = self.client.post("/api/foods/", payload, format="json")
-
-        self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
-        self.assertIn("nutrients", response.data["definition"])
+        payload = self.personal_food_payload()
+        for invalid in (
+            {"potassium": "120"},
+            {"fiber": "-1"},
+            {"fat": "0.00001"},
+            42,
+            [{}],
+        ):
+            with self.subTest(nutrients=invalid):
+                payload["definition"]["nutrients"] = invalid
+                response = self.client.post("/api/foods/", payload, format="json")
+                self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
+                self.assertIn("nutrients", response.data["definition"])
+        self.assertFalse(FoodItem.objects.filter(name=payload["name"]).exists())
 
     def test_natural_servings_are_normalized_in_saved_food_and_readback(self):
         self.client.force_authenticate(user=self.owner)
@@ -214,6 +236,7 @@ class FoodMutationTests(FoodApiFixtures, APITestCase):
         old_version = self.personal_food.current_version
         payload = self.personal_food_payload()["definition"]
         payload["nutrients"] = {"calories": "225"}
+        payload["provenance"] = "official"
 
         response = self.client.patch(
             f"/api/foods/{self.personal_food.id}/",
@@ -224,21 +247,25 @@ class FoodMutationTests(FoodApiFixtures, APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.personal_food.refresh_from_db()
         self.assertEqual(self.personal_food.current_version.version_number, 2)
+        self.assertEqual(response.data["current_version"]["provenance"], "user_entered")
+        self.assertEqual(
+            response.data["current_version"]["evidence"]["status"], "unverified"
+        )
         self.assertNotEqual(self.personal_food.current_version_id, old_version.id)
         self.assertEqual(
             old_version.calories,
             Decimal("210"),
         )
 
-    def test_composite_food_keeps_the_exact_child_version(self):
+    def test_composite_food_keeps_the_exact_ingredient_version(self):
         self.client.force_authenticate(user=self.owner)
-        old_child_version = self.personal_food.current_version
+        original_ingredient = self.personal_food.current_version
         definition = self.personal_food_payload()["definition"]
         definition["components"] = [
             {
                 "food_item_id": self.personal_food.id,
                 "servings": "0.5",
-                "order": 0,
+                "order": 3,
             }
         ]
         parent_response = self.client.post(
@@ -263,9 +290,14 @@ class FoodMutationTests(FoodApiFixtures, APITestCase):
 
         parent_detail = self.client.get(f"/api/foods/{parent_response.data['id']}/")
         component = parent_detail.data["current_version"]["components"][0]
-        self.assertEqual(component["food_version_id"], old_child_version.id)
+        self.assertEqual(component["food_version_id"], original_ingredient.id)
+        self.assertEqual(component["order"], 3)
+        self.assertEqual(Decimal(component["servings"]), Decimal("0.5"))
         self.assertEqual(component["food_item_name"], "Owner smoothie")
-        self.assertEqual(component["provenance"], old_child_version.provenance)
+        self.assertEqual(
+            component["provenance"],
+            original_ingredient.preferred_evidence.holistic_provenance,
+        )
         self.assertEqual(
             {item["key"]: item["amount"] for item in component["nutrients"]},
             {"calories": "210.0000"},

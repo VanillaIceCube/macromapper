@@ -1,10 +1,40 @@
 from django.db import migrations
 
 
+def version_definition(version):
+    """Read the FoodComponent layout used before migration 0013."""
+    from apps.foods.nutrients import NUTRIENT_FIELDS
+
+    return {
+        **{
+            key: getattr(version, key)
+            for key in (
+                "serving_quantity",
+                "serving_unit",
+                "serving_label",
+                "serving_weight_grams",
+                "serving_volume_ml",
+                "natural_servings",
+            )
+        },
+        "nutrients": {key: getattr(version, key) for key in NUTRIENT_FIELDS},
+        "components": [
+            {
+                "food_version": component.child_version,
+                "servings": component.servings,
+                "order": component.order,
+            }
+            for component in version.components.select_related(
+                "child_version__food_item"
+            )
+        ],
+    }
+
+
 def migrate_catalog(apps, schema_editor):
     from collections import defaultdict
 
-    from apps.foods.identity import digest, food_signature, version_fingerprint
+    from apps.foods.identity import definition_signature, digest, food_signature
 
     db = schema_editor.connection.alias
     foods = apps.get_model("foods", "FoodItem").objects.using(db)
@@ -54,8 +84,16 @@ def migrate_catalog(apps, schema_editor):
             raise ValueError("Cannot reindex cyclic food components.")
         for version in versions.filter(pk__in=ready):
             parents.pop(version.pk)
+            definition = version_definition(version)
+            definition["evidence"] = version.evidence
+            # These historical children still use the column name from 0006.
+            for component in definition["components"]:
+                child = component["food_version"]
+                child.signature = child.content_fingerprint or definition_signature(
+                    version_definition(child)
+                )
             versions.filter(pk=version.pk).update(
-                content_fingerprint=version_fingerprint(version)
+                content_fingerprint=definition_signature(definition)
             )
 
 

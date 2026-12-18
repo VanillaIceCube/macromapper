@@ -7,6 +7,7 @@ from django.contrib.auth import get_user_model
 from ..models import (
     FoodItem,
     FoodItemVersion,
+    FoodVersionEvidence,
 )
 from ..services import (
     create_food_item,
@@ -21,7 +22,7 @@ def food_definition(*, calories="100", confidence="0.900", components=None):
         "serving_quantity": Decimal("1"),
         "serving_unit": FoodItemVersion.ServingUnit.ITEM,
         "serving_label": "one item",
-        "provenance": FoodItemVersion.Provenance.USER_ENTERED,
+        "provenance": FoodVersionEvidence.Provenance.USER_ENTERED,
         "confidence_score": (Decimal(confidence) if confidence is not None else None),
         "nutrients": {"calories": Decimal(calories)},
         "sources": [],
@@ -81,7 +82,7 @@ class FoodApiFixtures:
             owner=None,
             definition={
                 **food_definition(calories="95", confidence="0.990"),
-                "provenance": FoodItemVersion.Provenance.OFFICIAL,
+                "provenance": FoodVersionEvidence.Provenance.OFFICIAL,
                 "sources": [
                     {
                         "title": "Official apple data",
@@ -120,7 +121,7 @@ class FoodApiFixtures:
                 "serving_quantity": "1",
                 "serving_unit": FoodItemVersion.ServingUnit.ITEM,
                 "serving_label": "one slice",
-                "provenance": FoodItemVersion.Provenance.USER_ENTERED,
+                "provenance": FoodVersionEvidence.Provenance.USER_ENTERED,
                 "confidence_score": None,
                 "nutrients": {"calories": "80", "fiber": "0"},
                 "sources": [],

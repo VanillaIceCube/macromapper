@@ -1,4 +1,4 @@
-"""Conservative food identity and immutable definition/evidence fingerprints."""
+"""Food and version signatures, plus evidence metadata."""
 
 import hashlib
 import json
@@ -68,19 +68,13 @@ def food_signature(
     )
 
 
-def validate_natural_servings(value):
-    from .portions import clean_natural_servings
-
-    clean_natural_servings(value)
-
-
 def number(value, places=4):
     if value is None:
         return None
     return str(Decimal(str(value)).quantize(Decimal(1).scaleb(-places)))
 
 
-def definition_fingerprint(definition):
+def definition_signature(definition):
     components = []
     for component in definition.get("components", []):
         version = (
@@ -96,7 +90,7 @@ def definition_fingerprint(definition):
                     origin=child.origin,
                     product_code=child.product_code,
                 ),
-                "version": version.content_fingerprint or version_fingerprint(version),
+                "version": version_signature(version),
                 "servings": number(component["servings"]),
                 "order": component.get("order", 0),
             }
@@ -129,28 +123,17 @@ def definition_fingerprint(definition):
                 for key in NUTRIENT_FIELDS
             },
             "components": components,
-            # Trust and research coverage are immutable definition semantics. Model
-            # confidence and per-request retrieval IDs remain append-only metadata.
-            "evidence": {
-                key: value
-                for key, value in definition.get("evidence", {}).items()
-                if key != "confidence"
-            },
-            "source_evidence": sorted(
-                (
-                    {
-                        "url": source["url"],
-                        "is_official": source.get("is_official"),
-                        "evidence": {
-                            key: value
-                            for key, value in source.get("evidence", {}).items()
-                            if key != "retrieval_response_id"
-                        },
-                    }
-                    for source in definition.get("sources", [])
-                    if source.get("is_official") is True or source.get("evidence")
-                ),
-                key=lambda source: source["url"],
+            # Verified parent values can replace a component sum. A change of
+            # calculation is a new recipe, even if the raw columns match.
+            "parent_overrides": sorted(
+                field
+                for field, coverage in definition.get("evidence", {})
+                .get("nutrients", {})
+                .items()
+                if components
+                and field in NUTRIENT_FIELDS
+                and coverage.get("status") == "official_verified"
+                and definition.get("nutrients", {}).get(field) is not None
             ),
         }
     )
@@ -167,72 +150,35 @@ def version_definition(version):
                 "serving_weight_grams",
                 "serving_volume_ml",
                 "natural_servings",
-                "provenance",
-                "evidence",
-                "confidence_score",
-                "estimation_provider",
-                "estimation_model",
-                "estimation_response_id",
-                "derived_from",
             )
         },
         "nutrients": {key: getattr(version, key) for key in NUTRIENT_FIELDS},
-        "sources": [
-            {
-                key: getattr(source, key)
-                for key in (
-                    "title",
-                    "provider",
-                    "url",
-                    "accessed_on",
-                    "is_official",
-                    "evidence",
-                )
-            }
-            for source in version.sources.all()
-        ],
         "components": [
             {
-                "food_item": component.child_version.food_item,
-                "food_version": component.child_version,
+                "food_item": component.ingredient.food_item,
+                "food_version": component.ingredient,
                 "servings": component.servings,
-                "order": component.order,
+                "order": component.position,
             }
-            for component in version.components.select_related(
-                "child_version__food_item"
-            )
+            for component in version.ingredients.select_related("ingredient__food_item")
         ],
     }
 
 
-def version_fingerprint(version):
-    return definition_fingerprint(version_definition(version))
+def version_signature(version):
+    return version.signature or definition_signature(version_definition(version))
 
 
-def evidence_metadata(definition):
-    metadata = {
-        key: str(definition.get(key) or "")
-        for key in (
-            "provenance",
-            "confidence_score",
-            "estimation_provider",
-            "estimation_model",
-            "estimation_response_id",
-        )
-    }
-    if metadata["confidence_score"]:
-        metadata["confidence_score"] = number(metadata["confidence_score"], 3)
-    if definition.get("evidence"):
-        metadata["nutrition_evidence"] = definition["evidence"]
-    if any(
-        source.get("evidence") or source.get("is_official") is not None
-        for source in definition.get("sources", [])
-    ):
-        metadata["sources"] = [
-            {
-                key: value.isoformat() if hasattr(value, "isoformat") else value
-                for key, value in source.items()
-            }
-            for source in definition.get("sources", [])
-        ]
-    return metadata
+def observation_signature(observation, sources, *, provenance, evidence):
+    """Hash the public evidence under the original key to preserve existing signatures."""
+    return digest(
+        {
+            "provenance": provenance,
+            "confidence_score": number(observation.confidence_score, 3),
+            "nutrition_evidence": evidence,
+            "estimation_provider": observation.estimation_provider,
+            "estimation_model": observation.estimation_model,
+            "estimation_response_id": observation.estimation_response_id,
+            "sources": sorted(sources, key=lambda source: source["url"]),
+        }
+    )

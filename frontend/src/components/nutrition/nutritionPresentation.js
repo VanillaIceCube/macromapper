@@ -32,13 +32,20 @@ const mixedEvidenceLabels = {
   partially_source_backed: 'Partially source-backed estimate',
 };
 
-function evidenceLabel(status, official) {
+function evidenceLabel({ evidence, provenance, source_kind }) {
+  const status = evidence?.status;
+  if (provenance === 'ai_estimate') {
+    if (status === 'official_verified') return 'AI Estimate · Verified nutrients';
+    if (status === 'source_backed_ai_components') return 'AI Estimate · Verified totals';
+    if (status === 'partially_source_backed') return 'AI Estimate · Partially verified';
+  }
+  const official = provenance === 'official' || source_kind === 'official_verified';
   if (status === 'legacy_unverified' && official) return 'Legacy official; evidence unrecorded';
   return mixedEvidenceLabels[status];
 }
 
 export const foodEvidenceLabel = (item) =>
-  evidenceLabel(item.evidence?.status, item.provenance === 'official') ||
+  evidenceLabel(item) ||
   foodProvenanceLabels[
     item.evidence?.status === 'user_modified_estimate' ? 'user_modified_estimate' : item.provenance
   ] ||
@@ -54,9 +61,7 @@ const draftSourceLabels = {
 };
 
 export const draftFoodSourceLabel = (item) =>
-  evidenceLabel(item.evidence?.status, item.source_kind === 'official_verified') ??
-  draftSourceLabels[item.source_kind] ??
-  foodEvidenceLabel(item);
+  evidenceLabel(item) ?? draftSourceLabels[item.source_kind] ?? foodEvidenceLabel(item);
 
 export function mealProvenanceLabel(estimateSource) {
   if (estimateSource === undefined) return 'Not recorded';

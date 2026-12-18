@@ -69,16 +69,16 @@ def paid_receipt(action, proposal, *, retained=True, meal_id=None, applied=True)
         "effect": "proposal_review" if retained else "temporary_adjustment_only",
         "diary_mutated": False,
         "applied": applied,
-        "name": proposal.name[:120],
+        "name": proposal.title[:120],
         "entry_date": proposal.entry_date.isoformat(),
-        "item_count": len(proposal.items),
+        "item_count": len(proposal.meal_items),
         "items": [
             {
                 "key": str(item.get("key", ""))[:160],
                 "name": str(item.get("name", ""))[:200],
                 "servings": str(item.get("servings", ""))[:64],
             }
-            for item in proposal.items[:20]
+            for item in proposal.meal_items[:20]
         ],
         "detail": "Result truncated. Retained proposals can be inspected in MacroMapper; temporary adjustments have only this bounded summary. Do not repeat a paid call automatically.",
     }

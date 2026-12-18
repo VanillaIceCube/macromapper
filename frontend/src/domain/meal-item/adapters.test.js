@@ -38,6 +38,30 @@ const catalogFood = {
 };
 
 describe('meal item adapters', () => {
+  test.each([
+    ['official_verified', 'official_verified'],
+    ['source_backed_ai_components', 'official_verified'],
+    ['partially_source_backed', 'ai_estimate'],
+    ['ai_estimate', 'ai_estimate'],
+  ])('keeps AI provenance independent of %s evidence', (status, sourceKind) => {
+    const evidence = { status };
+    const version = {
+      ...catalogFood.current_version,
+      provenance: 'ai_estimate',
+      evidence,
+      components: [
+        { ...catalogFood.current_version.components[0], provenance: 'ai_estimate', evidence },
+      ],
+    };
+    const item = catalogFoodToMealItem({ ...catalogFood, current_version: version });
+    const saved = savedMealItemToEditableMealItem({ ...version, servings: '1' });
+    const expected = { provenance: 'ai_estimate', source_kind: sourceKind };
+    expect(item).toMatchObject({ ...expected, evidence });
+    expect(item.components[0]).toMatchObject(expected);
+    expect(saved).toMatchObject(expected);
+    expect(mealItemToProposalItem(item)).toMatchObject(expected);
+  });
+
   test('assigns independent editor keys when the same catalog food is added twice', () => {
     const first = catalogFoodToMealItem(catalogFood);
     const second = catalogFoodToMealItem(catalogFood);

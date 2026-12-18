@@ -14,8 +14,8 @@ from django.core.validators import URLValidator
 from openai import APIStatusError, OpenAI
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from apps.foods.evidence import nutrition_evidence, source_matches
-from apps.foods.models import FoodItemVersion
+from apps.foods.evidence import VERIFIED_TOTALS, estimate_evidence, source_matches
+from apps.foods.models import FoodVersionEvidence
 from apps.foods.portions import canonical_generic_name, portion_options_for_serving
 
 from .spending import SpendingLimit, settle, start_request
@@ -473,11 +473,8 @@ def _serialize_food(food: EstimatedFood, *, key: str, depth: int = 0) -> dict:
     data["key"] = key
     data["food_item_id"] = None
     data["food_version_id"] = None
-    data["source_kind"] = (
-        "official_verified"
-        if food.provenance == FoodItemVersion.Provenance.OFFICIAL
-        else "ai_estimate"
-    )
+    data["provenance"] = FoodVersionEvidence.Provenance.AI_ESTIMATE
+    data["source_kind"] = "ai_estimate"
     data["components"] = [
         _serialize_food(component, key=f"{key}.{index}", depth=depth + 1)
         for index, component in enumerate(food.components)
@@ -701,15 +698,11 @@ class OpenAIMealEstimationProvider:
             if status == "completed"
             else status
         )
-        item["evidence"] = nutrition_evidence(item, research_status=research_status)
-        item["provenance"] = (
-            "official"
-            if item["evidence"]["status"]
-            in {"official_verified", "source_backed_ai_components"}
-            else "ai_estimate"
-        )
+        item["evidence"] = estimate_evidence(item, research_status=research_status)
         item["source_kind"] = (
-            "official_verified" if item["provenance"] == "official" else "ai_estimate"
+            "official_verified"
+            if item["evidence"]["status"] in VERIFIED_TOTALS
+            else "ai_estimate"
         )
         return item
 

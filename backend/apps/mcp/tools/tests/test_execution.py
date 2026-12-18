@@ -58,7 +58,7 @@ class MCPExecutionTests(MCPToolFixtures, TestCase):
 
     def test_direct_create_replay_update_delete_with_explicit_name(self):
         with patch(
-            "apps.meals.services.default_meal_name",
+            "apps.meals.services.default_meal_title",
             side_effect=AssertionError("MCP meal creation requires an explicit name"),
         ):
             request = self.request()
@@ -71,7 +71,7 @@ class MCPExecutionTests(MCPToolFixtures, TestCase):
         update = self.request("meal.update", meal.pk, {"name": "Updated"})
         self.execute(update)
         meal.refresh_from_db()
-        self.assertEqual(meal.name, "Updated")
+        self.assertEqual(meal.title, "Updated")
         delete = self.request("meal.delete", meal.pk, {})
         self.execute(delete)
         self.assertFalse(MealEntry.objects.exists())
@@ -126,7 +126,7 @@ class MCPExecutionTests(MCPToolFixtures, TestCase):
 
     def test_ownership_and_shared_catalog_are_not_staff_bypassable(self):
         foreign = MealEntry.objects.create(
-            owner=self.other, entry_date=date.today(), name="Private"
+            owner=self.other, entry_date=date.today(), title="Private"
         )
         with self.assertRaises(Http404):
             self.execute(self.request("meal.delete", foreign.pk, {}))
@@ -142,12 +142,12 @@ class MCPExecutionTests(MCPToolFixtures, TestCase):
         meal = self.make_meal()
         request = self.request("meal.update", meal.pk, {"name": "Requested"})
         completed = self.execute(request)
-        MealEntry.objects.filter(pk=meal.pk).update(name="Website changed")
+        MealEntry.objects.filter(pk=meal.pk).update(title="Website changed")
         replay = self.execute(request)
         self.assertTrue(replay["replayed"])
         self.assertEqual(replay["result"], completed["result"])
         meal.refresh_from_db()
-        self.assertEqual(meal.name, "Website changed")
+        self.assertEqual(meal.title, "Website changed")
         request = self.request()
         created = self.execute(request)
         create_food_version(
@@ -562,7 +562,7 @@ class MCPExecutionTests(MCPToolFixtures, TestCase):
         meal = self.make_meal()
         request = self.request("meal.delete", meal.pk, {})
         arguments = self.prepare_approved(request)
-        MealEntry.objects.filter(pk=meal.pk).update(name="Changed after approval")
+        MealEntry.objects.filter(pk=meal.pk).update(title="Changed after approval")
         self.assertEqual(
             services.confirm_change(self.raw, *arguments)["status"], "cancelled"
         )
@@ -730,7 +730,7 @@ class TieredExecutionTests(MealToolFixtures, TestCase):
     def test_routine_direct_is_atomic_replayable_and_requires_meal_name(self):
         request = self.request()
         with patch(
-            "apps.meals.services.default_meal_name",
+            "apps.meals.services.default_meal_title",
             side_effect=AssertionError("MCP meal creation requires an explicit name"),
         ) as default_name:
             output = self.direct(request)

@@ -3,10 +3,10 @@
 from collections import defaultdict
 
 from django.core.exceptions import ValidationError
-from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import (
     Case,
+    Count,
     DateField,
     IntegerField,
     Max,
@@ -24,19 +24,23 @@ from rest_framework.fields import CharField
 
 from apps.meals.models import MealItem
 
-from .evidence import usable_nutrition
+from .evidence import (
+    nutrient_provenance,
+    source_fields,
+    unverified_nutrients,
+    usable_nutrition,
+)
 from .identity import (
-    definition_fingerprint,
-    digest,
-    evidence_metadata,
+    definition_signature,
     food_signature,
+    observation_signature,
 )
 from .models import (
-    FoodComponent,
+    FoodIngredient,
     FoodItem,
     FoodItemVersion,
     FoodVersionEvidence,
-    SourceReference,
+    NutritionSource,
 )
 from .nutrients import NUTRIENT_FIELDS
 
@@ -50,16 +54,16 @@ def build_component_map(root_version_ids):
         if not pending_version_ids:
             break
         components = list(
-            FoodComponent.objects.filter(parent_version_id__in=pending_version_ids)
-            .select_related("child_version__food_item")
-            .prefetch_related("child_version__sources")
+            FoodIngredient.objects.filter(recipe_id__in=pending_version_ids)
+            .select_related("ingredient__food_item")
+            .prefetch_related("ingredient__observations__sources")
         )
         visited_version_ids.update(pending_version_ids)
         pending_version_ids = set()
         for component in components:
-            component_map[component.parent_version_id].append(component)
-            if component.child_version_id not in visited_version_ids:
-                pending_version_ids.add(component.child_version_id)
+            component_map[component.recipe_id].append(component)
+            if component.ingredient_id not in visited_version_ids:
+                pending_version_ids.add(component.ingredient_id)
     return component_map
 
 
@@ -72,8 +76,8 @@ def _version_has_nutrition(version, visited=None):
     if usable_nutrition({field: getattr(version, field) for field in NUTRIENT_FIELDS}):
         return True
     return any(
-        _version_has_nutrition(component.child_version, visited | {version.pk})
-        for component in version.components.select_related("child_version")
+        _version_has_nutrition(component.ingredient, visited | {version.pk})
+        for component in version.ingredients.select_related("ingredient")
     )
 
 
@@ -109,200 +113,198 @@ def create_food_item(
     return food_item
 
 
-@transaction.atomic
+def _pin_component(parent, item):
+    child = item["food_item"]
+    version = item.get("food_version") or child.current_version
+    if child.pk == parent.pk:
+        raise ValidationError(
+            {"components": "A food cannot include itself as a component."}
+        )
+    if version is None:
+        raise ValidationError(
+            {"components": f"{child.name} has no current definition."}
+        )
+    if version.food_item_id != child.pk:
+        raise ValidationError(
+            {"components": "A pinned component version must belong to its food."}
+        )
+    return {**item, "food_version": version}
+
+
 def create_food_version(*, food_item, definition, created_by):
+    return _record_definition(
+        food_item=food_item, definition=definition, created_by=created_by
+    ).food_version
+
+
+@transaction.atomic
+def _record_definition(*, food_item, definition, created_by):
+    """Save the definition and return the exact observation that supported it."""
     locked_item = FoodItem.objects.select_for_update().get(pk=food_item.pk)
     next_version = (
         locked_item.versions.aggregate(highest=Max("version_number"))["highest"] or 0
     ) + 1
 
-    if locked_item.visibility == FoodItem.Visibility.PUBLIC:
-        children_usable = [
-            _version_has_nutrition(
-                component.get("food_version") or component["food_item"].current_version
+    fields = definition.copy()
+    nutrients = fields.pop("nutrients", {})
+    sources = fields.pop("sources", [])
+    components = [
+        _pin_component(locked_item, item) for item in fields.pop("components", [])
+    ]
+    public = locked_item.visibility == FoodItem.Visibility.PUBLIC
+    if public:
+        if components:
+            usable = all(
+                _version_has_nutrition(item["food_version"]) for item in components
             )
-            for component in definition.get("components", [])
-        ]
-        if not all(children_usable) or not (
-            usable_nutrition(definition.get("nutrients", {})) or any(children_usable)
-        ):
+        else:
+            usable = usable_nutrition(nutrients)
+        if not usable:
             raise ValidationError(
                 {
                     "nutrients": "Shared foods require usable nutrition; no food was published."
                 }
             )
 
-    candidate_fields = definition.copy()
-    candidate_nutrients = candidate_fields.pop("nutrients", {})
-    candidate_fields.pop("sources", None)
-    candidate_fields.pop("components", None)
-    # Deduplication must retain the same validation gate as inserting a new version.
-    FoodItemVersion(
-        food_item=locked_item,
-        version_number=next_version,
-        created_by=created_by,
-        **candidate_nutrients,
-        **candidate_fields,
-    ).full_clean()
-    fingerprint = definition_fingerprint(definition)
-    if locked_item.visibility == FoodItem.Visibility.PUBLIC and locked_item.signature:
-        existing = locked_item.versions.filter(content_fingerprint=fingerprint).first()
-        if existing is not None:
-            for source_data in definition.get("sources", []):
-                SourceReference(food_version=existing, **source_data).full_clean(
-                    validate_unique=False, validate_constraints=False
-                )
-            for component_data in definition.get("components", []):
-                child = component_data["food_item"]
-                child_version = (
-                    component_data.get("food_version") or child.current_version
-                )
-                if child_version is None or child_version.food_item_id != child.pk:
-                    raise ValidationError(
-                        {
-                            "components": "A pinned component version must belong to its food."
-                        }
-                    )
-                FoodComponent(
-                    parent_version=existing,
-                    child_version=child_version,
-                    servings=component_data["servings"],
-                    order=component_data.get("order", 0),
-                ).full_clean(validate_unique=False, validate_constraints=False)
-            _add_version_evidence(existing, definition)
-            _select_shared_current(locked_item)
-            food_item.current_version = locked_item.current_version
-            return existing
-
-    definition = definition.copy()
-    nutrients = definition.pop("nutrients", {})
-    sources = definition.pop("sources", [])
-    components = definition.pop("components", [])
-
-    version = FoodItemVersion(
-        food_item=locked_item,
-        version_number=next_version,
-        created_by=created_by,
-        content_fingerprint=fingerprint,
-        **nutrients,
-        **definition,
+    observation = FoodVersionEvidence(
+        holistic_provenance=fields.pop("provenance", ""),
+        confidence_score=fields.pop("confidence_score", None),
+        estimation_provider=fields.pop("estimation_provider", ""),
+        estimation_model=fields.pop("estimation_model", ""),
+        estimation_response_id=fields.pop("estimation_response_id", ""),
     )
-    version.full_clean()
-    version.save()
+    evidence = fields.pop("evidence", {})
+    observation.nutrient_provenance = (
+        nutrient_provenance(evidence, observation.confidence_score)
+        if evidence
+        else unverified_nutrients(nutrients, observation.holistic_provenance)
+    )
+    # Validate a candidate even when an equivalent version already exists.
+    candidate = FoodItemVersion(
+        food_item=locked_item,
+        version_number=next_version,
+        created_by=created_by,
+        **nutrients,
+        **fields,
+    )
+    candidate.full_clean()
+    candidate.signature = definition_signature({**definition, "components": components})
+    reusable = public and bool(locked_item.signature)
+    existing = None
+    if reusable:
+        # Old versions that differed only in research keep their historical
+        # IDs. Prefer the active match when their new signatures coincide.
+        active = locked_item.current_version
+        if active and active.signature == candidate.signature:
+            existing = active
+        else:
+            existing = locked_item.versions.filter(
+                signature=candidate.signature
+            ).first()
+    is_new = existing is None
+    version = existing or candidate
+    if is_new:
+        version.save()
 
-    for source_data in sources:
-        source = SourceReference(food_version=version, **source_data)
-        source.full_clean()
-        source.save()
-
-    for component_data in components:
-        component_data = component_data.copy()
-        child_food = component_data.pop("food_item")
-        pinned_child_version = component_data.pop("food_version", None)
-        if child_food.pk == locked_item.pk:
-            raise ValidationError(
-                {"components": "A food cannot include itself as a component."}
-            )
-        child_version = pinned_child_version or child_food.current_version
-        if child_version is None:
-            raise ValidationError(
-                {"components": f"{child_food.name} has no current definition."}
-            )
-        if child_version.food_item_id != child_food.pk:
-            raise ValidationError(
-                {"components": "A pinned component version must belong to its food."}
-            )
-        component = FoodComponent(
-            parent_version=version,
-            child_version=child_version,
-            **component_data,
+    for item in components:
+        component = FoodIngredient(
+            recipe=version,
+            ingredient=item["food_version"],
+            servings=item["servings"],
+            position=item.get("order", 0),
         )
-        component.full_clean()
-        component.save()
+        component.full_clean(validate_unique=is_new, validate_constraints=is_new)
+        if is_new:
+            component.save()
 
-    _add_version_evidence(version, {**definition, "sources": sources})
-    locked_item.current_version = version
-    if locked_item.visibility == FoodItem.Visibility.PUBLIC and locked_item.signature:
-        _select_shared_current(locked_item)
+    recorded = _record_observation(version, observation, sources, evidence, is_new)
+    locked_item.current_version = (
+        _best_public_version(locked_item) if reusable else version
+    )
     locked_item.full_clean()
     locked_item.save(update_fields=["current_version", "updated_at"])
     food_item.current_version = locked_item.current_version
     food_item.updated_at = locked_item.updated_at
-    return version
+    return recorded
 
 
-def _add_version_evidence(version, definition):
-    metadata = evidence_metadata(definition)
-    FoodVersionEvidence.objects.get_or_create(
-        food_version=version,
-        fingerprint=digest(metadata),
-        defaults={"metadata": metadata},
+def _record_observation(version, observation, sources, evidence, is_new):
+    observation.food_version = version
+    observation.is_original = is_new
+    observation.full_clean(exclude=["signature"])
+    citations = [
+        NutritionSource(
+            title=data.get("title", ""),
+            publisher=data.get("provider", ""),
+            url=data.get("url", ""),
+            accessed_on=data.get("accessed_on"),
+            is_official=data.get("is_official"),
+            retrieved_facts=data.get("evidence", {}),
+        )
+        for data in sources
+    ]
+    for citation in citations:
+        citation.full_clean(exclude=["food_version_evidence"])
+    if len({citation.url for citation in citations}) != len(citations):
+        raise ValidationError({"sources": "Each source URL may appear only once."})
+
+    observation.signature = observation_signature(
+        observation,
+        [source_fields(source) for source in citations],
+        provenance=observation.holistic_provenance,
+        evidence=evidence,
     )
-    for source_data in definition.get("sources", []):
-        SourceReference.objects.get_or_create(
-            food_version=version,
-            url=source_data["url"],
-            defaults={key: value for key, value in source_data.items() if key != "url"},
+    if not is_new:
+        existing = version.observations.filter(signature=observation.signature).first()
+        if existing:
+            return existing
+
+    # The food row is locked for this transaction. Preserve the first observation
+    # permanently, even if stronger evidence becomes available later.
+    if is_new:
+        observation.is_preferred = True
+    else:
+        preferred = version.observations.get(is_preferred=True)
+        if observation.quality(len(citations)) > preferred.quality(
+            preferred.sources.count()
+        ):
+            version.observations.filter(pk=preferred.pk).update(is_preferred=False)
+            observation.is_preferred = True
+    observation.save()
+    for citation in citations:
+        citation.food_version_evidence = observation
+    NutritionSource.objects.bulk_create(citations)
+    return observation
+
+
+def _best_public_version(food):
+    """Compare the strongest observation per version, preferring earlier ties."""
+
+    candidates = (
+        FoodVersionEvidence.objects.filter(
+            food_version__food_item=food, is_preferred=True
         )
-
-
-def _select_shared_current(food):
-    """Evidence quality wins, with the earliest version as a stable final tie-break."""
-    from decimal import Decimal
-
-    ranks = {
-        "official": 4,
-        "community_estimate": 3,
-        "ai_estimate": 2,
-        "user_entered": 1,
-        "user_modified_estimate": 0,
-    }
-
-    def rank(version):
-        coverage = version.evidence.get("nutrients", {})
-        verified_count = sum(
-            field.get("status") == "official_verified" for field in coverage.values()
+        .select_related("food_version")
+        .annotate(
+            url_count=Count("food_version__observations__sources__url", distinct=True)
         )
-        verification_rank = {
-            "official_verified": 3,
-            "source_backed_ai_components": 3,
-            "partially_source_backed": 2,
-            "ai_estimate": 1,
-        }.get(version.evidence.get("status"), 0)
-        evidence = [
-            evidence_metadata(
-                {
-                    "provenance": version.provenance,
-                    "confidence_score": version.confidence_score,
-                }
-            ),
-            *[entry.metadata for entry in version.estimate_evidence.all()],
-        ]
-        provenance, confidence = max(
-            (
-                ranks.get(entry.get("provenance"), 0),
-                Decimal(entry.get("confidence_score") or "0"),
-            )
-            for entry in evidence
-        )
-        return (
-            verification_rank,
-            verified_count,
-            provenance,
-            len(version.sources.all()),
-            confidence,
-            -version.version_number,
-            -version.pk,
-        )
+    )
+    best = max(
+        candidates,
+        key=lambda row: (row.quality(row.url_count), -row.food_version.version_number),
+    )
+    return best.food_version
 
-    versions = list(food.versions.prefetch_related("sources", "estimate_evidence"))
-    if versions:
-        food.current_version = max(versions, key=rank)
-        food.save(update_fields=["current_version", "updated_at"])
+
+def publish_shared_food(*, item, definition, created_by=None):
+    food, observation = publish_shared_observation(
+        item=item, definition=definition, created_by=created_by
+    )
+    return food, observation.food_version
 
 
 @transaction.atomic
-def publish_shared_food(*, item, definition, created_by=None):
+def publish_shared_observation(*, item, definition, created_by=None):
     """The caller must validate all public item/source fields before publication."""
     from django.db import IntegrityError
 
@@ -353,34 +355,28 @@ def publish_shared_food(*, item, definition, created_by=None):
             food = FoodItem.objects.select_for_update().get(signature=identity)
     if food.archived_at or food.merged_into_id:
         raise ValidationError({"name": "This food is no longer available."})
-    version = create_food_version(
+    observation = _record_definition(
         food_item=food, definition=definition, created_by=created_by
     )
-    return food, version
+    return food, observation
 
 
 def foods_for(actor, query=None, *, retrieve=False):
     query = query or {}
-    available = FoodItem.objects.active()
-    if retrieve:
-        available = FoodItem.objects.filter(
-            Q(archived_at__isnull=True)
-            | Q(
-                visibility=FoodItem.Visibility.PUBLIC,
-                merged_into__visibility=FoodItem.Visibility.PUBLIC,
-                merged_into__archived_at__isnull=True,
-                merged_into__isnull=False,
-            )
-        )
+    available = (
+        FoodItem.objects.including_merged() if retrieve else FoodItem.objects.active()
+    )
     queryset = (
         available.visible_to(actor)
         .select_related("owner", "current_version")
-        .prefetch_related("current_version__sources")
+        .prefetch_related(
+            FoodVersionEvidence.for_catalog("current_version__observations"),
+        )
     )
     latest_log = (
         MealItem.objects.filter(
             meal_entry__owner=actor,
-            food_version__food_item_id=OuterRef("pk"),
+            food_version_evidence__food_version__food_item_id=OuterRef("pk"),
         )
         .order_by(
             "-meal_entry__entry_date",
@@ -426,10 +422,13 @@ def foods_for(actor, query=None, *, retrieve=False):
     provenance = query.get("provenance", "").strip()
     if provenance:
         requested = {value.strip() for value in provenance.split(",") if value.strip()}
-        invalid = requested - set(FoodItemVersion.Provenance.values)
+        invalid = requested - set(FoodVersionEvidence.Provenance.values)
         if invalid:
             raise APIValidationError({"provenance": "Choose a valid provenance."})
-        queryset = queryset.filter(current_version__provenance__in=requested)
+        queryset = queryset.filter(
+            current_version__observations__is_preferred=True,
+            current_version__observations__holistic_provenance__in=requested,
+        )
 
     origin = query.get("origin", "").strip()
     if origin:
@@ -461,11 +460,6 @@ def create_manual_food(actor, data):
     visibility = data.pop("visibility", FoodItem.Visibility.PRIVATE)
     try:
         if visibility == FoodItem.Visibility.PUBLIC:
-            definition = {
-                **definition,
-                "provenance": FoodItemVersion.Provenance.COMMUNITY_ESTIMATE,
-                "confidence_score": 0,
-            }
             food, _ = publish_shared_food(
                 item=data, definition=definition, created_by=actor
             )
@@ -477,7 +471,7 @@ def create_manual_food(actor, data):
             definition=definition,
             **data,
         )
-    except DjangoValidationError as error:
+    except ValidationError as error:
         raise APIValidationError(_validation_details(error)) from error
 
 
@@ -495,7 +489,7 @@ def update_personal_food(actor, food, data):
         if definition is not None:
             create_food_version(food_item=food, definition=definition, created_by=actor)
         return food
-    except DjangoValidationError as error:
+    except ValidationError as error:
         raise APIValidationError(_validation_details(error)) from error
 
 
@@ -548,6 +542,16 @@ def validate_food_data(actor, attrs, instance=None):
     definition = attrs.get("definition")
     if instance is None and definition is None:
         raise APIValidationError({"definition": "A food definition is required."})
+    if definition is not None:
+        # The manual write path determines attribution, even for an edited food.
+        public = visibility == FoodItem.Visibility.PUBLIC
+        attrs["definition"] = {
+            **definition,
+            "provenance": FoodVersionEvidence.Provenance.COMMUNITY_ESTIMATE
+            if public
+            else FoodVersionEvidence.Provenance.USER_ENTERED,
+            "confidence_score": 0 if public else definition.get("confidence_score"),
+        }
     if instance is not None and definition:
         if any(
             item["food_item"].pk == instance.pk
@@ -603,8 +607,8 @@ def filter_foods(rows, query):
             matched = matched.filter(
                 Q(name__icontains=term)
                 | Q(producer__icontains=term)
-                | Q(current_version__sources__title__icontains=term)
-                | Q(current_version__sources__provider__icontains=term)
+                | Q(current_version__observations__sources__title__icontains=term)
+                | Q(current_version__observations__sources__publisher__icontains=term)
             )
         # Keep the same correlated existence policy as the REST search backend.
         from django.db.models import Exists

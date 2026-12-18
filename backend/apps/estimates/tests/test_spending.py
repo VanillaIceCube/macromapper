@@ -319,7 +319,7 @@ class SpendingTests(ProposalFixtures, TestCase):
         self.assertEqual(adjust.status_code, 429)
         self.assertEqual(follow.json(), blocked.json())
         self.assertEqual(adjust.json(), blocked.json())
-        self.assertEqual(MealProposal.objects.get().name, draft.data["name"])
+        self.assertEqual(MealProposal.objects.get().title, draft.data["name"])
         sdk.return_value.responses.parse.assert_not_called()
         self.assertTrue(start_request(self.other_user, request()).shared)
 

@@ -39,7 +39,7 @@ class MealAdjustmentLifecycleTests(TestCase):
             "items": response.data["items"],
         }
         self.meal = MealEntry.objects.create(
-            owner=self.user, entry_date=date(2026, 8, 16), name="Saved apple"
+            owner=self.user, entry_date=date(2026, 8, 16), title="Saved apple"
         )
         self.endpoints = (
             ("/api/meal-proposals/adjustments/", "apps.estimates.views"),
@@ -60,7 +60,7 @@ class MealAdjustmentLifecycleTests(TestCase):
             list(MealProposalRevision.objects.values()), self.original_revisions
         )
         self.meal.refresh_from_db()
-        self.assertEqual(self.meal.name, "Saved apple")
+        self.assertEqual(self.meal.title, "Saved apple")
 
     def test_provider_failure_cleans_up_both_adjustment_endpoints(self):
         self.provider.follow_up.side_effect = EstimationProviderError("Unavailable")
@@ -134,9 +134,9 @@ class MealAdjustmentLifecycleTests(TestCase):
                 self.assert_original_proposals_preserved()
 
     def test_missing_follow_up_fields_preserve_confidence_and_provider_metadata(self):
-        self.proposal.provider_name = "Original provider"
-        self.proposal.provider_model = "Original model"
-        self.proposal.provider_response_id = "Original response"
+        self.proposal.estimation_provider = "Original provider"
+        self.proposal.estimation_model = "Original model"
+        self.proposal.estimation_response_id = "Original response"
         self.proposal.save()
         optional_fields = (
             "remove_keys",
@@ -154,11 +154,11 @@ class MealAdjustmentLifecycleTests(TestCase):
                     proposal=self.proposal,
                     owner=self.user,
                     follow_up="Change servings",
-                    items=self.proposal.items,
+                    items=self.proposal.meal_items,
                     result={
                         **fields,
                         "serving_updates": [
-                            {"key": self.proposal.items[0]["key"], "servings": "2"}
+                            {"key": self.proposal.meal_items[0]["key"], "servings": "2"}
                         ],
                     },
                 )
@@ -166,14 +166,14 @@ class MealAdjustmentLifecycleTests(TestCase):
                 self.assertEqual(outcome["message"], "")
                 self.proposal.refresh_from_db()
                 self.assertEqual(self.proposal.confidence_score, Decimal("0.990"))
-                self.assertEqual(self.proposal.provider_name, "Original provider")
-                self.assertEqual(self.proposal.provider_model, "Original model")
+                self.assertEqual(self.proposal.estimation_provider, "Original provider")
+                self.assertEqual(self.proposal.estimation_model, "Original model")
                 self.assertEqual(
-                    self.proposal.provider_response_id, "Original response"
+                    self.proposal.estimation_response_id, "Original response"
                 )
-                self.assertEqual(self.proposal.name, "Apple")
+                self.assertEqual(self.proposal.title, "Apple")
                 self.assertEqual(
-                    Decimal(self.proposal.items[0]["servings"]), Decimal("2")
+                    Decimal(self.proposal.meal_items[0]["servings"]), Decimal("2")
                 )
 
     def test_absent_follow_up_collections_leave_proposal_unchanged(self):
@@ -186,7 +186,7 @@ class MealAdjustmentLifecycleTests(TestCase):
                     proposal=self.proposal,
                     owner=self.user,
                     follow_up="No changes",
-                    items=self.proposal.items,
+                    items=self.proposal.meal_items,
                     result=fields,
                 )
                 self.assertFalse(outcome["applied"])

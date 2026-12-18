@@ -4,7 +4,7 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import URLValidator
 from rest_framework import serializers
 
-from apps.foods.models import FoodItem, FoodItemVersion
+from apps.foods.models import FoodItem, FoodItemVersion, FoodVersionEvidence
 from apps.foods.nutrients import NUTRIENT_FIELDS
 from apps.foods.portions import clean_natural_servings, portion_options_for_serving
 
@@ -188,8 +188,8 @@ def _validate_item(item, *, depth=0, seen_keys=None):
         raise serializers.ValidationError(
             "A proposed food has an invalid serving unit."
         )
-    provenance = item.get("provenance", FoodItemVersion.Provenance.AI_ESTIMATE)
-    if provenance not in FoodItemVersion.Provenance.values:
+    provenance = item.get("provenance", FoodVersionEvidence.Provenance.AI_ESTIMATE)
+    if provenance not in FoodVersionEvidence.Provenance.values:
         raise serializers.ValidationError("A proposed food has invalid provenance.")
     source_kind = item.get("source_kind", "ai_estimate")
     if source_kind not in SOURCE_KINDS:
@@ -368,7 +368,7 @@ class MealProposalFollowUpSerializer(serializers.Serializer):
             )
         try:
             attrs["items"] = secure_review_items(
-                proposal=proposal,
+                original_items=proposal.meal_items,
                 owner=_actor(self.context),
                 items=attrs["items"],
             )
@@ -398,26 +398,67 @@ class MapYourMealAdjustmentSerializer(serializers.Serializer):
 
 
 class MealProposalRevisionSerializer(serializers.ModelSerializer):
+    name = serializers.CharField(source="title", read_only=True)
+    kind = serializers.CharField(source="revision_type", read_only=True)
+    items = serializers.JSONField(source="meal_items", read_only=True)
+    follow_up = serializers.CharField(source="change_request", read_only=True)
+    message = serializers.CharField(source="change_summary", read_only=True)
+
     class Meta:
         model = MealProposalRevision
         fields = (
             "id",
             "revision_number",
+            "entry_date",
             "kind",
             "name",
             "notes",
             "items",
             "follow_up",
             "message",
-            "parent_revision_id",
             "created_at",
         )
 
 
-class MealProposalSerializer(serializers.ModelSerializer):
-    items = ProposalItemsField(required=False)
-    accepted_meal_id = serializers.IntegerField(read_only=True)
-    revisions = MealProposalRevisionSerializer(many=True, read_only=True)
+def proposal_generator(proposal):
+    """Keep the published generator values separate from the stored method."""
+    if proposal.estimation_method == MealProposal.EstimationMethod.AI:
+        return "openai"
+    return proposal.estimation_method
+
+
+class MealEstimateSourceSerializer(serializers.ModelSerializer):
+    generator = serializers.SerializerMethodField()
+    provider_name = serializers.CharField(source="estimation_provider", read_only=True)
+
+    class Meta:
+        model = MealProposal
+        fields = ("generator", "provider_name")
+
+    def get_generator(self, instance):
+        return proposal_generator(instance)
+
+
+class MealProposalSerializer(MealEstimateSourceSerializer):
+    name = serializers.CharField(source="title", max_length=120, required=False)
+    items = ProposalItemsField(source="meal_items", required=False)
+    entry_date = serializers.DateField()
+    notes = serializers.CharField(required=False, allow_blank=True, max_length=2000)
+    accepted_meal_id = serializers.IntegerField(source="meal_entry_id", read_only=True)
+    provider_model = serializers.CharField(source="estimation_model", read_only=True)
+    provider_response_id = serializers.CharField(
+        source="estimation_response_id", read_only=True
+    )
+    revisions = serializers.SerializerMethodField()
+
+    def get_revisions(self, instance):
+        # The API exposes the previous ID. Compute it in the same pass as the history.
+        rows = MealProposalRevisionSerializer(instance.revisions.all(), many=True).data
+        previous_id = None
+        for row in rows:
+            row["parent_revision_id"] = previous_id
+            previous_id = row["id"]
+        return rows
 
     class Meta:
         model = MealProposal
@@ -454,9 +495,7 @@ class MealProposalSerializer(serializers.ModelSerializer):
             "updated_at",
         )
         extra_kwargs = {
-            "name": {"required": False},
-            "description": {"max_length": 2000},
-            "notes": {"required": False, "allow_blank": True, "max_length": 2000},
+            "description": {"max_length": 2000, "required": True, "allow_blank": False},
         }
 
     def validate_description(self, value):

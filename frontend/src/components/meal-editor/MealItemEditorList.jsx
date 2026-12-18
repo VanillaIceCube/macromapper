@@ -24,6 +24,13 @@ const researchLabels = {
   not_recorded: 'Legacy evidence coverage was not recorded',
 };
 
+const nutrientSourceLabels = {
+  official_verified: 'Official source verified',
+  ai_estimate: 'Estimated; not source verified',
+  community_estimate: 'Community estimate',
+  user_entered: 'User entered',
+};
+
 export default function MealItemEditorList({ items, mealTotals, ...actions }) {
   return (
     <MealItemsSection
@@ -295,10 +302,7 @@ function MealItemEditorRow({
         )}
         {Object.entries(evidence?.nutrients || {}).map(([nutrient, coverage]) => (
           <Typography variant="caption" key={nutrient}>
-            {nutrient}:{' '}
-            {coverage.status === 'official_verified'
-              ? 'Official source verified'
-              : 'Estimated; not source verified'}
+            {nutrient}: {nutrientSourceLabels[coverage.status] ?? 'Unverified'}
           </Typography>
         ))}
       </Stack>

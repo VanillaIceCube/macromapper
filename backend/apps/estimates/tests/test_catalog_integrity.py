@@ -82,13 +82,25 @@ class CatalogIntegrityTests(TestCase):
             )
         self.assertEqual(FoodItem.objects.count(), 0)
 
-    def test_new_evidence_is_not_deduplicated_into_an_unsourced_estimate(self):
+    def test_new_evidence_is_distinct_on_an_unchanged_definition(self):
         raw = pizza()
         raw["sources"] = []
         first = _shared_estimate_items(estimate(raw))[0]
         verified = _shared_estimate_items(estimate(pizza()))[0]
-        self.assertNotEqual(first["food_version_id"], verified["food_version_id"])
-        self.assertEqual(verified["provenance"], "official")
+        self.assertEqual(first["food_version_id"], verified["food_version_id"])
+        version = FoodItemVersion.objects.get(pk=first["food_version_id"])
+        self.assertEqual(version.observations.count(), 2)
+        self.assertEqual(version.original_evidence.holistic_provenance, "ai_estimate")
+        self.assertEqual(version.preferred_evidence.holistic_provenance, "ai_estimate")
+        self.assertNotIn("confidence", version.preferred_evidence.nutrient_provenance)
+        self.assertNotIn("status", version.preferred_evidence.nutrient_provenance)
+        self.assertEqual(verified["evidence"]["confidence"]["model"], 0.98)
+        self.assertEqual(verified["source_kind"], "official_verified")
+        self.assertEqual(verified["provenance"], "ai_estimate")
+        self.assertEqual(verified["evidence"]["status"], "official_verified")
+        replay = _shared_estimate_items(estimate(pizza()))[0]
+        self.assertEqual(replay["evidence"], verified["evidence"])
+        self.assertEqual(version.observations.count(), 2)
         again = pizza()
         again["confidence_score"] = "0.7"
         again["sources"][0]["evidence"]["retrieval_response_id"] = "different_request"
@@ -140,7 +152,8 @@ class CatalogIntegrityTests(TestCase):
         self,
     ):
         item = _shared_estimate_items(estimate(pizza(components=True)))[0]
-        self.assertEqual(item["provenance"], "official")
+        self.assertEqual(item["provenance"], "ai_estimate")
+        self.assertEqual(item["source_kind"], "official_verified")
         self.assertEqual(item["evidence"]["status"], "source_backed_ai_components")
         self.assertEqual(item["nutrients"]["calories"], "710")
         self.assertEqual(item["components"][0]["provenance"], "ai_estimate")
@@ -152,13 +165,15 @@ class CatalogIntegrityTests(TestCase):
                 entry_date=date(2026, 11, 11),
             )
         provider.assert_not_called()
-        self.assertEqual(proposal.items[0]["food_version_id"], item["food_version_id"])
+        self.assertEqual(
+            proposal.meal_items[0]["food_version_id"], item["food_version_id"]
+        )
         version = FoodItemVersion.objects.get(pk=item["food_version_id"])
         catalog = FoodItemVersionSerializer(version).data
         self.assertTrue(catalog["sources"][0]["is_official"])
         self.assertEqual(catalog["evidence"]["status"], "source_backed_ai_components")
         meal = MealEntry.objects.create(
-            owner=self.owner, entry_date=date(2026, 11, 11), name="Pizza"
+            owner=self.owner, entry_date=date(2026, 11, 11), title="Pizza"
         )
         replace_meal_items(
             meal_entry=meal,
@@ -228,16 +243,20 @@ class CatalogIntegrityTests(TestCase):
                 description="Cheese Pizza Slice from Costco Food Court",
                 entry_date=date(2026, 11, 11),
             )
-        before = deepcopy(proposal.revisions.get().items)
+        before = deepcopy(proposal.revisions.get().meal_items)
         client = APIClient()
         client.force_authenticate(self.owner)
         unchanged = client.patch(
             f"/api/meal-proposals/{proposal.pk}/",
-            {"items": proposal.items},
+            {"items": proposal.meal_items},
             format="json",
         )
         self.assertEqual(unchanged.status_code, 200)
-        self.assertEqual(unchanged.data["items"][0]["provenance"], "official")
+        self.assertEqual(unchanged.data["items"][0]["provenance"], "ai_estimate")
+        self.assertEqual(
+            unchanged.data["items"][0]["evidence"]["status"],
+            "source_backed_ai_components",
+        )
         edited = deepcopy(unchanged.data["items"])
         edited[0]["components"][0]["nutrients"]["calories"] = "300"
         edited[0]["evidence"] = {"status": "official_verified"}
@@ -253,7 +272,7 @@ class CatalogIntegrityTests(TestCase):
             response.data["items"][0]["evidence"]["status"], "user_modified_estimate"
         )
         self.assertEqual(
-            proposal.revisions.order_by("revision_number").first().items, before
+            proposal.revisions.order_by("revision_number").first().meal_items, before
         )
         self.assertEqual(
             FoodItemVersion.objects.get(pk=version_item["food_version_id"]).calories,
@@ -313,6 +332,8 @@ class CatalogIntegrityTests(TestCase):
         self.assertIn("Cheese Pizza Slice", research["input"][1]["content"])
         self.assertNotIn("Chocolate Muffin", research["input"][1]["content"])
         self.assertEqual(result["items"][0]["evidence"]["research_status"], "found")
+        self.assertEqual(result["items"][0]["provenance"], "ai_estimate")
+        self.assertEqual(result["items"][0]["source_kind"], "official_verified")
         self.assertEqual(result["items"][0]["sources"][0]["url"], URL)
         self.assertEqual(
             result["items"][1]["sources"][0]["evidence"]["product_name"],

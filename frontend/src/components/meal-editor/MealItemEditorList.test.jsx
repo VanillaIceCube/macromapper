@@ -276,6 +276,21 @@ test('does not present an unrecorded legacy official claim as verified', async (
   expect(screen.queryByText('Official / Verified')).not.toBeInTheDocument();
 });
 
+test('identifies a manually entered zero without claiming AI or official verification', async () => {
+  renderRow(
+    row({
+      source_kind: 'user_entered',
+      provenance: 'user_entered',
+      nutrients: { calories: '710', sugar: '0' },
+      confidence_score: null,
+      evidence: { status: 'unverified', nutrients: { sugar: { status: 'user_entered' } } },
+    }),
+  );
+  await details('Costco Pizza');
+  expect(screen.getByText('sugar: User entered')).toBeVisible();
+  expect(screen.queryByText(/Official source verified/)).not.toBeInTheDocument();
+});
+
 test('clears prior model and combined confidence after editing nutrition', async () => {
   const item = row({
     evidence: {

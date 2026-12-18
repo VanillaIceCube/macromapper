@@ -6,7 +6,7 @@ from unittest.mock import Mock, patch
 
 from django.test import TestCase
 
-from ..models import MealProposal, MealProposalRevision
+from ..models import MealProposal
 from .helpers import ProposalFixtures, shared_food, simple_ai_estimate
 
 
@@ -45,10 +45,12 @@ class BuilderAdjustmentTests(ProposalFixtures, TestCase):
         self.assertTrue(response.data["applied"])
         self.assertEqual(response.data["proposal"]["name"], "Apple Snack")
         self.assertEqual(response.data["proposal"]["items"][0]["name"], "Apple")
+        history = response.data["proposal"]["revisions"]
         self.assertEqual(
-            response.data["proposal"]["revisions"][0]["kind"],
-            MealProposalRevision.Kind.AI_FOLLOW_UP,
+            [row["kind"] for row in history], ["generated", "ai_follow_up"]
         )
+        self.assertEqual(history[0]["items"], [])
+        self.assertEqual(history[1]["items"], response.data["proposal"]["items"])
         provider.follow_up.assert_called_once_with(
             original_description="",
             meal_name="Meal",

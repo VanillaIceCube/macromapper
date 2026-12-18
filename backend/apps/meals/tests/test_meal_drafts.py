@@ -205,7 +205,7 @@ class MealDraftTests(MealEntryFixtures, APITestCase):
         self.assertEqual(blank_name_draft.data["name"], "Meal-02")
         openai_client.assert_not_called()
 
-    def test_full_draft_create_materializes_reviewed_nutrition(self):
+    def test_full_draft_create_keeps_reviewed_nutrition_on_the_meal(self):
         self.client.force_authenticate(user=self.owner)
         item = _catalog_food(
             self.apple.current_version,
@@ -228,14 +228,77 @@ class MealDraftTests(MealEntryFixtures, APITestCase):
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
         saved_item = MealItem.objects.get(meal_entry_id=response.data["id"])
         self.assertEqual(saved_item.calories, Decimal("120"))
-        self.assertEqual(saved_item.food_version.provenance, "user_modified_estimate")
+        self.assertTrue(saved_item.is_user_modified)
+        self.assertEqual(saved_item.food_version_id, self.apple.current_version_id)
         self.assertEqual(
-            saved_item.food_version.derived_from_id,
-            self.apple.current_version_id,
+            response.data["items"][0]["provenance"], "user_modified_estimate"
         )
-        self.assertEqual(saved_item.food_version.food_item.owner, self.owner)
+        self.assertIsNone(response.data["items"][0]["confidence_score"])
 
-    def test_full_draft_update_preserves_meal_and_materializes_component_edit(self):
+        resized = self.client.patch(
+            f"/api/meals/{response.data['id']}/",
+            {
+                "item_inputs": [
+                    {
+                        "food_item_id": self.apple.pk,
+                        "food_version": saved_item.food_version_id,
+                        "servings": "2",
+                        "order": 0,
+                    }
+                ]
+            },
+            format="json",
+        )
+        self.assertEqual(resized.status_code, 200, resized.data)
+        self.assertEqual(resized.data["items"][0]["nutrients"][0]["amount"], "240.0000")
+        self.assertEqual(
+            resized.data["items"][0]["provenance"], "user_modified_estimate"
+        )
+        self.assertEqual(self.apple.current_version.calories, Decimal("95"))
+
+    def test_removing_all_ingredients_stays_empty_and_rejects_private_injection(self):
+        self.client.force_authenticate(user=self.owner)
+        burger = create_food_item(
+            name="Test burger",
+            origin=FoodItem.Origin.RESTAURANT,
+            producer="Example diner",
+            visibility=FoodItem.Visibility.PUBLIC,
+            owner=None,
+            definition={
+                **definition(
+                    components=[
+                        {"food_item": self.toast, "servings": Decimal("1"), "order": 0}
+                    ]
+                ),
+                "provenance": "official",
+                "confidence_score": Decimal("1"),
+            },
+            created_by=self.owner,
+        )
+        item = _catalog_food(burger.current_version)
+        item["components"] = []
+        data = {
+            "entry_date": "2026-08-16",
+            "name": "My burger",
+            "notes": "",
+            "items": [item],
+        }
+        response = self.client.post("/api/meals/drafts/", data, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        saved = response.data["items"][0]
+        self.assertEqual(saved["component_snapshot"], [])
+        self.assertEqual(saved["nutrients"], [])
+        self.assertEqual(saved["food_version_id"], burger.current_version_id)
+        self.assertEqual(saved["provenance"], "user_modified_estimate")
+        self.assertEqual(burger.current_version.ingredients.count(), 1)
+        item["components"] = [_catalog_food(self.other_food.current_version)]
+        path = f"/api/meals/{response.data['id']}/"
+        rejected = self.client.put(path + "draft/", data, format="json")
+        self.assertEqual(rejected.status_code, 400, rejected.data)
+        self.assertEqual(self.client.get(path).data["items"][0], saved)
+        self.assertEqual(FoodItem.objects.filter(name="Test burger").count(), 1)
+
+    def test_full_draft_update_keeps_component_edit_on_meal(self):
         composite = create_food_item(
             name="Apple toast",
             visibility=FoodItem.Visibility.PRIVATE,
@@ -287,14 +350,14 @@ class MealDraftTests(MealEntryFixtures, APITestCase):
         saved_items = list(MealItem.objects.filter(meal_entry_id=created.data["id"]))
         self.assertEqual(saved_items[0].food_version_id, apple_version_id)
         self.assertEqual(saved_items[0].servings, Decimal("2"))
-        self.assertNotEqual(saved_items[1].food_version_id, composite_version_id)
+        self.assertFalse(saved_items[0].is_user_modified)
+        self.assertTrue(saved_items[1].is_user_modified)
+        self.assertEqual(saved_items[1].food_version_id, composite_version_id)
         self.assertEqual(
-            saved_items[1].food_version.derived_from_id,
-            composite_version_id,
+            Decimal(saved_items[1].component_snapshot[0]["servings"]), Decimal("3")
         )
         self.assertEqual(
-            saved_items[1].food_version.components.order_by("order").first().servings,
-            Decimal("3"),
+            composite.current_version.ingredients.get(position=0).servings, Decimal("1")
         )
 
     def test_full_draft_update_can_modify_a_version_pinned_before_archiving(self):
@@ -325,5 +388,62 @@ class MealDraftTests(MealEntryFixtures, APITestCase):
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         saved_item = MealItem.objects.get(meal_entry_id=created.data["id"])
         self.assertEqual(saved_item.calories, Decimal("120"))
-        self.assertEqual(saved_item.food_version.provenance, "user_modified_estimate")
-        self.assertEqual(saved_item.food_version.derived_from_id, saved_version_id)
+        self.assertTrue(saved_item.is_user_modified)
+        self.assertEqual(saved_item.food_version_id, saved_version_id)
+
+    def test_ingredient_adjustment_distinguishes_zero_unknown_and_unchanged(self):
+        self.client.force_authenticate(user=self.owner)
+        recipe = create_food_item(
+            name="Apple plate",
+            origin=FoodItem.Origin.HOMEMADE,
+            producer="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            owner=self.owner,
+            definition=definition(
+                components=[
+                    {"food_item": self.apple, "servings": Decimal("2"), "order": 0},
+                    {"food_item": self.toast, "servings": Decimal("1"), "order": 1},
+                ]
+            ),
+            created_by=self.owner,
+        )
+        item = _catalog_food(recipe.current_version)
+        item["components"][0]["nutrients"].update(calories="0", protein=None)
+        draft = {"name": "Apple plate", "entry_date": "2026-08-16", "items": [item]}
+        response = self.client.post("/api/meals/drafts/", draft, format="json")
+        self.assertEqual(response.status_code, 201, response.data)
+        saved = MealItem.objects.get()
+        apple, toast = saved.ingredients.all()
+        self.assertEqual(
+            apple.nutrient_overrides, {"calories": "0.0000", "protein": None}
+        )
+        self.assertTrue(apple.is_user_modified)
+        self.assertFalse(toast.is_user_modified)
+        self.assertEqual(toast.nutrient_overrides, {})
+        self.assertEqual(saved.calories, Decimal("80"))
+        self.assertEqual(saved.protein, Decimal("3"))
+        self.assertEqual(self.apple.current_version.calories, Decimal("95"))
+        path = f"/api/meals/{response.data['id']}/"
+        self.client.force_authenticate(user=self.other_user)
+        self.assertEqual(self.client.get(path).status_code, 404)
+        self.client.force_authenticate(user=self.owner)
+        resized = self.client.patch(
+            path,
+            {
+                "item_inputs": [
+                    {
+                        "food_item_id": recipe.pk,
+                        "food_version": recipe.current_version_id,
+                        "servings": "2",
+                        "order": 0,
+                    }
+                ]
+            },
+            format="json",
+        )
+        self.assertEqual(resized.status_code, 200, resized.data)
+        self.assertEqual(
+            resized.data["items"][0]["component_snapshot"],
+            response.data["items"][0]["component_snapshot"],
+        )
+        self.assertEqual(resized.data["items"][0]["nutrients"][0]["amount"], "160.0000")

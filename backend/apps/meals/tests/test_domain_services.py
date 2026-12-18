@@ -17,7 +17,7 @@ class MealDomainServiceTests(MealEntryFixtures, TestCase):
     def inputs(self, food):
         return {
             "entry_date": date(2026, 11, 15),
-            "name": "Lunch",
+            "title": "Lunch",
             "items": [{"food_item": food, "servings": Decimal("1"), "order": 0}],
         }
 
@@ -28,15 +28,15 @@ class MealDomainServiceTests(MealEntryFixtures, TestCase):
 
     def test_direct_update_and_delete_require_current_owner(self):
         meal = services.create_meal(self.owner, self.inputs(self.apple))
-        self.assertEqual(meal.items.get().food_name, "Apple")
+        self.assertEqual(meal.items.get().food_version.food_item_id, self.apple.pk)
         for operation, args in (
-            (services.update_meal, ({"name": "Foreign"},)),
+            (services.update_meal, ({"title": "Foreign"},)),
             (services.delete_meal, ()),
         ):
             with self.assertRaises(PermissionDenied):
                 operation(self.other_user, meal, *args)
         meal.refresh_from_db()
-        self.assertEqual(meal.name, "Lunch")
+        self.assertEqual(meal.title, "Lunch")
         self.assertEqual(meal.items.count(), 1)
 
 

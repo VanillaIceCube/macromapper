@@ -187,10 +187,10 @@ class MealProposalRevisionInline(admin.TabularInline):
     extra = 0
     fields = (
         "revision_number",
-        "kind",
-        "follow_up",
-        "message",
-        "parent_revision",
+        "entry_date",
+        "revision_type",
+        "change_request",
+        "change_summary",
         "created_by",
         "created_at",
     )
@@ -206,32 +206,54 @@ class MealProposalRevisionInline(admin.TabularInline):
         return False
 
 
+class ProposalStatusFilter(admin.SimpleListFilter):
+    title = "status"
+    parameter_name = "status"
+
+    def lookups(self, request, model_admin):
+        return MealProposal.Status.choices
+
+    def queryset(self, request, queryset):
+        if self.value() in MealProposal.Status.values:
+            return queryset.filter(
+                accepted_at__isnull=self.value() == MealProposal.Status.DRAFT
+            )
+        return queryset
+
+
 @admin.register(MealProposal)
 class MealProposalAdmin(admin.ModelAdmin):
     list_display = (
-        "name",
+        "title",
         "owner",
         "entry_date",
         "status",
-        "generator",
-        "provider_model",
+        "estimation_method",
+        "estimation_model",
         "created_at",
     )
-    list_filter = ("status", "generator", "entry_date")
-    search_fields = ("name", "description", "owner__email")
+    list_select_related = ("owner", "current_revision")
+    list_filter = (
+        ProposalStatusFilter,
+        "estimation_method",
+        "current_revision__entry_date",
+    )
+    search_fields = ("current_revision__title", "description", "owner__email")
     readonly_fields = (
         "owner",
+        "current_revision",
         "description",
         "entry_date",
-        "name",
+        "title",
+        "notes",
         "status",
-        "generator",
-        "provider_name",
-        "provider_model",
-        "provider_response_id",
+        "estimation_method",
+        "estimation_provider",
+        "estimation_model",
+        "estimation_response_id",
         "confidence_score",
-        "items",
-        "accepted_meal",
+        "meal_items",
+        "meal_entry",
         "accepted_at",
         "created_at",
         "updated_at",
@@ -253,21 +275,24 @@ class MealProposalRevisionAdmin(admin.ModelAdmin):
     list_display = (
         "proposal",
         "revision_number",
-        "kind",
+        "entry_date",
+        "revision_type",
         "created_by",
         "created_at",
     )
-    list_filter = ("kind", "created_at")
-    search_fields = ("proposal__name", "proposal__owner__email")
+    list_select_related = ("proposal__current_revision", "created_by")
+    list_filter = ("revision_type", "created_at")
+    search_fields = ("title", "proposal__owner__email")
     readonly_fields = (
         "proposal",
         "revision_number",
-        "kind",
-        "name",
-        "items",
-        "follow_up",
-        "message",
-        "parent_revision",
+        "entry_date",
+        "revision_type",
+        "title",
+        "notes",
+        "meal_items",
+        "change_request",
+        "change_summary",
         "created_by",
         "created_at",
     )

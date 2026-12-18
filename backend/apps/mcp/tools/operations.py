@@ -16,7 +16,7 @@ from apps.estimates.serializers import (
     MealProposalSerializer,
 )
 from apps.foods import services as food_services
-from apps.foods.models import FoodItem, FoodItemVersion
+from apps.foods.models import FoodItem, FoodItemVersion, FoodVersionEvidence
 from apps.foods.serializers import FoodItemSerializer
 from apps.meals import services as meal_services
 from apps.meals.models import MealEntry
@@ -322,7 +322,7 @@ def validated(action, actor, target, payload):
         "meal.draft_create",
         "meal.draft_update",
     }:
-        if not str(payload.get("name", getattr(target, "name", ""))).strip():
+        if not str(payload.get("name", getattr(target, "title", ""))).strip():
             raise ValidationError(
                 "Supply a meal name; manual operations never call AI."
             )
@@ -361,7 +361,7 @@ def validate_draft(action, serializer, owner, target):
 
 
 def builder_fields(serializer, owner, target):
-    from apps.estimates.services import prepare_builder_proposal, saved_meal_version_ids
+    from apps.estimates.services import prepare_builder_proposal
 
     data = serializer.validated_data
     return prepare_builder_proposal(
@@ -370,9 +370,7 @@ def builder_fields(serializer, owner, target):
         name=data.get("name", ""),
         notes=data.get("notes", ""),
         items=data["items"],
-        allowed_version_ids=saved_meal_version_ids(target)
-        if isinstance(target, MealEntry)
-        else (),
+        meal=target if isinstance(target, MealEntry) else None,
     )
 
 
@@ -490,7 +488,7 @@ def operation_schema(raw, action):
             }
             fields["provenance"] = {
                 "type": "string",
-                "choices": list(FoodItemVersion.Provenance.values),
+                "choices": list(FoodVersionEvidence.Provenance.values),
             }
             fields["source_kind"] = {"type": "string", "choices": sorted(SOURCE_KINDS)}
             fields["nutrients"] = {
@@ -725,8 +723,8 @@ def invoke_paid(
     else:
         computed = get_estimation_provider(token.user).follow_up(
             original_description="",
-            meal_name=prepared["name"],
-            items=prepared["items"],
+            meal_name=prepared["title"],
+            items=prepared["meal_items"],
             follow_up=serializer.validated_data["adjustment"],
         )
         with transaction.atomic():
@@ -740,7 +738,7 @@ def invoke_paid(
                 proposal=proposal,
                 owner=current.user,
                 follow_up=fresh_serializer.validated_data["adjustment"],
-                items=proposal.items,
+                items=proposal.meal_items,
                 result=computed,
             )
             output = {

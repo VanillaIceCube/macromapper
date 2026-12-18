@@ -1,5 +1,6 @@
 """Diary, nutrition and actor-scoped meal services shared by REST and MCP."""
 
+from collections import defaultdict
 from decimal import Decimal
 
 from django.db import transaction
@@ -8,26 +9,26 @@ from django.utils.dateparse import parse_date
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.exceptions import ValidationError as APIValidationError
 
-from apps.foods.evidence import source_data, version_evidence
 from apps.foods.models import FoodItem, FoodItemVersion
 from apps.foods.nutrients import NUTRIENT_FIELDS, NUTRIENT_METADATA
 from apps.foods.portions import portion_options_for_version
 from apps.foods.services import build_component_map
 
-from .models import MealEntry, MealItem
+from .ingredients import ingredient_nutrients, serving_nutrients
+from .models import MealEntry, MealIngredient, MealItem
 
 
-def default_meal_name(meal):
-    """Choose a name after inserting the meal inside its save transaction."""
-    # The insert acquires SQLite's write lock before we read existing names.
-    existing_names = list(
+def default_meal_title(meal):
+    """Choose a title after inserting the meal inside its save transaction."""
+    # The insert acquires SQLite's write lock before we read existing titles.
+    existing_titles = list(
         MealEntry.objects.filter(owner_id=meal.owner_id, entry_date=meal.entry_date)
         .exclude(pk=meal.pk)
-        .values_list("name", flat=True)
+        .values_list("title", flat=True)
     )
-    meal_number = len(existing_names)
-    names_in_use = set(existing_names)
-    while f"Meal-{meal_number:02d}" in names_in_use:
+    meal_number = len(existing_titles)
+    titles_in_use = set(existing_titles)
+    while f"Meal-{meal_number:02d}" in titles_in_use:
         meal_number += 1
     return f"Meal-{meal_number:02d}"
 
@@ -47,126 +48,85 @@ def _effective_nutrients(
         return nutrient_cache[cache_key]
     path = visited | {version.pk}
 
-    direct = {field: getattr(version, field) for field in NUTRIENT_FIELDS}
-    components = component_map.get(version.pk, ())
-    if not components:
-        nutrient_cache[cache_key] = direct
-        return direct
-
-    # A composite food is a container for its component values. Prefer the
-    # recursive component rollup even when a parent version contains stale,
-    # partial, or zero direct nutrient columns; otherwise a zero parent value
-    # masks the nutrition that should be shown and saved for the meal.
-    totals = {field: Decimal("0") for field in NUTRIENT_FIELDS}
-    has_known_value = {field: False for field in NUTRIENT_FIELDS}
-    for component in components:
-        child_nutrients = _effective_nutrients(
-            component.child_version,
-            path,
-            component_map=component_map,
-            nutrient_cache=nutrient_cache,
+    children = [
+        (
+            component.servings,
+            _effective_nutrients(
+                component.ingredient,
+                path,
+                component_map=component_map,
+                nutrient_cache=nutrient_cache,
+            ),
         )
-        for field, amount in child_nutrients.items():
-            if amount is not None:
-                has_known_value[field] = True
-                totals[field] += amount * component.servings
-    result = {
-        field: totals[field] if has_known_value[field] else None
-        for field in NUTRIENT_FIELDS
-    }
-    for field, coverage in version.evidence.get("nutrients", {}).items():
-        if (
-            coverage.get("status") == "official_verified"
-            and direct.get(field) is not None
-        ):
-            result[field] = direct[field]
+        for component in component_map.get(version.pk, ())
+    ]
+    result = serving_nutrients(
+        version, version.preferred_evidence if children else None, children
+    )
     nutrient_cache[cache_key] = result
     return result
 
 
-def _component_tree(version, visited=None, *, component_map=None, nutrient_cache=None):
-    visited = set(visited or ())
-    if version.pk in visited:
-        return []
-    if component_map is None:
-        component_map = build_component_map([version.pk])
-    if nutrient_cache is None:
-        nutrient_cache = {}
-    path = visited | {version.pk}
-
-    snapshots = []
-    for component in component_map.get(version.pk, ()):
-        child = component.child_version
-        child_nutrients = _effective_nutrients(
-            child,
-            path,
-            component_map=component_map,
-            nutrient_cache=nutrient_cache,
-        )
-        snapshots.append(
-            {
-                "food_item_id": child.food_item_id,
-                "food_version_id": child.id,
-                "food_name": child.food_item.name,
-                "producer": child.food_item.producer,
-                "origin": child.food_item.origin,
-                "servings": str(component.servings),
-                "serving_quantity": str(child.serving_quantity),
-                "serving_unit": child.serving_unit,
-                "serving_label": child.serving_label,
-                "serving_weight_grams": (
-                    str(child.serving_weight_grams)
-                    if child.serving_weight_grams is not None
-                    else None
-                ),
-                "serving_volume_ml": (
-                    str(child.serving_volume_ml)
-                    if child.serving_volume_ml is not None
-                    else None
-                ),
-                "portion_options": portion_options_for_version(child),
-                "provenance": child.provenance,
-                "evidence": version_evidence(child),
-                "confidence_score": (
-                    str(child.confidence_score)
-                    if child.confidence_score is not None
-                    else None
-                ),
-                "nutrients": [
-                    {
-                        "key": key,
-                        "name": NUTRIENT_METADATA[key]["name"],
-                        "unit": NUTRIENT_METADATA[key]["unit"],
-                        "amount": f"{amount:.4f}",
-                    }
-                    for key, amount in child_nutrients.items()
-                    if amount is not None
-                ],
-                "sources": [source_data(source) for source in child.sources.all()],
-                "components": _component_tree(
-                    child,
-                    path,
-                    component_map=component_map,
-                    nutrient_cache=nutrient_cache,
-                ),
-            }
-        )
-    return snapshots
-
-
-def _snapshot_portions(snapshot, requested):
-    for index, component in enumerate(snapshot):
-        if index >= len(requested):
-            continue
-        selected = requested[index].get("selected_portion_key", "base")
-        if selected in {
-            option["key"] for option in component.get("portion_options", [])
+def _prepare_ingredients(
+    item,
+    version,
+    component_map,
+    levels,
+    *,
+    selection,
+    adjustment=None,
+    parent=None,
+    path=(),
+):
+    """Build the reviewed tree, or the pinned recipe when no adjustment was made."""
+    if version.pk in path:
+        raise APIValidationError({"items": "Ingredients cannot form a cycle."})
+    selections = selection.get("components", [])
+    components = (
+        adjustment["components"]
+        if adjustment is not None
+        else component_map.get(version.pk, ())
+    )
+    portions = []
+    for position, component in enumerate(components):
+        child = component["version"] if adjustment is not None else component.ingredient
+        selected = selections[position] if position < len(selections) else {}
+        key = selected.get("selected_portion_key", "base")
+        if key != "base" and key not in {
+            option["key"] for option in portion_options_for_version(child)
         }:
-            component["selected_portion_key"] = selected
-        _snapshot_portions(
-            component.get("components", []), requested[index].get("components", [])
+            raise APIValidationError({"items": "Choose a valid ingredient portion."})
+        food = child.food_item
+        if (
+            food.visibility == FoodItem.Visibility.PRIVATE
+            and food.owner_id != item.meal_entry.owner_id
+        ):
+            raise APIValidationError({"items": "This ingredient is not available."})
+        row = MealIngredient(
+            meal_item=item,
+            ingredient=child.evidence_for(selected.get("evidence")),
+            parent=parent,
+            position=position,
+            portion_key=key,
+            servings=component["servings"]
+            if adjustment is not None
+            else component.servings,
+            is_user_modified=component["modified"] if adjustment is not None else False,
         )
-    return snapshot
+        levels[len(path)].append(row)
+        children = _prepare_ingredients(
+            item,
+            child,
+            component_map,
+            levels,
+            selection=selected,
+            adjustment=component if adjustment is not None else None,
+            parent=row,
+            path=(*path, version.pk),
+        )
+        requested = component["nutrients"] if row.is_user_modified else None
+        portions.append(ingredient_nutrients(row, children, requested))
+    return portions
 
 
 @transaction.atomic
@@ -176,57 +136,89 @@ def replace_meal_items(*, meal_entry, item_inputs):
     ]
     pinned_versions = {
         version.pk: version
-        for version in FoodItemVersion.objects.filter(
-            pk__in=requested_version_ids
-        ).select_related("food_item")
+        for version in FoodItemVersion.objects.filter(pk__in=requested_version_ids)
+        .select_related("food_item")
+        .prefetch_related("observations")
     }
     current_versions = {
         version.food_item_id: version
         for version in FoodItemVersion.objects.filter(
             food_item_id__in=[item["food_item"].pk for item in item_inputs],
             current_for_food_item__isnull=False,
-        ).select_related("food_item")
+        )
+        .select_related("food_item")
+        .prefetch_related("observations")
     }
-    meal_entry.items.all().delete()
+    # A quantity-only PATCH references a saved version and omits the full draft.
+    # Preserve that portion's adjustments and the evidence originally used.
+    retained = {
+        (item["order"], item["food_version"])
+        for item in item_inputs
+        if "food_version" in item and "portion_selections" not in item
+    }
+    previous = {}
+    if retained:
+        previous = {
+            (row.position, row.food_version_id): row
+            for row in meal_entry.items.select_related("food_version_evidence")
+            if (row.position, row.food_version_id) in retained
+        }
+    meal_entry.items.exclude(pk__in=[row.pk for row in previous.values()]).delete()
     component_map = build_component_map(
         [
             version.pk
             for version in [*pinned_versions.values(), *current_versions.values()]
         ]
     )
-    nutrient_cache = {}
+    levels = defaultdict(list)
 
     for item_input in item_inputs:
         food_item = item_input["food_item"]
         version_id = item_input.get("food_version")
         version = pinned_versions.get(version_id) or current_versions[food_item.pk]
         servings = item_input["servings"]
-        MealItem.objects.create(
+        selections = item_input.get("portion_selections", {})
+        adjustment = item_input.get("adjustment")
+        prior = previous.get((item_input["order"], version_id))
+        if prior:
+            for field in NUTRIENT_FIELDS:
+                amount = getattr(prior, field)
+                if amount is not None:
+                    setattr(prior, field, amount / prior.servings * servings)
+            prior.servings = servings
+            prior.save(update_fields=["servings", *NUTRIENT_FIELDS])
+            continue
+
+        evidence = version.evidence_for(selections.get("evidence"))
+        item = MealItem(
             meal_entry=meal_entry,
-            food_version=version,
+            is_user_modified=adjustment is not None,
+            food_version_evidence=evidence,
             servings=servings,
-            order=item_input["order"],
-            food_name=food_item.name,
-            producer=food_item.producer,
-            serving_quantity=version.serving_quantity,
-            serving_unit=version.serving_unit,
-            serving_label=version.serving_label,
-            selected_portion_key=item_input.get("selected_portion_key", "base"),
-            component_snapshot=_snapshot_portions(
-                _component_tree(
-                    version, component_map=component_map, nutrient_cache=nutrient_cache
-                ),
-                item_input.get("portion_selections", {}).get("components", []),
-            ),
-            **{
-                field: amount * servings if amount is not None else None
-                for field, amount in _effective_nutrients(
-                    version,
-                    component_map=component_map,
-                    nutrient_cache=nutrient_cache,
-                ).items()
-            },
+            position=item_input["order"],
+            portion_key=item_input.get("selected_portion_key", "base"),
         )
+        portions = _prepare_ingredients(
+            item,
+            version,
+            component_map,
+            levels,
+            selection=selections,
+            adjustment=adjustment,
+        )
+        amounts = (
+            adjustment["nutrients"]
+            if adjustment is not None
+            else serving_nutrients(version, evidence, portions)
+        )
+        for field, amount in amounts.items():
+            if amount is not None:
+                setattr(item, field, amount * servings)
+        item.save()
+
+    # Each level gets its database IDs before the next level references it.
+    for rows in levels.values():
+        MealIngredient.objects.bulk_create(rows)
 
 
 def daily_totals(meals):
@@ -253,6 +245,20 @@ def daily_totals(meals):
     ]
 
 
+def diary_items():
+    return MealItem.objects.select_related(
+        "food_version_evidence__food_version__food_item"
+    ).prefetch_related(
+        "food_version_evidence__sources",
+        Prefetch(
+            "ingredients",
+            queryset=MealIngredient.objects.select_related(
+                "ingredient__food_version__food_item"
+            ).prefetch_related("ingredient__sources"),
+        ),
+    )
+
+
 def meals_for(actor, query=None):
     query = query or {}
     queryset = (
@@ -260,10 +266,7 @@ def meals_for(actor, query=None):
         .prefetch_related(
             Prefetch(
                 "items",
-                queryset=MealItem.objects.select_related(
-                    "food_version",
-                    "food_version__food_item",
-                ).prefetch_related("food_version__sources"),
+                queryset=diary_items(),
             )
         )
         .select_related("owner", "accepted_proposal")
@@ -289,9 +292,9 @@ def create_meal(actor, data):
     data = validate_meal_data(actor, dict(data), partial=False)
     item_inputs = data.pop("items")
     meal = MealEntry.objects.create(owner=actor, **data)
-    if not meal.name:
-        meal.name = default_meal_name(meal)
-        meal.save(update_fields=["name"])
+    if not meal.title:
+        meal.title = default_meal_title(meal)
+        meal.save(update_fields=["title"])
     replace_meal_items(meal_entry=meal, item_inputs=item_inputs)
     return meal
 
@@ -318,10 +321,10 @@ def delete_meal(actor, meal):
 
 
 def validate_meal_data(actor, attrs, instance=None, *, partial=True):
-    name = attrs.get("name", getattr(instance, "name", "")).strip()
-    if not name and instance is not None:
+    title = attrs.get("title", getattr(instance, "title", "")).strip()
+    if not title and instance is not None:
         raise APIValidationError({"name": "This field may not be blank."})
-    attrs["name"] = name
+    attrs["title"] = title
 
     item_inputs = attrs.get("items")
     if item_inputs is None:
@@ -333,7 +336,10 @@ def validate_meal_data(actor, attrs, instance=None, *, partial=True):
     existing_versions = set()
     if instance is not None:
         existing_versions = set(
-            instance.items.values_list("food_version__food_item_id", "food_version_id")
+            instance.items.values_list(
+                "food_version_evidence__food_version__food_item_id",
+                "food_version_evidence__food_version_id",
+            )
         )
 
     available_food_ids = set()

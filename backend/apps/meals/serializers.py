@@ -1,138 +1,22 @@
-from datetime import date
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 
+from django.db.models import Prefetch, prefetch_related_objects
 from rest_framework import serializers
 
-from apps.foods.evidence import source_data, version_evidence
-from apps.foods.models import FoodItem, FoodItemVersion
+from apps.estimates.serializers import MealEstimateSourceSerializer
+from apps.foods.evidence import adjusted_evidence, display_evidence, source_data
+from apps.foods.models import FoodVersionEvidence
 from apps.foods.nutrients import NUTRIENT_METADATA
 from apps.foods.portions import portion_options_for_version
 from apps.foods.serializers import FoodItemReferenceSerializer
 
 from .models import MealEntry, MealItem
-from .services import _component_tree, create_meal, update_meal, validate_meal_data
-
-REQUIRED_SNAPSHOT_FIELDS = {
-    "food_item_id",
-    "food_version_id",
-    "food_name",
-    "producer",
-    "origin",
-    "servings",
-    "serving_quantity",
-    "serving_unit",
-    "serving_label",
-    "serving_weight_grams",
-    "serving_volume_ml",
-    "portion_options",
-    "provenance",
-    "confidence_score",
-    "nutrients",
-    "sources",
-    "components",
-}
-
-
-def _is_decimal_string(value, *, strict=False):
-    if not isinstance(value, str):
-        return False
-    try:
-        parsed = Decimal(value)
-    except InvalidOperation:
-        return False
-    return parsed.is_finite() and (parsed > 0 if strict else parsed >= 0)
-
-
-def _has_string_fields(value, fields):
-    return isinstance(value, dict) and all(
-        isinstance(value.get(field), str) for field in fields
-    )
-
-
-def _is_valid_source(source):
-    if not _has_string_fields(source, ("title", "provider", "url")):
-        return False
-    if "accessed_on" not in source or type(source.get("is_official")) is not bool:
-        return False
-    accessed_on = source["accessed_on"]
-    if accessed_on is None:
-        return True
-    if not isinstance(accessed_on, str):
-        return False
-    try:
-        date.fromisoformat(accessed_on)
-    except ValueError:
-        return False
-    return True
-
-
-def _is_valid_component_snapshot(components):
-    if not isinstance(components, list):
-        return False
-    for component in components:
-        if not isinstance(component, dict):
-            return False
-        if not REQUIRED_SNAPSHOT_FIELDS.issubset(component.keys()):
-            return False
-        if any(
-            type(component[field]) is not int or component[field] <= 0
-            for field in ("food_item_id", "food_version_id")
-        ):
-            return False
-        if not _has_string_fields(
-            component, ("food_name", "producer", "serving_label")
-        ):
-            return False
-        for field, choices in (
-            ("origin", FoodItem.Origin.values),
-            ("serving_unit", FoodItemVersion.ServingUnit.values),
-            ("provenance", FoodItemVersion.Provenance.values),
-        ):
-            if not isinstance(component[field], str) or component[field] not in choices:
-                return False
-        if any(
-            not _is_decimal_string(component[field], strict=True)
-            for field in ("servings", "serving_quantity")
-        ):
-            return False
-        if any(
-            component[field] is not None
-            and not _is_decimal_string(component[field], strict=True)
-            for field in ("serving_weight_grams", "serving_volume_ml")
-        ):
-            return False
-        confidence = component["confidence_score"]
-        if confidence is not None and (
-            not _is_decimal_string(confidence) or Decimal(confidence) > 1
-        ):
-            return False
-        options = component["portion_options"]
-        if (
-            not isinstance(options, list)
-            or not options
-            or any(
-                not _has_string_fields(option, ("key", "label", "unit_label"))
-                or not _is_decimal_string(option.get("serving_multiplier"), strict=True)
-                for option in options
-            )
-        ):
-            return False
-        nutrients = component["nutrients"]
-        if not isinstance(nutrients, list) or any(
-            not _has_string_fields(nutrient, ("key", "name", "unit"))
-            or nutrient["key"] not in NUTRIENT_METADATA
-            or not _is_decimal_string(nutrient.get("amount"))
-            for nutrient in nutrients
-        ):
-            return False
-        sources = component["sources"]
-        if not isinstance(sources, list) or any(
-            not _is_valid_source(source) for source in sources
-        ):
-            return False
-        if not _is_valid_component_snapshot(component["components"]):
-            return False
-    return True
+from .services import (
+    create_meal,
+    diary_items,
+    update_meal,
+    validate_meal_data,
+)
 
 
 def _actor(context):
@@ -143,19 +27,46 @@ class MealItemSerializer(serializers.ModelSerializer):
     evidence = serializers.SerializerMethodField()
 
     def get_evidence(self, instance):
-        return version_evidence(instance.food_version)
+        evidence = display_evidence(instance.food_version_evidence)
+        return adjusted_evidence(evidence) if instance.is_user_modified else evidence
 
-    food_item_id = serializers.IntegerField(source="food_version.food_item_id")
-    food_version_id = serializers.IntegerField(read_only=True)
-    provenance = serializers.CharField(source="food_version.provenance", read_only=True)
-    confidence_score = serializers.DecimalField(
-        source="food_version.confidence_score",
-        max_digits=4,
+    def get_provenance(self, instance):
+        if instance.is_user_modified:
+            return FoodVersionEvidence.Provenance.USER_MODIFIED_ESTIMATE
+        return instance.food_version_evidence.holistic_provenance
+
+    def get_confidence_score(self, instance):
+        score = instance.food_version_evidence.confidence_score
+        if instance.is_user_modified or score is None:
+            return None
+        return f"{score:.3f}"
+
+    order = serializers.IntegerField(source="position", read_only=True)
+    selected_portion_key = serializers.CharField(source="portion_key", read_only=True)
+    food_name = serializers.CharField(
+        source="food_version.food_item.name", read_only=True
+    )
+    producer = serializers.CharField(
+        source="food_version.food_item.producer", read_only=True
+    )
+    serving_quantity = serializers.DecimalField(
+        source="food_version.serving_quantity",
+        max_digits=10,
         decimal_places=3,
         read_only=True,
     )
+    serving_unit = serializers.CharField(
+        source="food_version.serving_unit", read_only=True
+    )
+    serving_label = serializers.CharField(
+        source="food_version.serving_label", read_only=True
+    )
+    food_item_id = serializers.IntegerField(source="food_version.food_item_id")
+    food_version_id = serializers.IntegerField(read_only=True)
+    provenance = serializers.SerializerMethodField()
+    confidence_score = serializers.SerializerMethodField()
     nutrients = serializers.SerializerMethodField()
-    component_snapshot = serializers.SerializerMethodField()
+    component_snapshot = serializers.ReadOnlyField()
     portion_options = serializers.SerializerMethodField()
     origin = serializers.CharField(source="food_version.food_item.origin")
     serving_weight_grams = serializers.DecimalField(
@@ -210,15 +121,11 @@ class MealItemSerializer(serializers.ModelSerializer):
             if (value := getattr(instance, key)) is not None
         ]
 
-    def get_component_snapshot(self, instance):
-        if instance.component_snapshot and _is_valid_component_snapshot(
-            instance.component_snapshot
-        ):
-            return instance.component_snapshot
-        return _component_tree(instance.food_version)
-
     def get_sources(self, instance):
-        return [source_data(source) for source in instance.food_version.sources.all()]
+        return [
+            source_data(source)
+            for source in instance.food_version_evidence.sources.all()
+        ]
 
     def get_portion_options(self, instance):
         return portion_options_for_version(instance.food_version)
@@ -234,12 +141,10 @@ class MealItemInputSerializer(FoodItemReferenceSerializer):
     order = serializers.IntegerField(min_value=0, max_value=32767)
 
 
-class MealEstimateSourceSerializer(serializers.Serializer):
-    generator = serializers.CharField()
-    provider_name = serializers.CharField()
-
-
 class MealEntrySerializer(serializers.ModelSerializer):
+    name = serializers.CharField(
+        source="title", max_length=120, allow_blank=True, required=False
+    )
     estimate_source = MealEstimateSourceSerializer(
         source="accepted_proposal", read_only=True, allow_null=True
     )
@@ -269,7 +174,14 @@ class MealEntrySerializer(serializers.ModelSerializer):
             "updated_at",
         )
         read_only_fields = ("id", "created_at", "updated_at")
-        extra_kwargs = {"name": {"allow_blank": True, "required": False}}
+
+    def to_representation(self, instance):
+        # Freshly written meals do not pass through the diary list queryset.
+        if "items" in self.fields:
+            prefetch_related_objects(
+                [instance], Prefetch("items", queryset=diary_items())
+            )
+        return super().to_representation(instance)
 
     def validate(self, attrs):
         return validate_meal_data(

@@ -11,7 +11,7 @@ from django.test import TransactionTestCase
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
-from apps.foods.models import FoodItem, FoodItemVersion
+from apps.foods.models import FoodItem, FoodItemVersion, FoodVersionEvidence
 from apps.foods.services import create_food_item
 
 from ..models import MealProposal
@@ -34,7 +34,7 @@ class EstimationTransactionTests(TransactionTestCase):
                 "serving_quantity": Decimal("1"),
                 "serving_unit": FoodItemVersion.ServingUnit.ITEM,
                 "serving_label": "1 toast",
-                "provenance": FoodItemVersion.Provenance.USER_ENTERED,
+                "provenance": FoodVersionEvidence.Provenance.USER_ENTERED,
                 "confidence_score": None,
                 "nutrients": {"calories": Decimal("100")},
                 "sources": [],
@@ -83,10 +83,10 @@ class EstimationTransactionTests(TransactionTestCase):
         with self.assertRaises(PermissionDenied):
             save_draft(owner, data, meal)
         meal.refresh_from_db()
-        self.assertEqual(meal.name, "Reviewed toast")
+        self.assertEqual(meal.title, "Reviewed toast")
         self.assertEqual(meal.items.count(), 1)
         saved = save_draft(other, data, meal)
-        self.assertEqual(saved.name, "Changed toast")
+        self.assertEqual(saved.title, "Changed toast")
         self.assertEqual(saved.items.count(), 1)
 
     def test_publication_and_proposal_roll_back_if_revision_fails(self):
