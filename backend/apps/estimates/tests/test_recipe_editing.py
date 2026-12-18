@@ -49,7 +49,7 @@ class RecipeEditingTests(TestCase):
         self.client.force_authenticate(self.owner)
         self.proposal = start_proposal(
             owner=self.owner,
-            description="Breaded tilapia made with tilapia, eggs, flour and breading",
+            original_description="Breaded tilapia made with tilapia, eggs, flour and breading",
             entry_date=date(2026, 11, 11),
             title="Breaded tilapia",
             meal_items=normalize_items(
@@ -94,8 +94,8 @@ class RecipeEditingTests(TestCase):
         self.assertEqual(len(reviewed[0]["components"]), 4)
         meal = accept_reviewed_proposal(self.owner, self.proposal)
         meal.refresh_from_db()
-        self.assertEqual(meal.items.count(), 1)
-        saved = meal.items.get()
+        self.assertEqual(meal.meal_items.count(), 1)
+        saved = meal.meal_items.get()
         self.assertEqual(saved.calories, Decimal("500"))
         response = self.client.get(f"/api/meals/{meal.pk}/")
         self.assertEqual(response.status_code, 200, response.data)
@@ -119,8 +119,8 @@ class RecipeEditingTests(TestCase):
             format="json",
         )
         self.assertEqual(resaved.status_code, 200, resaved.data)
-        self.assertEqual(meal.items.get().calories, Decimal("1000"))
-        self.assertEqual(len(meal.items.get().component_snapshot), 4)
+        self.assertEqual(meal.meal_items.get().calories, Decimal("1000"))
+        self.assertEqual(len(meal.meal_items.get().ingredient_snapshot), 4)
 
     def test_move_ingredient_back_to_meal_and_adjust_nested_quantity(self):
         self.apply({"reparentings": [{"key": "eggs", "parent_key": "fish"}]})
@@ -259,4 +259,4 @@ class RecipeEditingTests(TestCase):
         egg = next(child for child in fish["components"] if child["key"] == "eggs")
         self.assertEqual(Decimal(egg["servings"]), Decimal("2"))
         meal = accept_reviewed_proposal(self.owner, self.proposal)
-        self.assertEqual(meal.items.get().calories, Decimal("375"))
+        self.assertEqual(meal.meal_items.get().calories, Decimal("375"))

@@ -74,10 +74,10 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
         self.assertEqual(item["selected_portion_key"], "size:large")
         self.assertEqual(food.versions.count(), 2)
         meal = accept_reviewed_proposal(self.user, proposal)
-        self.assertEqual(meal.items.get().calories, Decimal("240"))
+        self.assertEqual(meal.meal_items.get().calories, Decimal("240"))
         self.assertEqual(
-            meal.items.get().servings
-            * meal.items.get().food_version.serving_weight_grams,
+            meal.meal_items.get().servings
+            * meal.meal_items.get().food_version.serving_weight_grams,
             Decimal("450"),
         )
 
@@ -118,7 +118,7 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
         self.assertEqual(Decimal(item["serving_weight_grams"]), Decimal("225"))
         self.assertEqual(Decimal(item["servings"]), Decimal("2"))
         meal = accept_reviewed_proposal(self.user, proposal)
-        self.assertEqual(meal.items.get().calories, Decimal("240"))
+        self.assertEqual(meal.meal_items.get().calories, Decimal("240"))
         personal.refresh_from_db()
         self.assertEqual(personal.current_version_id, original_version_id)
         self.assertIsNone(personal.current_version.serving_weight_grams)
@@ -141,8 +141,10 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
         self.assertEqual(Decimal(item["servings"]), Decimal("2"))
         self.assertIsNone(item["serving_weight_grams"])
         meal = accept_reviewed_proposal(self.user, proposal)
-        self.assertEqual(meal.items.get().calories, Decimal("160"))
-        self.assertEqual(meal.items.get().food_version_id, personal.current_version_id)
+        self.assertEqual(meal.meal_items.get().calories, Decimal("160"))
+        self.assertEqual(
+            meal.meal_items.get().food_version_id, personal.current_version_id
+        )
 
     def test_unsupported_serialized_size_publishes_new_version_instead_of_small_addon(
         self,
@@ -188,12 +190,12 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
         self.assertEqual(food.versions.count(), 2)
         meal = accept_reviewed_proposal(self.user, proposal)
         self.assertEqual(
-            sum(item.calories for item in meal.items.all()), Decimal("280")
+            sum(item.calories for item in meal.meal_items.all()), Decimal("280")
         )
         self.assertEqual(
             sum(
                 item.servings * item.food_version.serving_weight_grams
-                for item in meal.items.all()
+                for item in meal.meal_items.all()
             ),
             Decimal("525"),
         )
@@ -216,7 +218,7 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
         )
         proposal.current_revision.save(update_fields=["meal_items"])
         meal = accept_reviewed_proposal(self.user, proposal)
-        saved = meal.items.get()
+        saved = meal.meal_items.get()
         self.assertEqual(saved.food_version_id, original["food_version_id"])
         self.assertEqual(saved.portion_key, "g")
         self.assertEqual(
@@ -302,12 +304,12 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
         self.assertEqual(Decimal(added["servings"]), Decimal("1"))
         meal = accept_reviewed_proposal(self.user, proposal)
         self.assertEqual(
-            sum(item.calories for item in meal.items.all()), Decimal("280")
+            sum(item.calories for item in meal.meal_items.all()), Decimal("280")
         )
         self.assertEqual(
             sum(
                 item.servings * item.food_version.serving_weight_grams
-                for item in meal.items.all()
+                for item in meal.meal_items.all()
             ),
             Decimal("525"),
         )
@@ -340,7 +342,7 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
             owner=self.user,
             entry_date=date(2026, 11, 11),
             title="Apples",
-            description="Two large apples from a previously reviewed version",
+            original_description="Two large apples from a previously reviewed version",
             meal_items=[historical_item],
         )
         added_large = _serialize_food(
@@ -377,12 +379,14 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
                 Decimal(added["servings"]), Decimal(expected_current_servings)
             )
         meal = accept_reviewed_proposal(self.user, proposal)
-        self.assertEqual(meal.items.count(), 2)
+        self.assertEqual(meal.meal_items.count(), 2)
         self.assertEqual(
-            meal.items.get(position=0).food_version_id, historical_large.pk
+            meal.meal_items.get(position=0).food_version_id, historical_large.pk
         )
-        self.assertEqual(meal.items.get(position=1).food_version_id, current_small.pk)
-        self.assertEqual(meal.items.get(position=0).calories, Decimal("240"))
-        self.assertEqual(meal.items.get(position=1).calories, Decimal("240"))
+        self.assertEqual(
+            meal.meal_items.get(position=1).food_version_id, current_small.pk
+        )
+        self.assertEqual(meal.meal_items.get(position=0).calories, Decimal("240"))
+        self.assertEqual(meal.meal_items.get(position=1).calories, Decimal("240"))
         self.assertEqual(self.apple.versions.count(), 3)
         self.assertEqual(FoodItem.objects.filter(visibility="private").count(), 0)

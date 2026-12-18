@@ -69,7 +69,7 @@ def _components_for_version(version, context):
     if component_map is None:
         return version.ingredients.select_related(
             "ingredient__food_item"
-        ).prefetch_related("ingredient__observations__sources")
+        ).prefetch_related("ingredient__evidence_records__sources")
     return component_map.get(version.pk, ())
 
 

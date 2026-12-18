@@ -56,7 +56,7 @@ def build_component_map(root_version_ids):
         components = list(
             FoodIngredient.objects.filter(recipe_id__in=pending_version_ids)
             .select_related("ingredient__food_item")
-            .prefetch_related("ingredient__observations__sources")
+            .prefetch_related("ingredient__evidence_records__sources")
         )
         visited_version_ids.update(pending_version_ids)
         pending_version_ids = set()
@@ -255,7 +255,9 @@ def _record_observation(version, observation, sources, evidence, is_new):
         evidence=evidence,
     )
     if not is_new:
-        existing = version.observations.filter(signature=observation.signature).first()
+        existing = version.evidence_records.filter(
+            signature=observation.signature
+        ).first()
         if existing:
             return existing
 
@@ -264,11 +266,11 @@ def _record_observation(version, observation, sources, evidence, is_new):
     if is_new:
         observation.is_preferred = True
     else:
-        preferred = version.observations.get(is_preferred=True)
+        preferred = version.evidence_records.get(is_preferred=True)
         if observation.quality(len(citations)) > preferred.quality(
             preferred.sources.count()
         ):
-            version.observations.filter(pk=preferred.pk).update(is_preferred=False)
+            version.evidence_records.filter(pk=preferred.pk).update(is_preferred=False)
             observation.is_preferred = True
     observation.save()
     for citation in citations:
@@ -286,7 +288,9 @@ def _best_public_version(food):
         )
         .select_related("food_version")
         .annotate(
-            url_count=Count("food_version__observations__sources__url", distinct=True)
+            url_count=Count(
+                "food_version__evidence_records__sources__url", distinct=True
+            )
         )
     )
     best = max(
@@ -370,7 +374,7 @@ def foods_for(actor, query=None, *, retrieve=False):
         available.visible_to(actor)
         .select_related("owner", "current_version")
         .prefetch_related(
-            FoodVersionEvidence.for_catalog("current_version__observations"),
+            FoodVersionEvidence.for_catalog("current_version__evidence_records"),
         )
     )
     latest_log = (
@@ -426,8 +430,8 @@ def foods_for(actor, query=None, *, retrieve=False):
         if invalid:
             raise APIValidationError({"provenance": "Choose a valid provenance."})
         queryset = queryset.filter(
-            current_version__observations__is_preferred=True,
-            current_version__observations__holistic_provenance__in=requested,
+            current_version__evidence_records__is_preferred=True,
+            current_version__evidence_records__holistic_provenance__in=requested,
         )
 
     origin = query.get("origin", "").strip()
@@ -607,8 +611,10 @@ def filter_foods(rows, query):
             matched = matched.filter(
                 Q(name__icontains=term)
                 | Q(producer__icontains=term)
-                | Q(current_version__observations__sources__title__icontains=term)
-                | Q(current_version__observations__sources__publisher__icontains=term)
+                | Q(current_version__evidence_records__sources__title__icontains=term)
+                | Q(
+                    current_version__evidence_records__sources__publisher__icontains=term
+                )
             )
         # Keep the same correlated existence policy as the REST search backend.
         from django.db.models import Exists

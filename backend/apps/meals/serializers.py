@@ -66,7 +66,7 @@ class MealItemSerializer(serializers.ModelSerializer):
     provenance = serializers.SerializerMethodField()
     confidence_score = serializers.SerializerMethodField()
     nutrients = serializers.SerializerMethodField()
-    component_snapshot = serializers.ReadOnlyField()
+    component_snapshot = serializers.ReadOnlyField(source="ingredient_snapshot")
     portion_options = serializers.SerializerMethodField()
     origin = serializers.CharField(source="food_version.food_item.origin")
     serving_weight_grams = serializers.DecimalField(
@@ -156,8 +156,10 @@ class MealEntrySerializer(serializers.ModelSerializer):
         allow_null=True,
         default=None,
     )
-    items = MealItemSerializer(many=True, read_only=True)
-    item_inputs = MealItemInputSerializer(many=True, write_only=True, source="items")
+    items = MealItemSerializer(many=True, read_only=True, source="meal_items")
+    item_inputs = MealItemInputSerializer(
+        many=True, write_only=True, source="meal_items"
+    )
 
     class Meta:
         model = MealEntry
@@ -179,7 +181,7 @@ class MealEntrySerializer(serializers.ModelSerializer):
         # Freshly written meals do not pass through the diary list queryset.
         if "items" in self.fields:
             prefetch_related_objects(
-                [instance], Prefetch("items", queryset=diary_items())
+                [instance], Prefetch("meal_items", queryset=diary_items())
             )
         return super().to_representation(instance)
 

@@ -84,10 +84,10 @@ class EstimationTransactionTests(TransactionTestCase):
             save_draft(owner, data, meal)
         meal.refresh_from_db()
         self.assertEqual(meal.title, "Reviewed toast")
-        self.assertEqual(meal.items.count(), 1)
+        self.assertEqual(meal.meal_items.count(), 1)
         saved = save_draft(other, data, meal)
         self.assertEqual(saved.title, "Changed toast")
-        self.assertEqual(saved.items.count(), 1)
+        self.assertEqual(saved.meal_items.count(), 1)
 
     def test_publication_and_proposal_roll_back_if_revision_fails(self):
         owner = get_user_model().objects.create_user(

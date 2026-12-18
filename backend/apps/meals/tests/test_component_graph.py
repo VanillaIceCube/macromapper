@@ -39,7 +39,7 @@ class ComponentGraphTests(TestCase):
             meal_entry=cls.meal,
             item_inputs=[{"food_item": cls.root, "servings": Decimal("1"), "order": 0}],
         )
-        cls.saved_item = cls.meal.items.select_related(
+        cls.saved_item = cls.meal.meal_items.select_related(
             "food_version_evidence__food_version"
         ).get()
 
@@ -60,6 +60,10 @@ class ComponentGraphTests(TestCase):
                         "title": name,
                         "provider": "Example",
                         "url": "https://example.com",
+                        "evidence": {
+                            "retrieved": True,
+                            "nutrients": {"calories": "100"},
+                        },
                         "accessed_on": date(2026, 10, 10),
                     }
                 ],
@@ -88,10 +92,10 @@ class ComponentGraphTests(TestCase):
                 food = self.make_graph(width=width, prefix=f"catalog-{width}")
                 version = (
                     FoodItemVersion.objects.select_related("food_item")
-                    .prefetch_related("observations__sources")
+                    .prefetch_related("evidence_records__sources")
                     .get(pk=food.current_version_id)
                 )
-                # Four nonempty component levels (components + observations + sources), then leaves.
+                # Four nonempty component levels (components + evidence records + sources), then leaves.
                 with self.assertNumQueries(13):
                     item = _catalog_food(version)
                 self.assertEqual(item["nutrients"]["calories"], str(1600 * width))
@@ -104,7 +108,7 @@ class ComponentGraphTests(TestCase):
                     self.assertEqual(branch["components"], [])
 
     def test_snapshot_and_nutrients_reuse_the_loaded_graph_without_queries(self):
-        version = FoodItemVersion.objects.prefetch_related("observations").get(
+        version = FoodItemVersion.objects.prefetch_related("evidence_records").get(
             pk=self.root.current_version_id
         )
         with self.assertNumQueries(13):
@@ -117,7 +121,7 @@ class ComponentGraphTests(TestCase):
                 nutrient_cache=nutrient_cache,
             )
         self.assertEqual(totals["calories"], Decimal("4800"))
-        snapshot = self.saved_item.component_snapshot
+        snapshot = self.saved_item.ingredient_snapshot
         self.assertEqual(len(snapshot), 3)
         self.assertEqual(snapshot[0]["nutrients"][0]["amount"], "800.0000")
 
@@ -138,16 +142,16 @@ class ComponentGraphTests(TestCase):
             or 'FROM "foods_nutritionsource"' in query["sql"]
         ]
         self.assertEqual(len(graph_queries), 9)
-        first, second = self.meal.items.all()
+        first, second = self.meal.meal_items.all()
         self.assertEqual(first.calories, Decimal("9600"))
         self.assertEqual(second.calories, Decimal("6400"))
-        self.assertEqual(len(first.component_snapshot), 3)
-        self.assertEqual(len(second.component_snapshot), 4)
+        self.assertEqual(len(first.ingredient_snapshot), 3)
+        self.assertEqual(len(second.ingredient_snapshot), 4)
 
     def test_catalog_matching_reuses_the_complete_graph(self):
         version = (
             FoodItemVersion.objects.select_related("food_item")
-            .prefetch_related("observations__sources")
+            .prefetch_related("evidence_records__sources")
             .get(pk=self.root.current_version_id)
         )
         component_map = build_component_map([version.pk])
@@ -180,19 +184,19 @@ class ComponentGraphTests(TestCase):
             with self.assertRaises(IntegrityError), transaction.atomic():
                 MealIngredient.objects.create(
                     meal_item=self.saved_item,
-                    ingredient=root.ingredient,
+                    food_version_evidence=root.food_version_evidence,
                     position=0,
                     parent=parent,
                     servings=1,
                 )
         with self.assertRaises(ProtectedError):
-            child.ingredient.delete()
+            child.food_version_evidence.delete()
         root.parent = child
         with self.assertRaisesMessage(ValidationError, "cycle"):
             root.full_clean()
         root.refresh_from_db()
-        second = self.meal.items.create(
-            food_version_evidence=root.ingredient, position=1, servings=1
+        second = self.meal.meal_items.create(
+            food_version_evidence=root.food_version_evidence, position=1, servings=1
         )
         child.meal_item = second
         with self.assertRaisesMessage(ValidationError, "parent in this meal item"):
@@ -209,7 +213,7 @@ class ComponentGraphTests(TestCase):
         component_map = build_component_map([self.root.current_version_id])
         root = (
             FoodItemVersion.objects.select_related("food_item")
-            .prefetch_related("observations__sources")
+            .prefetch_related("evidence_records__sources")
             .get(pk=self.root.current_version_id)
         )
         with self.assertNumQueries(0):

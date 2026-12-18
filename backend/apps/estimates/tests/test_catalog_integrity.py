@@ -89,7 +89,7 @@ class CatalogIntegrityTests(TestCase):
         verified = _shared_estimate_items(estimate(pizza()))[0]
         self.assertEqual(first["food_version_id"], verified["food_version_id"])
         version = FoodItemVersion.objects.get(pk=first["food_version_id"])
-        self.assertEqual(version.observations.count(), 2)
+        self.assertEqual(version.evidence_records.count(), 2)
         self.assertEqual(version.original_evidence.holistic_provenance, "ai_estimate")
         self.assertEqual(version.preferred_evidence.holistic_provenance, "ai_estimate")
         self.assertNotIn("confidence", version.preferred_evidence.nutrient_provenance)
@@ -100,7 +100,7 @@ class CatalogIntegrityTests(TestCase):
         self.assertEqual(verified["evidence"]["status"], "official_verified")
         replay = _shared_estimate_items(estimate(pizza()))[0]
         self.assertEqual(replay["evidence"], verified["evidence"])
-        self.assertEqual(version.observations.count(), 2)
+        self.assertEqual(version.evidence_records.count(), 2)
         again = pizza()
         again["confidence_score"] = "0.7"
         again["sources"][0]["evidence"]["retrieval_response_id"] = "different_request"
@@ -181,7 +181,7 @@ class CatalogIntegrityTests(TestCase):
                 {"food_item": version.food_item, "servings": Decimal("2"), "order": 0}
             ],
         )
-        saved = meal.items.get()
+        saved = meal.meal_items.get()
         self.assertEqual(saved.calories, Decimal("1420"))
         self.assertEqual(
             MealItemSerializer(saved).data["sources"][0]["evidence"]["nutrients"][
@@ -190,7 +190,7 @@ class CatalogIntegrityTests(TestCase):
             "710",
         )
         self.assertEqual(
-            saved.component_snapshot[0]["evidence"]["status"], "ai_estimate"
+            saved.ingredient_snapshot[0]["evidence"]["status"], "ai_estimate"
         )
 
     def test_source_product_brand_region_serving_and_unretrieved_mismatches(self):
@@ -233,7 +233,7 @@ class CatalogIntegrityTests(TestCase):
         item["sources"][0].pop("evidence")
         result = _shared_estimate_items(estimate(item))[0]
         self.assertEqual(result["provenance"], "ai_estimate")
-        self.assertTrue(result["sources"][0]["is_official"])
+        self.assertEqual(result["sources"], [])
 
     def test_user_edit_clears_verification_but_retains_immutable_lineage(self):
         version_item = _shared_estimate_items(estimate(pizza(components=True)))[0]

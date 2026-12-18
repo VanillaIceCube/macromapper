@@ -352,7 +352,7 @@ class FoodVisibilityMigrationTests(TransactionTestCase):
                 name="Bread", producer="Bakery", origin="branded", product_code="001"
             ),
         )
-        observation = bread.current_version.observations.get()
+        observation = bread.current_version.evidence_records.get()
         self.assertFalse(hasattr(bread.current_version, "derived_from"))
         self.assertFalse(hasattr(observation, "legacy_metadata"))
         self.assertFalse(observation.sources.exists())
@@ -367,7 +367,7 @@ class FoodVisibilityMigrationTests(TransactionTestCase):
         )
         self.assertEqual(saved.calories, 134)
         ingredient = saved.ingredients.get()
-        self.assertEqual(ingredient.ingredient_id, observation.pk)
+        self.assertEqual(ingredient.food_version_evidence_id, observation.pk)
         self.assertEqual(ingredient.servings, 2)
         self.assertEqual(ingredient.nutrient_overrides, {})
 

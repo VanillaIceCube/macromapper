@@ -440,6 +440,7 @@ class MealEstimateSourceSerializer(serializers.ModelSerializer):
 
 
 class MealProposalSerializer(MealEstimateSourceSerializer):
+    description = serializers.CharField(source="original_description", max_length=2000)
     name = serializers.CharField(source="title", max_length=120, required=False)
     items = ProposalItemsField(source="meal_items", required=False)
     entry_date = serializers.DateField()
@@ -494,9 +495,6 @@ class MealProposalSerializer(MealEstimateSourceSerializer):
             "created_at",
             "updated_at",
         )
-        extra_kwargs = {
-            "description": {"max_length": 2000, "required": True, "allow_blank": False},
-        }
 
     def validate_description(self, value):
         value = value.strip()

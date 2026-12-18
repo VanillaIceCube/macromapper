@@ -18,7 +18,7 @@ class AIBudget(models.Model):
         related_name="ai_budget",
     )
 
-    monthly_usd = models.DecimalField(
+    monthly_limit_usd = models.DecimalField(
         max_digits=8,
         decimal_places=2,
         default=Decimal("5.00"),
@@ -38,7 +38,7 @@ class AIBudget(models.Model):
             ("gpt-5.4-mini", "GPT-5.4 mini"),
         ],
     )
-    reasoning = models.CharField(
+    reasoning_effort = models.CharField(
         max_length=10,
         blank=True,
         choices=[
@@ -62,7 +62,8 @@ class AIBudget(models.Model):
                 name="one_shared_ai_budget",
             ),
             models.CheckConstraint(
-                condition=models.Q(monthly_usd__gte=0), name="nonnegative_ai_budget"
+                condition=models.Q(monthly_limit_usd__gte=0),
+                name="nonnegative_ai_budget",
             ),
         ]
 
@@ -72,19 +73,19 @@ class AIBudget(models.Model):
 
     @property
     def reasoning_error(self):
-        if self.reasoning == "none" and self.effective_model in {
+        if self.reasoning_effort == "none" and self.effective_model in {
             "gpt-6.2-sol",
             "gpt-6.3-astra",
         }:
             return "Sol and Astra require reasoning. Choose Model default or Low through Max."
-        if self.reasoning == "max" and self.effective_model == "gpt-5.4-mini":
+        if self.reasoning_effort == "max" and self.effective_model == "gpt-5.4-mini":
             return "GPT-5.4 mini supports up to Extra high. Choose a lower effort."
         return None
 
     def clean(self):
         super().clean()
         if error := self.reasoning_error:
-            raise ValidationError({"reasoning": error})
+            raise ValidationError({"reasoning_effort": error})
 
     def __str__(self):
         return str(self.user) if self.user_id else "Shared pool"
@@ -95,7 +96,7 @@ class AIUsage(models.Model):
 
     # Deleting a user or an override must never replenish a pool.
     account_id = models.PositiveBigIntegerField()
-    shared = models.BooleanField()
+    uses_shared_budget = models.BooleanField()
 
     operation = models.CharField(max_length=64)
     model = models.CharField(max_length=60)
@@ -104,7 +105,7 @@ class AIUsage(models.Model):
     cached_tokens = models.PositiveIntegerField(default=0)
     cache_write_tokens = models.PositiveIntegerField(default=0)
     output_tokens = models.PositiveIntegerField(default=0)
-    searches = models.PositiveIntegerField(default=0)
+    web_search_count = models.PositiveIntegerField(default=0)
     cost_nusd = models.PositiveBigIntegerField(null=True)
 
     started_at = models.DateTimeField(default=timezone.now)
@@ -112,7 +113,7 @@ class AIUsage(models.Model):
     class Meta:
         verbose_name_plural = "Monthly AI spending"
         indexes = [
-            models.Index(fields=["shared", "started_at"]),
+            models.Index(fields=["uses_shared_budget", "started_at"]),
             models.Index(fields=["account_id", "started_at"]),
         ]
 
@@ -142,7 +143,7 @@ class MealProposal(models.Model):
         editable=False,
     )
 
-    description = models.TextField(max_length=2000, blank=True)
+    original_description = models.TextField(max_length=2000, blank=True)
 
     estimation_method = models.CharField(max_length=16, choices=EstimationMethod)
     estimation_provider = models.CharField(max_length=80, blank=True)

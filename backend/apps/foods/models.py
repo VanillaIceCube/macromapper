@@ -6,7 +6,7 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.db.models import F, Q
 
-from .evidence import display_evidence
+from .evidence import display_evidence, has_retrieved_nutrition
 from .nutrients import nutrient_amount
 from .portions import clean_natural_servings
 
@@ -223,26 +223,26 @@ class FoodItemVersion(models.Model):
         ]
 
     @property
-    def display_observations(self):
-        if hasattr(self, "catalog_observations"):
-            return self.catalog_observations
-        return self.observations.all()
+    def display_evidence_records(self):
+        if hasattr(self, "catalog_evidence_records"):
+            return self.catalog_evidence_records
+        return self.evidence_records.all()
 
     @property
     def preferred_evidence(self):
         """The strongest observation, kept distinct from original attribution."""
-        return next(row for row in self.display_observations if row.is_preferred)
+        return next(row for row in self.display_evidence_records if row.is_preferred)
 
     @property
     def original_evidence(self):
-        return next(row for row in self.display_observations if row.is_original)
+        return next(row for row in self.display_evidence_records if row.is_original)
 
     def evidence_for(self, snapshot):
         """Use the draft's own observation, always scoped to this version."""
         if not snapshot:
             return self.preferred_evidence
         observation_id = snapshot.get("observation_id")
-        for row in self.observations.all():
+        for row in self.evidence_records.all():
             if row.pk == observation_id:
                 return row
             # Older drafts lack an ID. Match their exact coverage, including region.
@@ -256,7 +256,7 @@ class FoodItemVersion(models.Model):
         citations = {
             source.url: source for source in self.preferred_evidence.sources.all()
         }
-        for row in self.display_observations:
+        for row in self.display_evidence_records:
             if not row.is_preferred:
                 for source in row.sources.all():
                     citations.setdefault(source.url, source)
@@ -372,7 +372,7 @@ class FoodVersionEvidence(models.Model):
         USER_ENTERED = "user_entered", "User entered"
 
     food_version = models.ForeignKey(
-        FoodItemVersion, on_delete=models.CASCADE, related_name="observations"
+        FoodItemVersion, on_delete=models.CASCADE, related_name="evidence_records"
     )
     signature = models.CharField(max_length=64, editable=False)
 
@@ -461,7 +461,7 @@ class FoodVersionEvidence(models.Model):
             queryset=cls.objects.filter(
                 Q(is_preferred=True) | Q(is_original=True) | Q(pk__in=first_citations)
             ).prefetch_related("sources"),
-            to_attr="catalog_observations",
+            to_attr="catalog_evidence_records",
         )
 
     def quality(self, source_count):
@@ -506,7 +506,7 @@ class NutritionSource(models.Model):
     publisher = models.CharField(max_length=160, blank=True)
     url = models.URLField(max_length=500)
 
-    retrieved_facts = models.JSONField(default=dict, blank=True)
+    retrieved_facts = models.JSONField()
     is_official = models.BooleanField(null=True, blank=True, default=None)
 
     accessed_on = models.DateField(null=True, blank=True)
@@ -519,6 +519,15 @@ class NutritionSource(models.Model):
                 name="unique_source_url_per_evidence",
             ),
         ]
+
+    def clean(self):
+        super().clean()
+        if not has_retrieved_nutrition(self.retrieved_facts):
+            raise ValidationError(
+                {
+                    "retrieved_facts": "Include at least one nutrient retrieved from this source."
+                }
+            )
 
     def __str__(self):
         return self.title

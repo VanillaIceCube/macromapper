@@ -354,7 +354,7 @@ class MealDraftTests(MealEntryFixtures, APITestCase):
         self.assertTrue(saved_items[1].is_user_modified)
         self.assertEqual(saved_items[1].food_version_id, composite_version_id)
         self.assertEqual(
-            Decimal(saved_items[1].component_snapshot[0]["servings"]), Decimal("3")
+            Decimal(saved_items[1].ingredient_snapshot[0]["servings"]), Decimal("3")
         )
         self.assertEqual(
             composite.current_version.ingredients.get(position=0).servings, Decimal("1")

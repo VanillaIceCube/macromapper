@@ -26,10 +26,19 @@ def usable_nutrition(nutrients):
     return False
 
 
+def has_retrieved_nutrition(facts):
+    return (
+        isinstance(facts, dict)
+        and facts.get("retrieved") is True
+        and isinstance(facts.get("nutrients"), dict)
+        and usable_nutrition(facts["nutrients"])
+    )
+
+
 def source_matches(item, source):
     evidence = source.get("evidence") or {}
     return bool(
-        evidence.get("retrieved") is True
+        has_retrieved_nutrition(evidence)
         and normalized(evidence.get("product_name")) == normalized(item.get("name"))
         and normalized(evidence.get("brand")) == normalized(item.get("producer"))
         and evidence.get("region")
@@ -138,7 +147,7 @@ def nutrient_provenance(evidence, confidence_score):
     confidence = facts.pop("confidence")
     if confidence.get("combined") != confidence.get("model"):
         facts["combined_confidence"] = confidence.get("combined")
-    # Earlier or external observations can include independent confidence
+    # Earlier or external evidence records can include independent confidence
     # values. Keep them intact when we cannot reconstruct them exactly.
     if observation_evidence(facts, confidence_score) != evidence:
         return evidence

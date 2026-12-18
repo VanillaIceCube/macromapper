@@ -116,8 +116,8 @@ class MealEntryAdmin(admin.ModelAdmin):
         "notes",
         "owner__username",
         "owner__email",
-        "items__food_version_evidence__food_version__food_item__name",
-        "items__food_version_evidence__food_version__food_item__producer",
+        "meal_items__food_version_evidence__food_version__food_item__name",
+        "meal_items__food_version_evidence__food_version__food_item__producer",
     )
     autocomplete_fields = ("owner",)
     date_hierarchy = "entry_date"
@@ -146,11 +146,11 @@ class MealEntryAdmin(admin.ModelAdmin):
             .get_queryset(request)
             .select_related("owner")
             .annotate(
-                _admin_item_count=Count("items", distinct=True),
-                _admin_calorie_total=Sum("items__calories"),
-                _admin_protein_total=Sum("items__protein"),
-                _admin_carbohydrate_total=Sum("items__carbohydrates"),
-                _admin_fat_total=Sum("items__fat"),
+                _admin_item_count=Count("meal_items", distinct=True),
+                _admin_calorie_total=Sum("meal_items__calories"),
+                _admin_protein_total=Sum("meal_items__protein"),
+                _admin_carbohydrate_total=Sum("meal_items__carbohydrates"),
+                _admin_fat_total=Sum("meal_items__fat"),
             )
         )
 
@@ -273,7 +273,7 @@ class MealItemAdmin(MealItemDisplay, admin.ModelAdmin):
 
     @admin.display(description="Components")
     def component_details(self, obj):
-        components = diary_items().get(pk=obj.pk).component_snapshot
+        components = diary_items().get(pk=obj.pk).ingredient_snapshot
         if not components:
             return "None"
         return format_html("<pre>{}</pre>", json.dumps(components, indent=2))

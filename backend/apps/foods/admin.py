@@ -147,7 +147,7 @@ class FoodItemAdmin(admin.ModelAdmin):
             .annotate(
                 _admin_version_count=Count("versions", distinct=True),
                 _admin_meal_log_count=Count(
-                    "versions__observations__meal_items", distinct=True
+                    "versions__evidence_records__meal_items", distinct=True
                 ),
             )
         )
@@ -331,9 +331,11 @@ class FoodItemVersionAdmin(ImmutableAdminMixin, admin.ModelAdmin):
             super()
             .get_queryset(request)
             .select_related("food_item", "created_by")
-            .prefetch_related("observations")
+            .prefetch_related("evidence_records")
             .annotate(
-                _admin_source_count=Count("observations__sources__url", distinct=True),
+                _admin_source_count=Count(
+                    "evidence_records__sources__url", distinct=True
+                ),
                 _admin_ingredient_count=Count("ingredients", distinct=True),
             )
         )

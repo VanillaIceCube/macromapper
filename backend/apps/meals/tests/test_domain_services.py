@@ -18,7 +18,7 @@ class MealDomainServiceTests(MealEntryFixtures, TestCase):
         return {
             "entry_date": date(2026, 11, 15),
             "title": "Lunch",
-            "items": [{"food_item": food, "servings": Decimal("1"), "order": 0}],
+            "meal_items": [{"food_item": food, "servings": Decimal("1"), "order": 0}],
         }
 
     def test_direct_create_rejects_foreign_private_food_without_writes(self):
@@ -28,7 +28,7 @@ class MealDomainServiceTests(MealEntryFixtures, TestCase):
 
     def test_direct_update_and_delete_require_current_owner(self):
         meal = services.create_meal(self.owner, self.inputs(self.apple))
-        self.assertEqual(meal.items.get().food_version.food_item_id, self.apple.pk)
+        self.assertEqual(meal.meal_items.get().food_version.food_item_id, self.apple.pk)
         for operation, args in (
             (services.update_meal, ({"title": "Foreign"},)),
             (services.delete_meal, ()),
@@ -37,7 +37,7 @@ class MealDomainServiceTests(MealEntryFixtures, TestCase):
                 operation(self.other_user, meal, *args)
         meal.refresh_from_db()
         self.assertEqual(meal.title, "Lunch")
-        self.assertEqual(meal.items.count(), 1)
+        self.assertEqual(meal.meal_items.count(), 1)
 
 
 class DomainServiceDependencyTests(SimpleTestCase):

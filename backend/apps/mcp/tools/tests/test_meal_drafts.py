@@ -14,7 +14,7 @@ from apps.foods.services import create_food_item
 from apps.meals.models import MealEntry, MealItem
 from apps.meals.serializers import MealEntrySerializer
 
-from .. import results, services
+from .. import queries, results, services
 from ..models import Execution
 from .helpers import MealToolFixtures, definition
 
@@ -46,7 +46,7 @@ class MCPMealDraftTests(MealToolFixtures, TestCase):
                 self.assertTrue(outcome["applied"])
                 self.assertTrue(outcome["result"]["truncated"])
                 saved = MealEntry.objects.get(pk=outcome["result"]["data"]["id"])
-                self.assertEqual(saved.items.count(), 5)
+                self.assertEqual(saved.meal_items.count(), 5)
                 self.assertEqual(MealEntry.objects.count(), before + (meal is None))
                 results.json_value(outcome, maximum=65536)
                 with self.assertRaises(ValidationError):
@@ -141,7 +141,7 @@ class MCPMealDraftTests(MealToolFixtures, TestCase):
 
     def test_real_business_failure_rolls_back_meal_items_and_receipt(self):
         meal = self.make_meal()
-        before_items = list(meal.items.values_list("pk", flat=True))
+        before_items = list(meal.meal_items.values_list("pk", flat=True))
         pending = self.request(
             "meal.update",
             meal.pk,
@@ -152,7 +152,7 @@ class MCPMealDraftTests(MealToolFixtures, TestCase):
         )
 
         def fail_after_delete(*, meal_entry, item_inputs):
-            meal_entry.items.all().delete()
+            meal_entry.meal_items.all().delete()
             raise DjangoValidationError("Synthetic business failure")
 
         with patch("apps.meals.services.replace_meal_items", fail_after_delete):
@@ -160,7 +160,9 @@ class MCPMealDraftTests(MealToolFixtures, TestCase):
                 self.execute(pending)
         meal.refresh_from_db()
         self.assertEqual(meal.title, "Lunch")
-        self.assertEqual(list(meal.items.values_list("pk", flat=True)), before_items)
+        self.assertEqual(
+            list(meal.meal_items.values_list("pk", flat=True)), before_items
+        )
         self.assertEqual(
             Execution.objects.get(pk=pending["request_id"]).state,
             Execution.State.APPROVED,
@@ -243,9 +245,20 @@ class MCPMealDraftTests(MealToolFixtures, TestCase):
         payload["item_inputs"][0]["food_item_id"] = self.composite().pk
         result = self.execute(self.request(payload=payload))
         meal = MealEntry.objects.get(pk=result["result"]["data"]["id"])
+        snapshot = queries.snapshot(
+            "meal.update", meal, meal.owner, {}, [], details=True
+        )
+        self.assertEqual(
+            snapshot["ingredients"][0]["ingredient_id"],
+            meal.meal_items.get()
+            .ingredients.order_by("pk")
+            .first()
+            .food_version_evidence_id,
+        )
+        self.assertNotIn("food_version_evidence_id", snapshot["ingredients"][0])
         request = self.request("meal.update", meal.pk, {"name": "Approved title"})
         arguments = self.prepare_approved(request)
-        meal.items.get().ingredients.filter(position=0).update(servings=2)
+        meal.meal_items.get().ingredients.filter(position=0).update(servings=2)
         self.assertEqual(
             services.confirm_change(self.raw, *arguments)["status"], "cancelled"
         )

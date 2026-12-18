@@ -41,7 +41,7 @@ class ConsumedRecipeFractionTests(TestCase):
     def setUp(self):
         self.proposal = start_proposal(
             owner=self.owner,
-            description="Chilaquiles. I had 75% of that, plus chicken and yogurt.",
+            original_description="Chilaquiles. I had 75% of that, plus chicken and yogurt.",
             entry_date=date(2026, 11, 11),
             title="Chilaquiles with chicken and yogurt",
             meal_items=normalize_items(
@@ -90,7 +90,7 @@ class ConsumedRecipeFractionTests(TestCase):
                 self.assertEqual(Decimal(yogurt["servings"]), Decimal("1"))
         meal = accept_reviewed_proposal(self.owner, self.proposal)
         self.assertEqual(
-            sum(item.calories for item in meal.items.all()), Decimal("675")
+            sum(item.calories for item in meal.meal_items.all()), Decimal("675")
         )
         self.recipe.refresh_from_db()
         self.assertEqual(self.recipe.current_version.ingredients.count(), 3)
@@ -162,19 +162,19 @@ class ConsumedRecipeFractionTests(TestCase):
             )
 
         meal = accept_reviewed_proposal(self.owner, self.proposal)
-        self.assertEqual(meal.items.count(), 3)
+        self.assertEqual(meal.meal_items.count(), 3)
         self.assertEqual(
-            sum(item.calories for item in meal.items.all()), Decimal("875")
+            sum(item.calories for item in meal.meal_items.all()), Decimal("875")
         )
-        saved_recipe = meal.items.get(position=0)
+        saved_recipe = meal.meal_items.get(position=0)
         self.assertEqual(saved_recipe.calories, Decimal("375"))
         saved_yogurt = next(
             child
-            for child in saved_recipe.component_snapshot
+            for child in saved_recipe.ingredient_snapshot
             if child["food_item_id"] == self.yogurt.pk
         )
         self.assertEqual(Decimal(saved_yogurt["servings"]), Decimal("1"))
-        self.assertEqual(meal.items.get(position=2).calories, Decimal("300"))
+        self.assertEqual(meal.meal_items.get(position=2).calories, Decimal("300"))
         self.assertEqual(list(FoodItem.objects.order_by("pk").values()), catalog_before)
         self.assertEqual(
             list(FoodItemVersion.objects.order_by("pk").values()), versions_before

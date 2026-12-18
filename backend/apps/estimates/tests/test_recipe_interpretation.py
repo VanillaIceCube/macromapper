@@ -108,7 +108,7 @@ class InitialRecipeInterpretationTests(TestCase):
                     )
                 meal = accept_reviewed_proposal(self.owner, proposal)
                 self.assertEqual(
-                    sum(item.calories for item in meal.items.all()),
+                    sum(item.calories for item in meal.meal_items.all()),
                     Decimal("400") * Decimal(str(fraction)) + Decimal("300"),
                 )
                 self.assertEqual(
@@ -257,7 +257,7 @@ class InitialRecipeInterpretationTests(TestCase):
         ProposalItemsField().run_validation(proposal.meal_items)
         meal = accept_reviewed_proposal(self.owner, proposal)
         self.assertEqual(
-            sum(item.calories for item in meal.items.all()), Decimal("250")
+            sum(item.calories for item in meal.meal_items.all()), Decimal("250")
         )
 
     def test_extracted_intents_combine_equivalent_sizes_without_losing_other_sizes(
@@ -308,5 +308,5 @@ class InitialRecipeInterpretationTests(TestCase):
         ProposalItemsField().run_validation(proposal.meal_items)
         meal = accept_reviewed_proposal(self.owner, proposal)
         self.assertEqual(
-            sum(item.calories for item in meal.items.all()), Decimal("500")
+            sum(item.calories for item in meal.meal_items.all()), Decimal("500")
         )

@@ -181,7 +181,7 @@ class CanonicalIdentityTests(CanonicalIdentityFixtures, TestCase):
             notes="",
             items=[base, changed],
         )
-        standard, edited = meal.items.all()
+        standard, edited = meal.meal_items.all()
         self.assertEqual(standard.food_version_id, original.pk)
         self.assertEqual(edited.food_version_id, original.pk)
         self.assertFalse(standard.is_user_modified)
@@ -190,7 +190,7 @@ class CanonicalIdentityTests(CanonicalIdentityFixtures, TestCase):
         self.assertEqual(edited.calories, Decimal("620"))
         self.assertEqual(FoodItem.objects.count(), 1)
         self.assertEqual(food.versions.count(), 1)
-        self.assertEqual(original.observations.count(), 1)
+        self.assertEqual(original.evidence_records.count(), 1)
 
     def test_normalized_serving_definitions_reuse_the_same_shared_version(self):
         from ..serializers import FoodDefinitionInputSerializer

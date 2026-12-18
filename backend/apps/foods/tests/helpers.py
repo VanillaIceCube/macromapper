@@ -50,7 +50,12 @@ def definition(
 
 
 def source(url="https://www.mcdonalds.com/us/en-us/product/hash-browns.html"):
-    return {"title": "Product information", "provider": "McDonald's", "url": url}
+    return {
+        "title": "Product information",
+        "provider": "McDonald's",
+        "url": url,
+        "evidence": {"retrieved": True, "nutrients": {"calories": "140"}},
+    }
 
 
 class FoodModelFixtures:
@@ -88,6 +93,10 @@ class FoodApiFixtures:
                         "title": "Official apple data",
                         "provider": "Example source",
                         "url": "https://example.com/apple",
+                        "evidence": {
+                            "retrieved": True,
+                            "nutrients": {"calories": "95"},
+                        },
                     }
                 ],
             },

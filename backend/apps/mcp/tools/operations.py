@@ -699,7 +699,7 @@ def invoke_paid(
         )
     elif action == "proposal.follow_up":
         computed = get_estimation_provider(token.user).follow_up(
-            original_description=target.description,
+            original_description=target.original_description,
             meal_name=serializer.validated_data["name"],
             items=serializer.validated_data["items"],
             follow_up=serializer.validated_data["follow_up"],

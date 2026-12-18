@@ -14,6 +14,61 @@ class ProposalMigrationTests(TransactionTestCase):
         executor.migrate(targets)
         return executor.loader.project_state(targets).apps
 
+    def test_budget_usage_and_original_description_survive_field_renames(self):
+        before = [("estimates", "0011_current_revision")]
+        after = [("estimates", "0012_align_model_fields")]
+        self.addCleanup(
+            self.migrate, MigrationExecutor(connection).loader.graph.leaf_nodes()
+        )
+        old = self.migrate(before)
+        owner = old.get_model("authentication", "User").objects.create(
+            username="budget-owner"
+        )
+        budget = old.get_model("estimates", "AIBudget").objects.create(
+            user=owner, monthly_usd=17, reasoning="low"
+        )
+        usage = old.get_model("estimates", "AIUsage").objects.create(
+            account_id=owner.pk,
+            operation="test",
+            model="test",
+            shared=False,
+            searches=3,
+        )
+        proposal = old.get_model("estimates", "MealProposal").objects.create(
+            owner=owner, description="Toast and tea", estimation_method="ai"
+        )
+
+        def check(apps, limit, effort, shared, searches, description):
+            def values(model, pk, *fields):
+                return (
+                    apps.get_model("estimates", model)
+                    .objects.values_list(*fields)
+                    .get(pk=pk)
+                )
+
+            self.assertEqual(values("AIBudget", budget.pk, limit, effort), (17, "low"))
+            self.assertEqual(values("AIUsage", usage.pk, shared, searches), (False, 3))
+            self.assertEqual(
+                values("MealProposal", proposal.pk, description), ("Toast and tea",)
+            )
+
+        check(
+            self.migrate(after),
+            "monthly_limit_usd",
+            "reasoning_effort",
+            "uses_shared_budget",
+            "web_search_count",
+            "original_description",
+        )
+        check(
+            self.migrate(before),
+            "monthly_usd",
+            "reasoning",
+            "shared",
+            "searches",
+            "description",
+        )
+
     def test_titles_and_acceptance_round_trip_without_guessing_revision_dates(self):
         before = [
             ("estimates", "0007_ai_spending"),

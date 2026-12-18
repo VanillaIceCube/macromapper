@@ -51,7 +51,7 @@ class SpendingLimit(APIException):
 
 def allowance_message(policy, now):
     shared = policy.user_id is None
-    if not policy.monthly_usd:
+    if not policy.monthly_limit_usd:
         scope = "the community" if shared else "your account"
         return f"AI estimates are paused for {scope}. You can still log meals manually."
 
@@ -116,11 +116,11 @@ class Balance(NamedTuple):
 
     @property
     def remaining(self):
-        return max(0, int(self.policy.monthly_usd * USD) - self.spent)
+        return max(0, int(self.policy.monthly_limit_usd * USD) - self.spent)
 
     @property
     def status(self):
-        if not self.policy.monthly_usd:
+        if not self.policy.monthly_limit_usd:
             return "Paused"
         if not self.remaining:
             return "Exhausted"
@@ -132,7 +132,7 @@ class Balance(NamedTuple):
 
 
 def budget_balance(policy, when):
-    usage = monthly_usage(when).filter(shared=policy.user_id is None)
+    usage = monthly_usage(when).filter(uses_shared_budget=policy.user_id is None)
     if policy.user_id is not None:
         usage = usage.filter(account_id=policy.user_id)
     spent = usage.aggregate(total=Sum("cost_nusd", default=0))["total"]
@@ -151,11 +151,11 @@ def start_request(actor, request):
     if model not in PRICES:
         raise SpendingLimit("AI pricing is unavailable. Log the meal manually.")
     request.update(model=model, service_tier="default")
-    if policy.reasoning:
-        request["reasoning"] = {"effort": policy.reasoning}
+    if policy.reasoning_effort:
+        request["reasoning"] = {"effort": policy.reasoning_effort}
     return AIUsage.objects.create(
         account_id=actor.pk,
-        shared=policy.user_id is None,
+        uses_shared_budget=policy.user_id is None,
         started_at=now,
         model=model,
         operation=request["text_format"].__name__,
@@ -192,5 +192,5 @@ def settle(entry, response):
         cached_tokens=cached,
         cache_write_tokens=written,
         output_tokens=usage.output_tokens,
-        searches=searches,
+        web_search_count=searches,
     )

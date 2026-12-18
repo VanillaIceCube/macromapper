@@ -104,7 +104,7 @@ def _prepare_ingredients(
             raise APIValidationError({"items": "This ingredient is not available."})
         row = MealIngredient(
             meal_item=item,
-            ingredient=child.evidence_for(selected.get("evidence")),
+            food_version_evidence=child.evidence_for(selected.get("evidence")),
             parent=parent,
             position=position,
             portion_key=key,
@@ -138,7 +138,7 @@ def replace_meal_items(*, meal_entry, item_inputs):
         version.pk: version
         for version in FoodItemVersion.objects.filter(pk__in=requested_version_ids)
         .select_related("food_item")
-        .prefetch_related("observations")
+        .prefetch_related("evidence_records")
     }
     current_versions = {
         version.food_item_id: version
@@ -147,7 +147,7 @@ def replace_meal_items(*, meal_entry, item_inputs):
             current_for_food_item__isnull=False,
         )
         .select_related("food_item")
-        .prefetch_related("observations")
+        .prefetch_related("evidence_records")
     }
     # A quantity-only PATCH references a saved version and omits the full draft.
     # Preserve that portion's adjustments and the evidence originally used.
@@ -160,10 +160,10 @@ def replace_meal_items(*, meal_entry, item_inputs):
     if retained:
         previous = {
             (row.position, row.food_version_id): row
-            for row in meal_entry.items.select_related("food_version_evidence")
+            for row in meal_entry.meal_items.select_related("food_version_evidence")
             if (row.position, row.food_version_id) in retained
         }
-    meal_entry.items.exclude(pk__in=[row.pk for row in previous.values()]).delete()
+    meal_entry.meal_items.exclude(pk__in=[row.pk for row in previous.values()]).delete()
     component_map = build_component_map(
         [
             version.pk
@@ -222,7 +222,7 @@ def replace_meal_items(*, meal_entry, item_inputs):
 
 
 def daily_totals(meals):
-    items = [item for meal in meals for item in meal.items.all()]
+    items = [item for meal in meals for item in meal.meal_items.all()]
     return [
         {
             "key": key,
@@ -253,8 +253,8 @@ def diary_items():
         Prefetch(
             "ingredients",
             queryset=MealIngredient.objects.select_related(
-                "ingredient__food_version__food_item"
-            ).prefetch_related("ingredient__sources"),
+                "food_version_evidence__food_version__food_item"
+            ).prefetch_related("food_version_evidence__sources"),
         ),
     )
 
@@ -265,7 +265,7 @@ def meals_for(actor, query=None):
         MealEntry.objects.filter(owner=actor)
         .prefetch_related(
             Prefetch(
-                "items",
+                "meal_items",
                 queryset=diary_items(),
             )
         )
@@ -290,7 +290,7 @@ def require_meal_owner(actor, meal):
 @transaction.atomic
 def create_meal(actor, data):
     data = validate_meal_data(actor, dict(data), partial=False)
-    item_inputs = data.pop("items")
+    item_inputs = data.pop("meal_items")
     meal = MealEntry.objects.create(owner=actor, **data)
     if not meal.title:
         meal.title = default_meal_title(meal)
@@ -304,7 +304,7 @@ def update_meal(actor, meal, data):
     meal = MealEntry.objects.select_for_update().get(pk=meal.pk)
     require_meal_owner(actor, meal)
     data = validate_meal_data(actor, dict(data), meal)
-    item_inputs = data.pop("items", None)
+    item_inputs = data.pop("meal_items", None)
     for field, value in data.items():
         setattr(meal, field, value)
     meal.save()
@@ -326,7 +326,7 @@ def validate_meal_data(actor, attrs, instance=None, *, partial=True):
         raise APIValidationError({"name": "This field may not be blank."})
     attrs["title"] = title
 
-    item_inputs = attrs.get("items")
+    item_inputs = attrs.get("meal_items")
     if item_inputs is None:
         if instance is None or not partial:
             raise APIValidationError({"item_inputs": "Meal items are required."})
@@ -336,7 +336,7 @@ def validate_meal_data(actor, attrs, instance=None, *, partial=True):
     existing_versions = set()
     if instance is not None:
         existing_versions = set(
-            instance.items.values_list(
+            instance.meal_items.values_list(
                 "food_version_evidence__food_version__food_item_id",
                 "food_version_evidence__food_version_id",
             )

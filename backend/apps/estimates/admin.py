@@ -21,7 +21,7 @@ class AIBudgetAdmin(admin.ModelAdmin):
     ordering = ("user__username",)
     list_select_related = ("user",)
     actions = None
-    fields = ("user", "monthly_usd", "model", "reasoning")
+    fields = ("user", "monthly_limit_usd", "model", "reasoning_effort")
 
     def get_fields(self, request, obj=None):
         return ("budget", *self.fields[1:]) if obj else self.fields
@@ -53,7 +53,7 @@ class AIBudgetAdmin(admin.ModelAdmin):
     def get_list_display(self, request):
         rows = (
             spending.monthly_usage(timezone.now())
-            .values(owner=Case(When(shared=False, then=F("account_id"))))
+            .values(owner=Case(When(uses_shared_budget=False, then=F("account_id"))))
             .annotate(spent=Sum("cost_nusd", default=0))
         )
         amounts = {row["owner"]: row["spent"] for row in rows}
@@ -69,10 +69,10 @@ class AIBudgetAdmin(admin.ModelAdmin):
         return (
             "budget",
             spent,
-            "monthly_usd",
+            "monthly_limit_usd",
             status,
             "effective_model",
-            "reasoning",
+            "reasoning_effort",
         )
 
 
@@ -115,7 +115,7 @@ class AIUsageAdmin(admin.ModelAdmin):
     def changelist_view(self, request, extra_context=None):
         month = UsageMonth.selected(request)
         totals = spending.monthly_usage(month).aggregate(
-            shared=Sum("cost_nusd", filter=Q(shared=True)),
+            shared=Sum("cost_nusd", filter=Q(uses_shared_budget=True)),
             total=Sum("cost_nusd"),
         )
         return super().changelist_view(
@@ -136,10 +136,12 @@ class AIUsageAdmin(admin.ModelAdmin):
                 position=Window(RowNumber(), partition_by="account_id", order_by="pk"),
                 username=spending.usage_username(),
                 pool=Window(
-                    Sum("cost_nusd", filter=Q(shared=True)), partition_by="account_id"
+                    Sum("cost_nusd", filter=Q(uses_shared_budget=True)),
+                    partition_by="account_id",
                 ),
                 individual=Window(
-                    Sum("cost_nusd", filter=Q(shared=False)), partition_by="account_id"
+                    Sum("cost_nusd", filter=Q(uses_shared_budget=False)),
+                    partition_by="account_id",
                 ),
                 unconfirmed_count=Window(
                     Count("pk", filter=Q(cost_nusd=None)),
@@ -238,11 +240,11 @@ class MealProposalAdmin(admin.ModelAdmin):
         "estimation_method",
         "current_revision__entry_date",
     )
-    search_fields = ("current_revision__title", "description", "owner__email")
+    search_fields = ("current_revision__title", "original_description", "owner__email")
     readonly_fields = (
         "owner",
         "current_revision",
-        "description",
+        "original_description",
         "entry_date",
         "title",
         "notes",

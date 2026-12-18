@@ -37,7 +37,7 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
     @override_settings(OPENAI_API_KEY="test")
     def test_paused_individual_limit_stops_mcp_before_inference(self):
         AIBudget.objects.get_or_create(user=None)
-        AIBudget.objects.create(user=self.user, monthly_usd=0)
+        AIBudget.objects.create(user=self.user, monthly_limit_usd=0)
         request = self.request(
             "proposal.estimate",
             payload={"description": "unfamiliar recipe", "entry_date": "2026-10-30"},
@@ -134,7 +134,7 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
             self.assertIn("review/edit/accept", partial["data"]["detail"])
         other_proposal = start_proposal(
             owner=self.other,
-            description="Other private meal",
+            original_description="Other private meal",
             entry_date=date(2026, 10, 31),
             title="Private",
             estimation_method="catalog",
@@ -186,7 +186,7 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
         meal = MealEntry.objects.get(pk=saved["result"]["data"]["id"])
         self.assertEqual(MealEntry.objects.count(), 1)
         self.assertEqual(
-            [str(item.servings) for item in meal.items.all()],
+            [str(item.servings) for item in meal.meal_items.all()],
             ["0.7000", "1.0000"],
         )
         self.assertEqual(

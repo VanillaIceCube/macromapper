@@ -26,7 +26,7 @@ class NaturalServingSelectionTests(NaturalServingFixtures, TestCase):
             owner=self.user,
             entry_date=date(2026, 11, 11),
             title="Apples",
-            description="Two small red apples",
+            original_description="Two small red apples",
             meal_items=[
                 _catalog_food(self.apple.current_version, servings="2", key="apple")
             ],
@@ -55,7 +55,7 @@ class NaturalServingSelectionTests(NaturalServingFixtures, TestCase):
         )
         self.assertFalse(reviewed[0]["is_user_modified"])
         meal = accept_reviewed_proposal(self.user, proposal)
-        self.assertEqual(meal.items.get().calories, 240)
+        self.assertEqual(meal.meal_items.get().calories, 240)
         self.assertEqual(FoodItem.objects.filter(visibility="private").count(), 0)
         client = APIClient()
         client.force_authenticate(self.user)
@@ -131,7 +131,7 @@ class NaturalServingSelectionTests(NaturalServingFixtures, TestCase):
             owner=self.user,
             entry_date=date(2026, 11, 11),
             title="Apples",
-            description="Two small red apples",
+            original_description="Two small red apples",
             meal_items=[small_apples],
         )
         original_small = deepcopy(small_apples)
@@ -176,13 +176,13 @@ class NaturalServingSelectionTests(NaturalServingFixtures, TestCase):
             Decimal("225"),
         )
         meal = accept_reviewed_proposal(self.user, proposal)
-        self.assertEqual(meal.items.count(), 2)
+        self.assertEqual(meal.meal_items.count(), 2)
         self.assertEqual(
-            sum(item.calories for item in meal.items.all()), Decimal("280")
+            sum(item.calories for item in meal.meal_items.all()), Decimal("280")
         )
-        self.assertEqual(meal.items.get(position=0).calories, Decimal("160"))
-        self.assertEqual(meal.items.get(position=1).calories, Decimal("120"))
-        self.assertEqual(meal.items.get(position=1).portion_key, "size:large")
+        self.assertEqual(meal.meal_items.get(position=0).calories, Decimal("160"))
+        self.assertEqual(meal.meal_items.get(position=1).calories, Decimal("120"))
+        self.assertEqual(meal.meal_items.get(position=1).portion_key, "size:large")
         self.assertEqual(self.apple.versions.count(), 1)
         self.assertEqual(FoodItem.objects.filter(visibility="private").count(), 0)
 
@@ -192,7 +192,7 @@ class NaturalServingSelectionTests(NaturalServingFixtures, TestCase):
             owner=self.user,
             entry_date=date(2026, 11, 11),
             title="Apples",
-            description="Two small apples",
+            original_description="Two small apples",
             meal_items=[
                 _catalog_food(self.apple.current_version, servings="2", key="small")
             ],
@@ -249,15 +249,15 @@ class NaturalServingSelectionTests(NaturalServingFixtures, TestCase):
         )
         meal = accept_reviewed_proposal(self.user, proposal)
         self.assertEqual(
-            sum(item.calories for item in meal.items.all()), Decimal("280")
+            sum(item.calories for item in meal.meal_items.all()), Decimal("280")
         )
         self.assertEqual(
             sum(
                 item.servings * item.food_version.serving_weight_grams
-                for item in meal.items.all()
+                for item in meal.meal_items.all()
             ),
             Decimal("525"),
         )
-        self.assertEqual(meal.items.get(position=1).portion_key, "size:large")
+        self.assertEqual(meal.meal_items.get(position=1).portion_key, "size:large")
         self.assertEqual(self.apple.versions.count(), 1)
         self.assertEqual(FoodItem.objects.filter(visibility="private").count(), 0)

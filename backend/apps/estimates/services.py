@@ -24,6 +24,7 @@ from apps.foods.evidence import (
     adjusted_evidence,
     display_evidence,
     estimate_evidence,
+    has_retrieved_nutrition,
     source_data,
     usable_nutrition,
 )
@@ -490,7 +491,7 @@ def _visible_catalog_foods(user):
         .filter(current_version__isnull=False)
         .select_related("current_version")
         .prefetch_related(
-            FoodVersionEvidence.for_catalog("current_version__observations")
+            FoodVersionEvidence.for_catalog("current_version__evidence_records")
         )
     )
 
@@ -1290,7 +1291,11 @@ def _published_provider_item(item, *, depth=0):
         "provenance": FoodVersionEvidence.Provenance.AI_ESTIMATE,
         "confidence_score": confidence,
         "nutrients": safe_nutrients,
-        "sources": safe_sources,
+        "sources": [
+            source
+            for source in safe_sources
+            if has_retrieved_nutrition(source["evidence"])
+        ],
         "components": [
             _published_provider_item(component, depth=depth + 1)
             for component in components
@@ -1483,7 +1488,7 @@ def create_proposal(
                 before_apply()
             proposal = start_proposal(
                 owner=owner,
-                description=description,
+                original_description=description,
                 entry_date=entry_date,
                 title=(
                     intent_title
@@ -1528,7 +1533,7 @@ def create_proposal(
         ]
         proposal = start_proposal(
             owner=owner,
-            description=description,
+            original_description=description,
             entry_date=entry_date,
             title=intent_title or _brief_generated_meal_title(estimate["name"]),
             estimation_method=MealProposal.EstimationMethod.AI,
@@ -2014,7 +2019,7 @@ def _visible_catalog_versions_map(*, owner, pairs, allowed_version_ids=()):
     versions = (
         _visible_versions(owner, allowed_version_ids)
         .filter(query)
-        .prefetch_related("observations__sources")
+        .prefetch_related("evidence_records__sources")
     )
     return {(v.food_item_id, v.pk): v for v in versions}
 
@@ -2198,11 +2203,11 @@ def _restore_ingredient_links(
     """A saved portion may have ingredients moved here during AI review."""
     children = {child["food_version_id"]: child for child in canonical["components"]}
     for row in by_parent.get(parent_id, ()):
-        version_id = row.ingredient.food_version_id
+        version_id = row.food_version_evidence.food_version_id
         child = children.get(version_id)
         if child is None:
             version = versions.get(
-                (row.ingredient.food_version.food_item_id, version_id)
+                (row.food_version_evidence.food_version.food_item_id, version_id)
             )
             if version is None:
                 continue
@@ -2214,7 +2219,7 @@ def _restore_ingredient_links(
             )
             canonical["components"].append(child)
             canonical["evidence"] = adjusted_evidence(canonical["evidence"])
-        child.update(_draft_attribution(row.ingredient))
+        child.update(_draft_attribution(row.food_version_evidence))
         _restore_ingredient_links(
             child, by_parent, versions, component_map, nutrient_cache, row.pk
         )
@@ -2230,7 +2235,7 @@ def secure_builder_items(*, owner, items, meal=None):
     for item in saved:
         by_parent = {}
         for row in item.ingredients.all():
-            allowed_version_ids.add(row.ingredient.food_version_id)
+            allowed_version_ids.add(row.food_version_evidence.food_version_id)
             by_parent.setdefault(row.parent_id, []).append(row)
         ingredients[item.pk] = by_parent
     catalog_versions_map = _visible_catalog_versions_map(
@@ -2294,7 +2299,7 @@ def prepare_builder_proposal(*, owner, entry_date, name, notes, items, meal=None
     default_title = " & ".join(item["name"] for item in secured_items[:3])
     return dict(
         owner=owner,
-        description="",
+        original_description="",
         entry_date=entry_date,
         title=_brief_generated_meal_title(name or default_title or "Meal"),
         notes=notes,
@@ -2633,8 +2638,8 @@ def accept_reviewed_proposal(actor, proposal):
         .values_list("change_request", flat=True)
     )
     context_sections = []
-    if proposal.description.strip():
-        context_sections.append(f"Estimated from: {proposal.description}")
+    if proposal.original_description.strip():
+        context_sections.append(f"Estimated from: {proposal.original_description}")
     if adjustment_requests:
         context_sections.append(
             "AI adjustments:\n"
@@ -2717,7 +2722,7 @@ def _locked_proposal(actor, proposal):
 def estimate_proposal(actor, data, *, before_apply=None, after_apply=None):
     return create_proposal(
         owner=actor,
-        description=data["description"],
+        description=data["original_description"],
         entry_date=data["entry_date"],
         before_apply=before_apply,
         after_apply=after_apply,
@@ -2764,7 +2769,7 @@ def apply_follow_up(actor, proposal, data, result):
 def follow_up_proposal(actor, proposal, data, *, get_provider=None):
     require_proposal_owner(actor, proposal)
     result = (get_provider or get_estimation_provider)(actor).follow_up(
-        original_description=proposal.description,
+        original_description=proposal.original_description,
         meal_name=data["name"],
         items=data["items"],
         follow_up=data["follow_up"],
@@ -2793,7 +2798,7 @@ def validate_proposal_data(actor, attrs, instance=None):
     if instance is not None:
         if instance.status != MealProposal.Status.DRAFT:
             raise APIValidationError("Accepted proposals cannot be edited.")
-        attrs.pop("description", None)
+        attrs.pop("original_description", None)
         if "meal_items" in attrs:
             try:
                 attrs["meal_items"] = secure_review_items(

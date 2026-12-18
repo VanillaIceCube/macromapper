@@ -69,6 +69,10 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
     def test_ai_proposal_can_be_edited_and_accepted_as_private_snapshot(self):
         provider = Mock()
         provider.estimate.return_value = ai_estimate()
+        provider.estimate.return_value["items"][0]["sources"][0]["evidence"] = {
+            "retrieved": True,
+            "nutrients": {"calories": "400"},
+        }
         with patch(
             "apps.estimates.services.get_estimation_provider", return_value=provider
         ):
@@ -82,6 +86,10 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
             )
 
         self.assertEqual(created.status_code, 201)
+        self.assertEqual(
+            created.data["description"], "A restaurant burger without cheese"
+        )
+        self.assertNotIn("original_description", created.data)
         proposal_id = created.data["id"]
         item = created.data["items"][0]
         shared_parent = FoodItem.objects.get(pk=item["food_item_id"])
@@ -156,10 +164,10 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
             "Extra crispy, please.\n\n"
             "Estimated from: A restaurant burger without cheese",
         )
-        saved_item = meal.items.get()
+        saved_item = meal.meal_items.get()
         self.assertEqual(saved_item.calories, Decimal("200"))
-        self.assertEqual(saved_item.component_snapshot[0]["food_name"], "Burger patty")
-        self.assertEqual(saved_item.component_snapshot[0]["servings"], "1.0000")
+        self.assertEqual(saved_item.ingredient_snapshot[0]["food_name"], "Burger patty")
+        self.assertEqual(saved_item.ingredient_snapshot[0]["servings"], "1.0000")
         self.assertEqual(saved_item.food_version_id, shared_parent.current_version_id)
         self.assertTrue(saved_item.is_user_modified)
         self.assertEqual(
@@ -213,7 +221,7 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
         accepted = self.client.post(f"/api/meal-proposals/{created.data['id']}/accept/")
 
         self.assertEqual(accepted.status_code, 201)
-        saved_item = MealEntry.objects.get(pk=accepted.data["id"]).items.get()
+        saved_item = MealEntry.objects.get(pk=accepted.data["id"]).meal_items.get()
         self.assertEqual(saved_item.servings, Decimal("1.2346"))
         self.assertEqual(saved_item.food_version.serving_quantity, Decimal("1.235"))
         self.assertEqual(
@@ -257,9 +265,9 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
         self.assertEqual(updated.data["items"][0]["nutrients"]["protein"], "20")
         accepted = self.client.post(f"/api/meal-proposals/{created.data['id']}/accept/")
         self.assertEqual(accepted.status_code, 201)
-        saved_item = MealEntry.objects.get(pk=accepted.data["id"]).items.get()
+        saved_item = MealEntry.objects.get(pk=accepted.data["id"]).meal_items.get()
         self.assertEqual(saved_item.calories, Decimal("350"))
-        ingredient = saved_item.component_snapshot[0]
+        ingredient = saved_item.ingredient_snapshot[0]
         values = {row["key"]: Decimal(row["amount"]) for row in ingredient["nutrients"]}
         self.assertEqual(values["calories"], Decimal("175"))
         self.assertEqual(values["protein"], Decimal("10"))
@@ -355,7 +363,7 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
         accepted = self.client.post(f"/api/meal-proposals/{created.data['id']}/accept/")
 
         self.assertEqual(accepted.status_code, 201)
-        saved = MealEntry.objects.get(pk=accepted.data["id"]).items.get()
+        saved = MealEntry.objects.get(pk=accepted.data["id"]).meal_items.get()
         self.assertEqual(saved.food_version_id, catalog_food.current_version_id)
         self.assertTrue(saved.is_user_modified)
         self.assertEqual(saved.calories, Decimal("125"))
@@ -401,7 +409,7 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
         self.assertEqual(created.status_code, 201)
         self.assertEqual(created.data["items"][0]["nutrients"]["calories"], "140")
         self.assertEqual(accepted.status_code, 201)
-        saved_item = MealEntry.objects.get(pk=accepted.data["id"]).items.get()
+        saved_item = MealEntry.objects.get(pk=accepted.data["id"]).meal_items.get()
         self.assertEqual(saved_item.servings, Decimal("5.5"))
         self.assertEqual(saved_item.calories, Decimal("770"))
         self.assertEqual(saved_item.carbohydrates, Decimal("99"))
@@ -463,7 +471,7 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
             ValidationError, "Choose a revision of this proposal"
         ):
             other.clean()
-        saved = MealEntry.objects.get(pk=accepted.data["id"]).items.get()
+        saved = MealEntry.objects.get(pk=accepted.data["id"]).meal_items.get()
         self.assertTrue(saved.is_user_modified)
         self.assertEqual(
             saved.food_version_id, revisions[0].meal_items[0]["food_version_id"]
@@ -522,7 +530,7 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
     def test_proposals_are_owner_scoped(self):
         start_proposal(
             owner=self.other_user,
-            description="Private meal",
+            original_description="Private meal",
             entry_date=date(2026, 8, 16),
             title="Private meal",
             estimation_method=MealProposal.EstimationMethod.CATALOG,
@@ -536,7 +544,7 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
         proposal = start_proposal(
             meal_items=[],
             owner=self.user,
-            description="Toast",
+            original_description="Toast",
             title="Toast",
             estimation_method=MealProposal.EstimationMethod.CATALOG,
             entry_date=date(2026, 8, 16),

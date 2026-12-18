@@ -137,6 +137,8 @@ def save_ingredients(apps, schema_editor):
                     servings=servings,
                     is_user_modified=modified,
                 )
+                # The calculation reads the evidence under its name from 0013.
+                row.food_version_evidence = observation
                 levels[len(path)].append(row)
                 children = visit(
                     component.get("components", []), row, (*path, version_id)
@@ -170,7 +172,7 @@ def save_ingredients(apps, schema_editor):
 
 
 def restore_snapshots(apps, schema_editor):
-    from apps.meals.ingredients import component_snapshot
+    from apps.meals.ingredients import ingredient_snapshot
 
     db = schema_editor.connection.alias
     items = apps.get_model("meals", "MealItem").objects.using(db)
@@ -184,10 +186,13 @@ def restore_snapshots(apps, schema_editor):
     for item in items.prefetch_related(
         models.Prefetch("ingredients", queryset=rows)
     ).iterator(chunk_size=100):
-        if item.ingredients.all():
+        parts = list(item.ingredients.all())
+        for part in parts:
+            part.food_version_evidence = part.ingredient
+        if parts:
             items.filter(pk=item.pk).update(
-                component_snapshot=component_snapshot(
-                    item.ingredients.all(), include_observation_id=True
+                component_snapshot=ingredient_snapshot(
+                    parts, include_observation_id=True
                 )
             )
 

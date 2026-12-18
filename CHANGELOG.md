@@ -12,10 +12,12 @@ All notable changes to this project are documented in this file.
 
 - Meal review retains product codes, including leading zeros.
 - Marking a notification read or unread in admin now updates its read time just as it does in the app.
+- New nutrition citations require successful retrieval and at least one recorded nutrient value. Estimates with no qualifying source can still be saved.
 - Invalid nutrient payloads and ingredients without a current version return validation errors before saving.
 
 ### Changed
 
+- Meal items and ingredients now use `food_version_evidence` for the same relationship. Budget and usage fields identify the spending limit, reasoning effort, shared budget and web search count. Existing API keys stay the same.
 - Proposals read the meal title, date, notes and `meal_items` from `current_revision`. Numbered revisions retain the previous meal contents and record the `revision_type`. Clients still receive `items`, `kind` and the previous revision ID.
 - Meal proposals now store `estimation_method` as `catalog` or `ai` separately from the provider. The existing API keeps its `generator` values.
 - New proposal revisions record the meal date with the title, notes and foods. A saved date or notes change now appears in history even when the AI makes no food changes. Deleting a saved meal leaves the original proposal accepted.

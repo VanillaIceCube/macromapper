@@ -14,8 +14,8 @@ class FoodItemViewSet(viewsets.ModelViewSet):
     search_fields = [
         "name",
         "producer",
-        "current_version__observations__sources__title",
-        "current_version__observations__sources__publisher",
+        "current_version__evidence_records__sources__title",
+        "current_version__evidence_records__sources__publisher",
     ]
     ordering_fields = [
         "id",

@@ -336,6 +336,8 @@ class CatalogQueryTests(FoodApiFixtures, APITestCase):
         source = definition["sources"][0]
         self.assertEqual(source["url"], "https://example.com/apple")
         self.assertEqual(source["provider"], "Example source")
-        self.assertEqual(source["evidence"], {})
+        self.assertEqual(
+            source["evidence"], {"retrieved": True, "nutrients": {"calories": "95"}}
+        )
         self.assertNotIn("publisher", source)
         self.assertNotIn("retrieved_facts", source)

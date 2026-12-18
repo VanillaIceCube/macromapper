@@ -33,7 +33,9 @@ def serving_nutrients(version, observation, children):
 
 def ingredient_nutrients(row, children, requested=None):
     """Record only differences from a pinned serving, including explicit unknowns."""
-    amounts = serving_nutrients(row.ingredient.food_version, row.ingredient, children)
+    amounts = serving_nutrients(
+        row.food_version_evidence.food_version, row.food_version_evidence, children
+    )
     if requested is not None:
         for key, original in amounts.items():
             value = requested.get(key)
@@ -44,7 +46,7 @@ def ingredient_nutrients(row, children, requested=None):
     return row.servings, amounts
 
 
-def component_snapshot(rows, *, include_observation_id=False):
+def ingredient_snapshot(rows, *, include_observation_id=False):
     by_parent = defaultdict(list)
     for row in rows:
         by_parent[row.parent_id].append(row)
@@ -60,7 +62,7 @@ def component_snapshot(rows, *, include_observation_id=False):
             if include_observation_id:
                 component["evidence"] = {
                     **component["evidence"],
-                    "observation_id": row.ingredient_id,
+                    "observation_id": row.food_version_evidence.pk,
                 }
             components.append(component)
         return components, portions
@@ -69,7 +71,7 @@ def component_snapshot(rows, *, include_observation_id=False):
 
 
 def _component(row, child_nutrients, children):
-    observation = row.ingredient
+    observation = row.food_version_evidence
     child = observation.food_version
     modified = row.is_user_modified
     return {

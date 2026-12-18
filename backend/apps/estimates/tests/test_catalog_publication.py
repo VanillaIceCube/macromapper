@@ -167,7 +167,7 @@ class CatalogPublicationTests(ProposalFixtures, TestCase):
 
         self.assertEqual(reviewed.status_code, 200)
         self.assertEqual(accepted.status_code, 201)
-        edited = MealEntry.objects.get(pk=accepted.data["id"]).items.get()
+        edited = MealEntry.objects.get(pk=accepted.data["id"]).meal_items.get()
         self.assertTrue(edited.is_user_modified)
         self.assertEqual(edited.food_version_id, shared_apple.current_version_id)
         self.assertEqual(edited.calories, Decimal("120"))
@@ -197,7 +197,7 @@ class CatalogPublicationTests(ProposalFixtures, TestCase):
 
         self.assertEqual(accepted.status_code, 201)
         saved_version = (
-            MealEntry.objects.get(pk=accepted.data["id"]).items.get().food_version
+            MealEntry.objects.get(pk=accepted.data["id"]).meal_items.get().food_version
         )
         self.assertEqual(saved_version.food_item.visibility, FoodItem.Visibility.PUBLIC)
         self.assertEqual(

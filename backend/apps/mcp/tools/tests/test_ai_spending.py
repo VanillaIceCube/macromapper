@@ -39,12 +39,12 @@ class AISpendingTests(MCPToolFixtures, TestCase):
     def record(self, user, amount, *, shared=True, when=None, model="gpt-6-luna"):
         AIUsage.objects.create(
             account_id=user.pk,
-            shared=shared,
+            uses_shared_budget=shared,
             started_at=when or self.now,
             operation="EstimatedMeal",
             model=model,
             cost_nusd=amount,
-            searches=0 if amount is None else 2,
+            web_search_count=0 if amount is None else 2,
         )
 
     def test_budget_shows_availability_but_never_exposes_shared_dollars(self):
@@ -67,7 +67,7 @@ class AISpendingTests(MCPToolFixtures, TestCase):
         policy = AIBudget.objects.create(
             user=self.user,
             model="gpt-6.1-terra",
-            reasoning="max",
+            reasoning_effort="max",
         )
         self.record(self.user, 12_345_678, shared=False)
         budget = services.read(self.raw, "get_ai_budget")["data"]
@@ -78,7 +78,7 @@ class AISpendingTests(MCPToolFixtures, TestCase):
         self.assertEqual(budget["estimated_spend_usd"], "0.012345678")
         self.assertEqual(budget["remaining_usd"], "4.987654322")
         self.assertNotIn("reserved_usd", budget)
-        policy.monthly_usd = 0
+        policy.monthly_limit_usd = 0
         policy.save()
         paused = services.read(self.raw, "get_ai_budget")["data"]
         self.assertFalse(paused["available_for_estimate"])

@@ -8,7 +8,7 @@ from django.db.models import F, Q
 
 from apps.foods.nutrients import NUTRIENT_FIELDS, nutrient_amount
 
-from .ingredients import component_snapshot
+from .ingredients import ingredient_snapshot
 
 
 class MealEntry(models.Model):
@@ -40,7 +40,7 @@ class MealItem(models.Model):
     meal_entry = models.ForeignKey(
         MealEntry,
         on_delete=models.CASCADE,
-        related_name="items",
+        related_name="meal_items",
     )
     food_version_evidence = models.ForeignKey(
         "foods.FoodVersionEvidence",
@@ -84,8 +84,8 @@ class MealItem(models.Model):
         ]
 
     @property
-    def component_snapshot(self):
-        return component_snapshot(self.ingredients.all())
+    def ingredient_snapshot(self):
+        return ingredient_snapshot(self.ingredients.all())
 
     @property
     def food_version(self):
@@ -108,7 +108,7 @@ class MealIngredient(models.Model):
     parent = models.ForeignKey(
         "self", on_delete=models.CASCADE, related_name="children", null=True, blank=True
     )
-    ingredient = models.ForeignKey(
+    food_version_evidence = models.ForeignKey(
         "foods.FoodVersionEvidence",
         on_delete=models.PROTECT,
         related_name="meal_ingredients",
@@ -161,14 +161,16 @@ class MealIngredient(models.Model):
             seen.add(parent.pk)
             parent = parent.parent
 
-        if self.meal_item_id and self.ingredient_id:
-            food = self.ingredient.food_version.food_item
+        if self.meal_item_id and self.food_version_evidence_id:
+            food = self.food_version_evidence.food_version.food_item
             if (
                 food.visibility == food.Visibility.PRIVATE
                 and food.owner_id != self.meal_item.meal_entry.owner_id
             ):
                 raise ValidationError(
-                    {"ingredient": "Cannot use another owner's private food."}
+                    {
+                        "food_version_evidence": "Cannot use another owner's private food."
+                    }
                 )
 
         if not isinstance(self.nutrient_overrides, dict):
@@ -189,4 +191,4 @@ class MealIngredient(models.Model):
                     )
 
     def __str__(self):
-        return f"{self.servings} × {self.ingredient.food_version}"
+        return f"{self.servings} × {self.food_version_evidence.food_version}"

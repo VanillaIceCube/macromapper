@@ -47,6 +47,7 @@ def shared_food(
                 {
                     "title": f"{name} nutrition",
                     "provider": producer or "Example source",
+                    "evidence": {"retrieved": True, "nutrients": {"calories": "100"}},
                     "url": f"https://example.com/{name.lower().replace(' ', '-')}",
                 }
             ],

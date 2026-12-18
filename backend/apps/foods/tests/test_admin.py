@@ -134,7 +134,14 @@ class FoodAdminTests(TestCase):
             definition={
                 **food_definition(calories="85", confidence=None),
                 "sources": [
-                    {"url": "https://example.com/toast", "title": "Toast label"}
+                    {
+                        "url": "https://example.com/toast",
+                        "title": "Toast label",
+                        "evidence": {
+                            "retrieved": True,
+                            "nutrients": {"calories": "85"},
+                        },
+                    }
                 ],
             },
             created_by=admin_user,

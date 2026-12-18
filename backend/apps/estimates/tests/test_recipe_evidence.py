@@ -47,7 +47,7 @@ class RecipeEvidenceIntegrationTests(TestCase):
             owner=self.owner,
             entry_date=date(2026, 11, 11),
             title="Pizza and yogurt",
-            description="A prepared recipe with separately consumed yogurt",
+            original_description="A prepared recipe with separately consumed yogurt",
             meal_items=[item, _catalog_food(addon.current_version, key="side")],
         )
         return proposal
@@ -82,13 +82,15 @@ class RecipeEvidenceIntegrationTests(TestCase):
         self.assertEqual(Decimal(item["servings"]), Decimal("0.75"))
         self.assertEqual(Decimal(proposal.meal_items[1]["servings"]), Decimal("1"))
         meal = accept_reviewed_proposal(self.owner, proposal)
-        saved = meal.items.get(position=0)
+        saved = meal.meal_items.get(position=0)
         self.assertEqual(saved.food_version_id, version_id)
         self.assertEqual(saved.calories, Decimal("532.5"))
         self.assertEqual(
-            sum(row.calories for row in meal.items.all()), Decimal("632.5")
+            sum(row.calories for row in meal.meal_items.all()), Decimal("632.5")
         )
-        self.assertEqual(Decimal(saved.component_snapshot[0]["servings"]), Decimal("1"))
+        self.assertEqual(
+            Decimal(saved.ingredient_snapshot[0]["servings"]), Decimal("1")
+        )
         version = FoodItemVersion.objects.get(pk=version_id)
         self.assertEqual(version.calories, Decimal("710"))
         self.assertTrue(version.preferred_evidence.sources.get().is_official)
@@ -117,7 +119,7 @@ class RecipeEvidenceIntegrationTests(TestCase):
         self.assertEqual(changed["evidence"]["nutrients"], {})
         self.assertEqual(changed["sources"], original["sources"])
         meal = accept_reviewed_proposal(self.owner, proposal)
-        self.assertEqual(meal.items.get().calories, Decimal("375"))
+        self.assertEqual(meal.meal_items.get().calories, Decimal("375"))
         original_version = FoodItemVersion.objects.get(pk=version_id)
         self.assertEqual(original_version.calories, Decimal("710"))
         self.assertEqual(original_version.ingredients.count(), 1)
@@ -126,10 +128,10 @@ class RecipeEvidenceIntegrationTests(TestCase):
         self.assertEqual(stored["combined_confidence"], 0.5)
         self.assertNotIn("confidence", stored)
         self.assertNotIn("status", stored)
-        saved = meal.items.get()
+        saved = meal.meal_items.get()
         self.assertEqual(saved.food_version_id, version_id)
         self.assertTrue(saved.is_user_modified)
-        self.assertEqual(len(saved.component_snapshot), 2)
+        self.assertEqual(len(saved.ingredient_snapshot), 2)
         self.assertFalse(FoodItem.objects.filter(visibility="private").exists())
 
     def test_verified_publication_reuses_version_and_preserves_retrievals(self):
@@ -150,7 +152,7 @@ class RecipeEvidenceIntegrationTests(TestCase):
         self.assertEqual(reused["food_version_id"], verified["food_version_id"])
         canonical = FoodItem.objects.get(pk=verified["food_item_id"])
         self.assertEqual(canonical.versions.count(), 1)
-        self.assertEqual(canonical.current_version.observations.count(), 3)
+        self.assertEqual(canonical.current_version.evidence_records.count(), 3)
         self.assertEqual(canonical.current_version_id, verified["food_version_id"])
         version = FoodItemVersion.objects.get(pk=verified["food_version_id"])
         self.assertTrue(version.preferred_evidence.sources.get().is_official)
@@ -173,10 +175,10 @@ class RecipeEvidenceIntegrationTests(TestCase):
             owner=self.owner,
             entry_date=date(2026, 11, 11),
             title="Pizza",
-            description="Second estimate",
+            original_description="Second estimate",
             meal_items=[later],
         )
-        saved = accept_reviewed_proposal(self.owner, proposal).items.get()
+        saved = accept_reviewed_proposal(self.owner, proposal).meal_items.get()
         self.assertEqual(
             saved.food_version_evidence.estimation_response_id, "new-response"
         )
@@ -204,11 +206,11 @@ class RecipeEvidenceIntegrationTests(TestCase):
             owner=self.owner,
             entry_date=date(2026, 11, 11),
             title="Regional pizza",
-            description="Regional estimate",
+            original_description="Regional estimate",
             meal_items=[other],
         )
         meal = accept_reviewed_proposal(self.owner, proposal)
-        saved = meal.items.get().food_version_evidence
+        saved = meal.meal_items.get().food_version_evidence
         self.assertEqual(saved.nutrient_provenance["region"], "GB")
         self.assertNotEqual(saved.holistic_provenance, "official")
         self.assertEqual(
@@ -229,11 +231,11 @@ class RecipeEvidenceIntegrationTests(TestCase):
                 owner=self.owner,
                 entry_date=date(2026, 11, 12),
                 title="Pizza",
-                description="Synthetic pizza",
+                original_description="Synthetic pizza",
                 meal_items=[original],
             )
 
-        before = accept_reviewed_proposal(self.owner, draft()).items.get()
+        before = accept_reviewed_proposal(self.owner, draft()).meal_items.get()
         saved_data = MealItemSerializer(before).data
         waiting = draft()
         verified = _shared_estimate_items(researched_estimate(researched_pizza()))[0]
@@ -251,7 +253,7 @@ class RecipeEvidenceIntegrationTests(TestCase):
         self.assertNotEqual(
             before.food_version_evidence_id, before.food_version.preferred_evidence.pk
         )
-        accepted = accept_reviewed_proposal(self.owner, waiting).items.get()
+        accepted = accept_reviewed_proposal(self.owner, waiting).meal_items.get()
         self.assertEqual(
             accepted.food_version_evidence_id, before.food_version_evidence_id
         )

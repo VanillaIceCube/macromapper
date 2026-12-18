@@ -769,7 +769,7 @@ class TieredExecutionTests(MealToolFixtures, TestCase):
         with self.assertRaises(APIException):
             self.direct(self.request("meal.update", meal.pk, {"owner": self.other.pk}))
         meal.refresh_from_db()
-        self.assertTrue(meal.items.exists())
+        self.assertTrue(meal.meal_items.exists())
 
     def test_optional_preparation_cannot_be_downgraded_or_retargeted(self):
         request = self.request()
@@ -816,7 +816,7 @@ class TieredExecutionTests(MealToolFixtures, TestCase):
         }
         request = self.request("meal.update", meal.pk, payload)
         self.assertEqual(self.direct(request)["status"], "completed")
-        self.assertEqual(str(meal.items.get().servings), "2.0000")
+        self.assertEqual(str(meal.meal_items.get().servings), "2.0000")
         draft = self.request(
             "meal.draft_update", meal.pk, self.draft_payload([self.food])
         )

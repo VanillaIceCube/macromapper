@@ -60,13 +60,13 @@ def budget_summary(policy, now, *, show_amounts):
     data = {
         "budget_type": "shared" if policy.user_id is None else "personal",
         "model": policy.effective_model,
-        "reasoning": policy.reasoning or "model_default",
+        "reasoning": policy.reasoning_effort or "model_default",
         "available_for_estimate": balance.status == "Active",
         "resets_at": spending.month_range(now)[1].isoformat(),
     }
     if show_amounts:
         data.update(
-            monthly_limit_usd=str(policy.monthly_usd),
+            monthly_limit_usd=str(policy.monthly_limit_usd),
             estimated_spend_usd=usd(balance.spent),
             remaining_usd=usd(balance.remaining),
         )
@@ -84,7 +84,7 @@ def usage_summary(usage, when):
     totals = {
         "requests": Count("pk"),
         "unconfirmed_requests": Count("pk", filter=Q(cost_nusd=None)),
-        "web_searches": Sum("searches", default=0),
+        "web_searches": Sum("web_search_count", default=0),
         "spent": Sum("cost_nusd", default=0),
     }
     summary = usage.aggregate(**totals)
@@ -124,8 +124,10 @@ def get_ai_spending_report(raw, month=None, limit=10, offset=0):
             AIBudget.objects.get(user=None), now, show_amounts=True
         )
     split = {
-        "shared_spend": Sum("cost_nusd", filter=Q(shared=True), default=0),
-        "personal_spend": Sum("cost_nusd", filter=Q(shared=False), default=0),
+        "shared_spend": Sum("cost_nusd", filter=Q(uses_shared_budget=True), default=0),
+        "personal_spend": Sum(
+            "cost_nusd", filter=Q(uses_shared_budget=False), default=0
+        ),
     }
     pools = usage.aggregate(**split)
     data["shared_spend_usd"] = usd(pools["shared_spend"])
@@ -371,9 +373,9 @@ def meal_summary(meal):
 def list_meals(queryset, owner, limit, offset):
     queryset = queryset.prefetch_related(None).prefetch_related(
         Prefetch(
-            "items",
+            "meal_items",
             queryset=meal_services.diary_items()[:21],
-            to_attr="_mcp_items",
+            to_attr="_mcp_meal_items",
         )
     )
     records = list(queryset[offset : offset + limit + 1])
@@ -382,7 +384,7 @@ def list_meals(queryset, owner, limit, offset):
     for meal in records[:limit]:
         try:
             catalog_state(
-                [], {item.food_version_id for item in meal.items.all()}, owner
+                [], {item.food_version_id for item in meal.meal_items.all()}, owner
             )
             page = result(serialize("meals", owner, meal))
             if page["truncated"]:
@@ -423,7 +425,7 @@ def list_meals(queryset, owner, limit, offset):
 def bound_related_cache(records, kind):
     # Sliced prefetch uses to_attr: Django must not subsequently try to filter
     # the already sliced queryset. Existing serializers still read the relation.
-    relation = {"meals": "items"}.get(kind)
+    relation = {"meals": "meal_items"}.get(kind)
     if relation:
         for record in records:
             record._prefetched_objects_cache[relation] = getattr(
@@ -617,7 +619,7 @@ def snapshot(action, target, user, payload, selected_ids, *, details=False):
             food_ids.add(target.pk)
         if isinstance(target, MealEntry):
             items = list(
-                target.items.select_for_update()
+                target.meal_items.select_for_update()
                 .order_by("pk")
                 # Preserve the approved item shape while reading its pinned serving.
                 .values(
@@ -654,14 +656,18 @@ def snapshot(action, target, user, payload, selected_ids, *, details=False):
                 MealIngredient.objects.select_for_update()
                 .filter(meal_item__meal_entry=target)
                 .order_by("pk")
-                .annotate(food_version_id=F("ingredient__food_version_id"))
+                .annotate(food_version_id=F("food_version_evidence__food_version_id"))
                 .values()
             )
             if ingredients:
+                # Preserve the approved snapshot keys across field renames.
+                for row in ingredients:
+                    row["ingredient_id"] = row.pop("food_version_evidence_id")
                 state["ingredients"] = ingredients
                 versions |= {row["food_version_id"] for row in ingredients}
             versions |= {item["food_version_id"] for item in items}
         if isinstance(target, MealProposal):
+            state["target"]["description"] = state["target"].pop("original_description")
             state["revisions"] = list(target.revisions.order_by("pk").values()[:101])
             if len(state["revisions"]) > 100:
                 raise ValidationError("Too many proposal revisions for MCP editing.")

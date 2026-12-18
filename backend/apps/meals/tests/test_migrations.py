@@ -181,8 +181,8 @@ class MealItemMigrationTests(TransactionTestCase):
         )
         renamed = self.migrate(
             [
-                ("foods", "0016_preferred_evidence"),
-                ("meals", "0011_evidence_and_portion_keys"),
+                ("foods", "0017_align_model_fields"),
+                ("meals", "0013_align_model_fields"),
             ]
         )
         portion = renamed.get_model("meals", "MealItem").objects.get(pk=saved.pk)
@@ -190,11 +190,12 @@ class MealItemMigrationTests(TransactionTestCase):
         self.assertEqual(portion.portion_key, "g")
         part = portion.ingredients.get(pk=child.pk)
         self.assertEqual(part.portion_key, "g")
-        self.assertEqual(part.ingredient_id, bread.pk)
-        self.assertTrue(part.ingredient.is_original)
-        self.assertFalse(part.ingredient.is_preferred)
-        observations = part.ingredient.food_version.observations
-        self.assertEqual(observations.get(is_preferred=True).pk, preferred.pk)
+        self.assertEqual(portion.meal_entry.meal_items.get(pk=portion.pk).pk, saved.pk)
+        self.assertEqual(part.food_version_evidence_id, bread.pk)
+        self.assertTrue(part.food_version_evidence.is_original)
+        self.assertFalse(part.food_version_evidence.is_preferred)
+        records = part.food_version_evidence.food_version.evidence_records
+        self.assertEqual(records.get(is_preferred=True).pk, preferred.pk)
         restored = (
             self.migrate(before).get_model("meals", "MealItem").objects.get(pk=saved.pk)
         )

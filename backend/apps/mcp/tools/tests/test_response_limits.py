@@ -69,7 +69,7 @@ class MCPResponseLimitTests(MealToolFixtures, TestCase):
                 break
             self.assertGreater(page["next_offset"], offset)
             offset = page["next_offset"]
-        self.assertEqual(item_ids, list(meal.items.values_list("id", flat=True)))
+        self.assertEqual(item_ids, list(meal.meal_items.values_list("id", flat=True)))
         with self.assertRaises(Http404):
             foreign = MealEntry.objects.create(
                 owner=self.other, entry_date=meal.entry_date, title="Private"
@@ -141,7 +141,7 @@ class MCPResponseLimitTests(MealToolFixtures, TestCase):
                 for index in range(2)
             ],
         )
-        first, second = list(meal.items.all())
+        first, second = list(meal.meal_items.all())
         original = queries.MealItemSerializer.to_representation
 
         def expanded(serializer, item):
@@ -168,7 +168,7 @@ class MCPResponseLimitTests(MealToolFixtures, TestCase):
 
     def test_offset_limit_returns_explicit_terminal_summary(self):
         meal = self.make_meal()
-        item = meal.items.first()
+        item = meal.meal_items.first()
         MealItem.objects.bulk_create(
             [
                 MealItem(
