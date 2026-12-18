@@ -16,35 +16,81 @@ from apps.meals.models import MealEntry
 from ..models import MealProposal, MealProposalRevision
 from ..provider import EstimationProviderError
 from ..services import accept_reviewed_proposal, start_proposal
-from .helpers import ProposalFixtures, ai_estimate, shared_food, simple_ai_estimate
+from .helpers import ProposalFixtures, ai_estimate, public_food, simple_ai_estimate
 
 
 class ProposalReviewTests(ProposalFixtures, TestCase):
-    def test_catalog_proposal_keys_include_the_full_component_path(self):
-        leaf = shared_food(name="Shared garnish")
-        reused = shared_food(
+    def test_retired_inputs_fail_before_estimation_review_or_acceptance(self):
+        public_food(name="Apple")
+        url = "/api/meal-proposals/"
+        fields = {"entry_date": "2026-08-16", "original_description": "Apple"}
+        with patch("apps.estimates.services.get_estimation_provider") as provider:
+            for extra in (
+                {"description": "Apple"},
+                {"items": []},
+                {"generator": "openai"},
+                {"provider_name": "Other"},
+            ):
+                self.assertEqual(
+                    self.client.post(
+                        url, {**fields, **extra}, format="json"
+                    ).status_code,
+                    400,
+                )
+            created = self.client.post(url, fields, format="json")
+            self.assertEqual(created.status_code, 201, created.data)
+            detail = f"{url}{created.data['id']}/"
+            item = created.data["meal_items"][0]
+            for extra in (
+                {"components": []},
+                {"selected_portion_key": "base"},
+                {"evidence": {}},
+                {"provenance": "official"},
+                {"nutrient_provenance": {"observation_id": 1}},
+                {"sources": [{**item["sources"][0], "provider": "Retired"}]},
+            ):
+                response = self.client.patch(
+                    detail, {"meal_items": [{**item, **extra}]}, format="json"
+                )
+                self.assertEqual(response.status_code, 400, response.data)
+            for action, old in (("follow-up", "follow_up"), ("accept", "items")):
+                result = self.client.post(
+                    f"{detail}{action}/", {old: "ignored"}, format="json"
+                )
+                self.assertEqual(result.status_code, 400, result.data)
+            provider.assert_not_called()
+        self.assertEqual(MealProposalRevision.objects.count(), 1)
+        self.assertFalse(MealEntry.objects.exists())
+
+    def test_catalog_proposal_keys_include_the_full_ingredient_path(self):
+        leaf = public_food(name="Shared garnish")
+        reused = public_food(
             name="Reused filling",
-            components=[{"food_item": leaf, "servings": Decimal("1"), "order": 0}],
+            ingredients=[{"food_item": leaf, "servings": Decimal("1"), "position": 0}],
         )
-        left = shared_food(
+        left = public_food(
             name="Left layer",
-            components=[{"food_item": reused, "servings": Decimal("1"), "order": 0}],
+            ingredients=[
+                {"food_item": reused, "servings": Decimal("1"), "position": 0}
+            ],
         )
-        right = shared_food(
+        right = public_food(
             name="Right layer",
-            components=[{"food_item": reused, "servings": Decimal("1"), "order": 0}],
+            ingredients=[
+                {"food_item": reused, "servings": Decimal("1"), "position": 0}
+            ],
         )
-        shared_food(
+        public_food(
             name="Layered plate",
-            components=[
-                {"food_item": left, "servings": Decimal("1"), "order": 0},
-                {"food_item": right, "servings": Decimal("1"), "order": 1},
+            ingredients=[
+                {"food_item": left, "servings": Decimal("1"), "position": 0},
+                {"food_item": right, "servings": Decimal("1"), "position": 1},
             ],
         )
 
         created = self.client.post(
             "/api/meal-proposals/",
-            {"description": "Layered plate", "entry_date": "2026-08-16"},
+            {"original_description": "Layered plate", "entry_date": "2026-08-16"},
             format="json",
         )
 
@@ -54,14 +100,14 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
             return [
                 key
                 for item in items
-                for key in [item["key"], *collect_keys(item.get("components", []))]
+                for key in [item["key"], *collect_keys(item.get("ingredients", []))]
             ]
 
-        keys = collect_keys(created.data["items"])
+        keys = collect_keys(created.data["meal_items"])
         self.assertEqual(len(keys), len(set(keys)))
         updated = self.client.patch(
             f"/api/meal-proposals/{created.data['id']}/",
-            {"items": created.data["items"]},
+            {"meal_items": created.data["meal_items"]},
             format="json",
         )
         self.assertEqual(updated.status_code, 200)
@@ -69,7 +115,9 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
     def test_ai_proposal_can_be_edited_and_accepted_as_private_snapshot(self):
         provider = Mock()
         provider.estimate.return_value = ai_estimate()
-        provider.estimate.return_value["items"][0]["sources"][0]["evidence"] = {
+        provider.estimate.return_value["meal_items"][0]["sources"][0][
+            "retrieved_facts"
+        ] = {
             "retrieved": True,
             "nutrients": {"calories": "400"},
         }
@@ -79,7 +127,7 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
             created = self.client.post(
                 "/api/meal-proposals/",
                 {
-                    "description": "A restaurant burger without cheese",
+                    "original_description": "A restaurant burger without cheese",
                     "entry_date": "2026-08-16",
                 },
                 format="json",
@@ -87,48 +135,49 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
 
         self.assertEqual(created.status_code, 201)
         self.assertEqual(
-            created.data["description"], "A restaurant burger without cheese"
+            created.data["original_description"], "A restaurant burger without cheese"
         )
-        self.assertNotIn("original_description", created.data)
+        self.assertNotIn("description", created.data)
         proposal_id = created.data["id"]
-        item = created.data["items"][0]
+        item = created.data["meal_items"][0]
         shared_parent = FoodItem.objects.get(pk=item["food_item_id"])
-        shared_child = FoodItem.objects.get(pk=item["components"][0]["food_item_id"])
+        shared_child = FoodItem.objects.get(pk=item["ingredients"][0]["food_item_id"])
         self.assertEqual(shared_parent.visibility, FoodItem.Visibility.PUBLIC)
         self.assertEqual(shared_child.visibility, FoodItem.Visibility.PUBLIC)
         self.assertEqual(
             shared_parent.current_version.ingredients.get().ingredient_id,
             shared_child.current_version_id,
         )
-        self.assertEqual(created.data["items"][0]["nutrients"]["calories"], "400")
-        item["components"][0]["servings"] = "1"
+        self.assertEqual(created.data["meal_items"][0]["nutrients"]["calories"], "400")
+        item["ingredients"][0]["servings"] = "1"
         item["source_kind"] = "official_verified"
-        item["provenance"] = "official"
+        item["holistic_provenance"] = "official"
         item["nutrients"]["calories"] = "1"
         updated = self.client.patch(
             f"/api/meal-proposals/{proposal_id}/",
             {
-                "name": "Cheese-free burger",
+                "title": "Cheese-free burger",
                 "notes": "Extra crispy, please.",
                 "entry_date": "2026-08-17",
-                "items": [item],
+                "meal_items": [item],
             },
             format="json",
         )
         self.assertEqual(updated.status_code, 200)
         self.assertEqual(str(updated.data["entry_date"]), "2026-08-17")
-        self.assertEqual(updated.data["name"], "Cheese-free burger")
+        self.assertEqual(updated.data["title"], "Cheese-free burger")
         self.assertEqual(
-            [revision["name"] for revision in updated.data["revisions"]],
-            [created.data["name"], "Cheese-free burger"],
+            [revision["title"] for revision in updated.data["revisions"]],
+            [created.data["title"], "Cheese-free burger"],
         )
         self.assertEqual(updated.data["notes"], "Extra crispy, please.")
-        self.assertEqual(updated.data["items"][0]["nutrients"]["calories"], "200")
+        self.assertEqual(updated.data["meal_items"][0]["nutrients"]["calories"], "200")
         self.assertEqual(
-            updated.data["items"][0]["source_kind"], "user_modified_estimate"
+            updated.data["meal_items"][0]["source_kind"], "user_modified_estimate"
         )
         self.assertEqual(
-            updated.data["items"][0]["provenance"], "user_modified_estimate"
+            updated.data["meal_items"][0]["holistic_provenance"],
+            "user_modified_estimate",
         )
 
         accepted = self.client.post(f"/api/meal-proposals/{proposal_id}/accept/")
@@ -138,7 +187,7 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
         self.assertEqual(accepted.data["confidence_score"], "0.800")
         self.assertEqual(
             accepted.data["estimate_source"],
-            {"generator": "openai", "provider_name": "OpenAI"},
+            {"estimation_method": "ai", "estimation_provider": "OpenAI"},
         )
         self.assertEqual(proposal.estimation_method, MealProposal.EstimationMethod.AI)
         self.assertEqual(proposal.estimation_provider, "OpenAI")
@@ -149,12 +198,12 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
         self.assertEqual(meal.owner, self.user)
         self.assertEqual(str(meal.entry_date), "2026-08-17")
         self.assertEqual(meal.title, "Cheese-free burger")
-        self.assertEqual(accepted.data["name"], meal.title)
+        self.assertEqual(accepted.data["title"], meal.title)
         self.assertEqual(proposal.title, meal.title)
         self.assertEqual(
             list(proposal.revisions.values_list("revision_type", "title")),
             [
-                ("generated", created.data["name"]),
+                ("generated", created.data["title"]),
                 ("user_reviewed", meal.title),
                 ("accepted", meal.title),
             ],
@@ -166,16 +215,18 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
         )
         saved_item = meal.meal_items.get()
         self.assertEqual(saved_item.calories, Decimal("200"))
-        self.assertEqual(saved_item.ingredient_snapshot[0]["food_name"], "Burger patty")
+        self.assertEqual(saved_item.ingredient_snapshot[0]["name"], "Burger patty")
         self.assertEqual(saved_item.ingredient_snapshot[0]["servings"], "1.0000")
         self.assertEqual(saved_item.food_version_id, shared_parent.current_version_id)
         self.assertTrue(saved_item.is_user_modified)
         self.assertEqual(
-            accepted.data["items"][0]["provenance"],
+            accepted.data["meal_items"][0]["holistic_provenance"],
             FoodVersionEvidence.Provenance.USER_MODIFIED_ESTIMATE,
         )
-        self.assertIsNone(accepted.data["items"][0]["confidence_score"])
-        self.assertEqual(accepted.data["items"][0]["evidence"]["nutrients"], {})
+        self.assertIsNone(accepted.data["meal_items"][0]["confidence_score"])
+        self.assertEqual(
+            accepted.data["meal_items"][0]["nutrient_provenance"]["nutrients"], {}
+        )
         self.assertFalse(FoodItem.objects.filter(visibility="private").exists())
         self.assertEqual(
             saved_item.food_version_evidence.sources.get().url,
@@ -186,22 +237,22 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
         self.assertEqual(second_accept.status_code, 400)
         edit_after_accept = self.client.patch(
             f"/api/meal-proposals/{proposal_id}/",
-            {"name": "Changed"},
+            {"title": "Changed"},
             format="json",
         )
         self.assertEqual(edit_after_accept.status_code, 400)
 
     def test_ai_proposal_rounds_provider_values_to_storage_precision(self):
         estimate = ai_estimate()
-        item = estimate["items"][0]
-        component = item["components"][0]
+        item = estimate["meal_items"][0]
+        ingredient = item["ingredients"][0]
         item["servings"] = "1.23456"
         item["serving_quantity"] = "1.23456"
         item["confidence_score"] = "0.87654"
-        component["servings"] = "1.23456"
-        component["serving_quantity"] = "0.33333"
-        component["confidence_score"] = "0.65432"
-        component["nutrients"]["calories"] = "200.123456"
+        ingredient["servings"] = "1.23456"
+        ingredient["serving_quantity"] = "0.33333"
+        ingredient["confidence_score"] = "0.65432"
+        ingredient["nutrients"]["calories"] = "200.123456"
         provider = Mock()
         provider.estimate.return_value = estimate
 
@@ -211,7 +262,7 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
             created = self.client.post(
                 "/api/meal-proposals/",
                 {
-                    "description": "A precisely estimated restaurant burger",
+                    "original_description": "A precisely estimated restaurant burger",
                     "entry_date": "2026-08-16",
                 },
                 format="json",
@@ -227,16 +278,16 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
         self.assertEqual(
             saved_item.food_version_evidence.confidence_score, Decimal("0.877")
         )
-        saved_component = saved_item.food_version.ingredients.get()
-        self.assertEqual(saved_component.servings, Decimal("1.2346"))
-        self.assertEqual(saved_component.ingredient.serving_quantity, Decimal("0.333"))
+        saved_ingredient = saved_item.food_version.ingredients.get()
+        self.assertEqual(saved_ingredient.servings, Decimal("1.2346"))
+        self.assertEqual(saved_ingredient.ingredient.serving_quantity, Decimal("0.333"))
         self.assertEqual(
-            saved_component.ingredient.preferred_evidence.confidence_score,
+            saved_ingredient.ingredient.preferred_evidence.confidence_score,
             Decimal("0.654"),
         )
-        self.assertEqual(saved_component.ingredient.calories, Decimal("200.1235"))
+        self.assertEqual(saved_ingredient.ingredient.calories, Decimal("200.1235"))
 
-    def test_ai_proposal_accepts_reviewed_component_nutrients(self):
+    def test_ai_proposal_accepts_reviewed_ingredient_nutrients(self):
         provider = Mock()
         provider.estimate.return_value = ai_estimate()
         with patch(
@@ -245,24 +296,24 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
             created = self.client.post(
                 "/api/meal-proposals/",
                 {
-                    "description": "A restaurant burger with adjusted nutrition",
+                    "original_description": "A restaurant burger with adjusted nutrition",
                     "entry_date": "2026-08-16",
                 },
                 format="json",
             )
 
-        item = created.data["items"][0]
-        item["components"][0]["nutrients"]["calories"] = "175"
-        item["components"][0]["nutrients"]["protein"] = "10"
+        item = created.data["meal_items"][0]
+        item["ingredients"][0]["nutrients"]["calories"] = "175"
+        item["ingredients"][0]["nutrients"]["protein"] = "10"
         updated = self.client.patch(
             f"/api/meal-proposals/{created.data['id']}/",
-            {"items": [item]},
+            {"meal_items": [item]},
             format="json",
         )
 
         self.assertEqual(updated.status_code, 200)
-        self.assertEqual(updated.data["items"][0]["nutrients"]["calories"], "350")
-        self.assertEqual(updated.data["items"][0]["nutrients"]["protein"], "20")
+        self.assertEqual(updated.data["meal_items"][0]["nutrients"]["calories"], "350")
+        self.assertEqual(updated.data["meal_items"][0]["nutrients"]["protein"], "20")
         accepted = self.client.post(f"/api/meal-proposals/{created.data['id']}/accept/")
         self.assertEqual(accepted.status_code, 201)
         saved_item = MealEntry.objects.get(pk=accepted.data["id"]).meal_items.get()
@@ -271,24 +322,24 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
         values = {row["key"]: Decimal(row["amount"]) for row in ingredient["nutrients"]}
         self.assertEqual(values["calories"], Decimal("175"))
         self.assertEqual(values["protein"], Decimal("10"))
-        self.assertEqual(ingredient["provenance"], "user_modified_estimate")
+        self.assertEqual(ingredient["holistic_provenance"], "user_modified_estimate")
         self.assertIsNone(ingredient["confidence_score"])
         catalog = saved_item.food_version.ingredients.get().ingredient
         self.assertEqual(catalog.calories, Decimal("200"))
         self.assertEqual(catalog.pk, ingredient["food_version_id"])
         self.assertFalse(FoodItem.objects.filter(visibility="private").exists())
 
-    def test_ai_proposal_rolls_up_known_nutrients_when_a_component_is_unknown(self):
+    def test_ai_proposal_rolls_up_known_nutrients_when_a_ingredient_is_unknown(self):
         estimate = ai_estimate()
-        first_component = estimate["items"][0]["components"][0]
-        first_component["nutrients"]["carbohydrates"] = None
-        second_component = deepcopy(first_component)
-        second_component["key"] = "ai-0.1"
-        second_component["name"] = "Burger bun"
-        second_component["servings"] = "1"
-        second_component["nutrients"]["protein"] = None
-        second_component["nutrients"]["carbohydrates"] = "30"
-        estimate["items"][0]["components"].append(second_component)
+        first_ingredient = estimate["meal_items"][0]["ingredients"][0]
+        first_ingredient["nutrients"]["carbohydrates"] = None
+        second_ingredient = deepcopy(first_ingredient)
+        second_ingredient["key"] = "ai-0.1"
+        second_ingredient["name"] = "Burger bun"
+        second_ingredient["servings"] = "1"
+        second_ingredient["nutrients"]["protein"] = None
+        second_ingredient["nutrients"]["carbohydrates"] = "30"
+        estimate["meal_items"][0]["ingredients"].append(second_ingredient)
         provider = Mock()
         provider.estimate.return_value = estimate
 
@@ -298,36 +349,36 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
             created = self.client.post(
                 "/api/meal-proposals/",
                 {
-                    "description": "A burger with a bun",
+                    "original_description": "A burger with a bun",
                     "entry_date": "2026-08-16",
                 },
                 format="json",
             )
 
         self.assertEqual(created.status_code, 201)
-        nutrients = created.data["items"][0]["nutrients"]
+        nutrients = created.data["meal_items"][0]["nutrients"]
         self.assertEqual(nutrients["protein"], "24")
         self.assertEqual(nutrients["carbohydrates"], "30")
 
     def test_proposal_keeps_the_original_food_version_after_a_catalog_merge(self):
-        alias = shared_food(name="Hash browns")
+        alias = public_food(name="Hash browns")
         proposal = self.client.post(
             "/api/meal-proposals/",
-            {"description": alias.name, "entry_date": "2026-08-16"},
+            {"original_description": alias.name, "entry_date": "2026-08-16"},
             format="json",
         )
         self.assertEqual(proposal.status_code, 201, proposal.data)
         original = alias.current_version
-        self.assertEqual(proposal.data["items"][0]["food_version_id"], original.pk)
+        self.assertEqual(proposal.data["meal_items"][0]["food_version_id"], original.pk)
 
-        canonical = shared_food(name="Hash brown")
+        canonical = public_food(name="Hash brown")
         FoodItem.objects.filter(pk=alias.pk).update(
             merged_into=canonical, archived_at=timezone.now()
         )
-        listing = self.client.get("/api/foods/", {"search": "Hash brown"})
+        listing = self.client.get("/api/food-items/", {"search": "Hash brown"})
         self.assertEqual(listing.status_code, 200)
         self.assertEqual([item["id"] for item in listing.data], [canonical.pk])
-        detail = self.client.get(f"/api/foods/{alias.pk}/")
+        detail = self.client.get(f"/api/food-items/{alias.pk}/")
         self.assertEqual(detail.status_code, 200)
         self.assertEqual(detail.data["merged_into"], canonical.pk)
         self.assertEqual(detail.data["current_version"]["id"], original.pk)
@@ -336,27 +387,27 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
             f"/api/meal-proposals/{proposal.data['id']}/accept/"
         )
         self.assertEqual(accepted.status_code, 201, accepted.data)
-        meal = self.client.get(f"/api/meals/{accepted.data['id']}/")
+        meal = self.client.get(f"/api/meal-entries/{accepted.data['id']}/")
         self.assertEqual(meal.status_code, 200)
-        saved = meal.data["items"][0]
+        saved = meal.data["meal_items"][0]
         self.assertEqual(saved["food_version_id"], original.pk)
         self.assertEqual(
             saved["sources"][0]["url"], original.preferred_evidence.sources.get().url
         )
 
     def test_catalog_nutrient_adjustment_stays_on_meal(self):
-        catalog_food = shared_food(name="Protein bar")
+        catalog_food = public_food(name="Protein bar")
         created = self.client.post(
             "/api/meal-proposals/",
-            {"description": "Protein bar", "entry_date": "2026-08-16"},
+            {"original_description": "Protein bar", "entry_date": "2026-08-16"},
             format="json",
         )
-        item = created.data["items"][0]
+        item = created.data["meal_items"][0]
         item["nutrients"]["calories"] = "125"
 
         updated = self.client.patch(
             f"/api/meal-proposals/{created.data['id']}/",
-            {"items": [item]},
+            {"meal_items": [item]},
             format="json",
         )
         self.assertEqual(updated.status_code, 200)
@@ -372,7 +423,7 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
 
     def test_multiple_servings_are_multiplied_exactly_once_when_accepted(self):
         estimate = simple_ai_estimate(name="Hash Browns", calories="140")
-        item = estimate["items"][0]
+        item = estimate["meal_items"][0]
         item.update(
             {
                 "servings": "5.5",
@@ -398,7 +449,7 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
             created = self.client.post(
                 "/api/meal-proposals/",
                 {
-                    "description": "5.5 McDonald's hash browns",
+                    "original_description": "5.5 McDonald's hash browns",
                     "entry_date": "2026-08-16",
                 },
                 format="json",
@@ -407,7 +458,7 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
         accepted = self.client.post(f"/api/meal-proposals/{created.data['id']}/accept/")
 
         self.assertEqual(created.status_code, 201)
-        self.assertEqual(created.data["items"][0]["nutrients"]["calories"], "140")
+        self.assertEqual(created.data["meal_items"][0]["nutrients"]["calories"], "140")
         self.assertEqual(accepted.status_code, 201)
         saved_item = MealEntry.objects.get(pk=accepted.data["id"]).meal_items.get()
         self.assertEqual(saved_item.servings, Decimal("5.5"))
@@ -423,15 +474,15 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
         ):
             created = self.client.post(
                 "/api/meal-proposals/",
-                {"description": "A single apple", "entry_date": "2026-08-16"},
+                {"original_description": "A single apple", "entry_date": "2026-08-16"},
                 format="json",
             )
 
-        item = created.data["items"][0]
+        item = created.data["meal_items"][0]
         item["nutrients"]["calories"] = "250"
         reviewed = self.client.patch(
             f"/api/meal-proposals/{created.data['id']}/",
-            {"items": [item]},
+            {"meal_items": [item]},
             format="json",
         )
         accepted = self.client.post(f"/api/meal-proposals/{created.data['id']}/accept/")
@@ -456,9 +507,7 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
         self.assertEqual(revisions[1].created_by_id, self.user.pk)
         self.assertEqual(revisions[2].created_by_id, self.user.pk)
         self.assertEqual(revisions[2].proposal.meal_items, revisions[2].meal_items)
-        self.assertEqual(
-            reviewed.data["revisions"][1]["parent_revision_id"], revisions[0].pk
-        )
+        self.assertNotIn("parent_revision_id", reviewed.data["revisions"][1])
         other = start_proposal(
             owner=self.user,
             title="Separate draft",
@@ -494,7 +543,7 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
         )
         self.assertEqual(proposal.revisions.count(), 3)
 
-    def test_edited_draft_can_be_deleted_without_removing_shared_base(self):
+    def test_edited_draft_can_be_deleted_without_removing_public_base(self):
         provider = Mock()
         provider.estimate.return_value = simple_ai_estimate()
         with patch(
@@ -502,15 +551,15 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
         ):
             created = self.client.post(
                 "/api/meal-proposals/",
-                {"description": "A single apple", "entry_date": "2026-08-16"},
+                {"original_description": "A single apple", "entry_date": "2026-08-16"},
                 format="json",
             )
 
-        item = created.data["items"][0]
+        item = created.data["meal_items"][0]
         item["nutrients"]["calories"] = "100"
         reviewed = self.client.patch(
             f"/api/meal-proposals/{created.data['id']}/",
-            {"items": [item]},
+            {"meal_items": [item]},
             format="json",
         )
         deleted = self.client.delete(f"/api/meal-proposals/{created.data['id']}/")
@@ -567,7 +616,7 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
             created = self.client.post(
                 "/api/meal-proposals/",
                 {
-                    "description": "A burger with invalid numeric edits",
+                    "original_description": "A burger with invalid numeric edits",
                     "entry_date": "2026-08-16",
                 },
                 format="json",
@@ -580,7 +629,7 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
         )
         for field, value in invalid_edits:
             with self.subTest(field=field, value=value):
-                item = deepcopy(created.data["items"][0])
+                item = deepcopy(created.data["meal_items"][0])
                 if field == "servings":
                     item["servings"] = value
                 elif field == "nutrient":
@@ -590,7 +639,7 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
 
                 response = self.client.patch(
                     f"/api/meal-proposals/{created.data['id']}/",
-                    {"items": [item]},
+                    {"meal_items": [item]},
                     format="json",
                 )
 
@@ -610,13 +659,13 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
             created = self.client.post(
                 "/api/meal-proposals/",
                 {
-                    "description": "A burger with portion choices",
+                    "original_description": "A burger with portion choices",
                     "entry_date": "2026-08-16",
                 },
                 format="json",
             )
 
-        item = deepcopy(created.data["items"][0])
+        item = deepcopy(created.data["meal_items"][0])
         item["portion_options"].append(
             {
                 "key": "triple",
@@ -625,11 +674,11 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
                 "serving_multiplier": "3",
             }
         )
-        item["selected_portion_key"] = "triple"
+        item["portion_key"] = "triple"
 
         response = self.client.patch(
             f"/api/meal-proposals/{created.data['id']}/",
-            {"items": [item]},
+            {"meal_items": [item]},
             format="json",
         )
 
@@ -644,7 +693,7 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
         ):
             response = self.client.post(
                 "/api/meal-proposals/",
-                {"description": "Unknown meal", "entry_date": "2026-08-16"},
+                {"original_description": "Unknown meal", "entry_date": "2026-08-16"},
                 format="json",
             )
         self.assertEqual(response.status_code, 503)

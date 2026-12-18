@@ -5,13 +5,13 @@ import DiaryMealCard from './DiaryMealCard';
 
 const meal = {
   id: 9,
-  name: 'Morning oats',
+  title: 'Morning oats',
   notes: 'Estimated from: breakfast at home',
   confidence_score: null,
-  items: [
+  meal_items: [
     {
       id: 4,
-      food_name: 'Rolled oats',
+      name: 'Rolled oats',
       servings: '1',
       serving_label: 'one bowl',
       nutrients: [{ key: 'calories', amount: '200' }],
@@ -23,7 +23,7 @@ test('keeps recipe totals and sources in Details and opens only immediate ingred
   const user = userEvent.setup();
   const savedFood = (id, name, servings, calories, protein) => ({
     food_version_id: id,
-    food_name: name,
+    name: name,
     servings,
     serving_label: 'one serving',
     nutrients: [
@@ -34,17 +34,17 @@ test('keeps recipe totals and sources in Details and opens only immediate ingred
   });
   const wrap = {
     ...savedFood(1, 'Breakfast wrap', '2', 534, 28),
-    component_snapshot: [
+    ingredient_snapshot: [
       savedFood(2, 'Tortilla', '1', 140, 4),
       {
         ...savedFood(3, 'Filling', '0.5', 127, 9.7),
-        components: [savedFood(4, 'Egg', '2', 72, 6.3)],
+        ingredients: [savedFood(4, 'Egg', '2', 72, 6.3)],
       },
     ],
   };
   renderWithProviders(
     <DiaryMealCard
-      meal={{ ...meal, items: [wrap, savedFood(5, 'Side salad', '1', 50, 2)] }}
+      meal={{ ...meal, meal_items: [wrap, savedFood(5, 'Side salad', '1', 50, 2)] }}
       mealNumber={1}
       nutrients={{ calories: 584, protein: 30 }}
     />,
@@ -137,13 +137,17 @@ test('shows a saved meal’s context and invokes edit and delete for that meal',
 
 test('the desktop chevron expands and collapses details for the current list', async () => {
   const user = userEvent.setup();
-  const oats = meal.items[0];
+  const oats = meal.meal_items[0];
   const items = [
-    { ...oats, component_snapshot: [{ ...oats, food_name: 'Oat flakes' }] },
-    { ...oats, id: 5, food_name: 'Milk' },
+    { ...oats, ingredient_snapshot: [{ ...oats, name: 'Oat flakes' }] },
+    { ...oats, id: 5, name: 'Milk' },
   ];
   renderWithProviders(
-    <DiaryMealCard meal={{ ...meal, items }} mealNumber={1} nutrients={{ calories: 400 }} />,
+    <DiaryMealCard
+      meal={{ ...meal, meal_items: items }}
+      mealNumber={1}
+      nutrients={{ calories: 400 }}
+    />,
   );
   const all = screen.getByRole('button', { name: 'Expand all meal items for Morning oats' });
   const milk = screen.getByRole('button', { name: 'Show macro breakdown for Milk' });
@@ -165,7 +169,7 @@ test('the desktop chevron expands and collapses details for the current list', a
 test('omits the daily share when the saved meal has no calorie total', () => {
   renderWithProviders(
     <DiaryMealCard
-      meal={{ ...meal, items: [] }}
+      meal={{ ...meal, meal_items: [] }}
       mealNumber={1}
       nutrients={{ calories: null }}
       dailyCalories={800}
@@ -200,7 +204,7 @@ test.runIf(import.meta.env.MODE === 'phone')(
     const left = menu.getBoundingClientRect();
     const right = chevron.getBoundingClientRect();
     expect(buttonAt((left.right + right.left) / 2, left.top + left.height / 2)).toBeNull();
-    const title = screen.getByRole('heading', { name: meal.name }).getBoundingClientRect();
+    const title = screen.getByRole('heading', { name: meal.title }).getBoundingClientRect();
     expect(buttonAt(title.left + 4, title.top + title.height / 2)).toBeNull();
   },
 );
@@ -221,7 +225,7 @@ test('opens just the selected meal on a phone and keeps its details reachable by
       />
       <DiaryMealCard
         compact
-        meal={{ ...meal, id: 10, name: 'Lunch' }}
+        meal={{ ...meal, id: 10, title: 'Lunch' }}
         mealNumber={2}
         nutrients={{ calories: null }}
       />
@@ -260,7 +264,7 @@ test('opens just the selected meal on a phone and keeps its details reachable by
   );
   const more = breakfast.getByRole('button', { name: 'More actions for Morning oats' });
   expect(breakfast.getByText('Meal 01')).toBeVisible();
-  expect(breakfast.getByRole('heading', { name: meal.name })).toBeVisible();
+  expect(breakfast.getByRole('heading', { name: meal.title })).toBeVisible();
   expect(toggle).toHaveTextContent(/^$/);
   await user.tab();
   expect(more).toHaveFocus();
@@ -302,7 +306,7 @@ test('compares saved portions by calories and reveals the selected food’s stor
   const items = [
     {
       id: 1,
-      food_name: 'Oats',
+      name: 'Oats',
       servings: '2',
       serving_label: 'one scoop',
       nutrients: [
@@ -313,9 +317,9 @@ test('compares saved portions by calories and reveals the selected food’s stor
     },
     {
       id: 2,
-      food_name: 'Yogurt',
+      name: 'Yogurt',
       producer: 'Dairy kitchen',
-      provenance: 'official',
+      holistic_provenance: 'official',
       confidence_score: '0',
       servings: '0.5',
       serving_label: 'one cup',
@@ -332,7 +336,7 @@ test('compares saved portions by calories and reveals the selected food’s stor
   ];
   renderWithProviders(
     <DiaryMealCard
-      meal={{ ...meal, items }}
+      meal={{ ...meal, meal_items: items }}
       mealNumber={1}
       nutrients={{ calories: 450, protein: 40, carbohydrates: 50, fat: 0 }}
     />,

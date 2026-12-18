@@ -16,13 +16,13 @@ from ..provider import (
 )
 
 
-def shared_food(
+def public_food(
     *,
     name,
     producer="",
     origin="generic",
-    components=None,
-    provenance=FoodVersionEvidence.Provenance.OFFICIAL,
+    ingredients=None,
+    holistic_provenance=FoodVersionEvidence.Provenance.OFFICIAL,
     confidence="0.990",
 ):
     return create_food_item(
@@ -35,7 +35,7 @@ def shared_food(
             "serving_quantity": Decimal("1"),
             "serving_unit": FoodItemVersion.ServingUnit.ITEM,
             "serving_label": "one item",
-            "provenance": provenance,
+            "holistic_provenance": holistic_provenance,
             "confidence_score": Decimal(confidence),
             "nutrients": {
                 "calories": Decimal("100"),
@@ -46,12 +46,15 @@ def shared_food(
             "sources": [
                 {
                     "title": f"{name} nutrition",
-                    "provider": producer or "Example source",
-                    "evidence": {"retrieved": True, "nutrients": {"calories": "100"}},
+                    "publisher": producer or "Example source",
+                    "retrieved_facts": {
+                        "retrieved": True,
+                        "nutrients": {"calories": "100"},
+                    },
                     "url": f"https://example.com/{name.lower().replace(' ', '-')}",
                 }
             ],
-            "components": components or [],
+            "ingredients": ingredients or [],
         },
         created_by=None,
     )
@@ -60,12 +63,12 @@ def shared_food(
 def ai_estimate():
     source = {
         "title": "Restaurant nutrition",
-        "provider": "Example Restaurant",
+        "publisher": "Example Restaurant",
         "url": "https://example.com/nutrition",
         "accessed_on": None,
         "is_official": True,
     }
-    component_nutrients = {
+    ingredient_nutrients = {
         "calories": "200",
         "protein": "12",
         "carbohydrates": "20",
@@ -75,7 +78,7 @@ def ai_estimate():
         "sodium": "300",
         "cholesterol": None,
     }
-    component = {
+    ingredient = {
         "key": "ai-0.0",
         "food_item_id": None,
         "food_version_id": None,
@@ -86,20 +89,20 @@ def ai_estimate():
         "serving_quantity": "1",
         "serving_unit": "item",
         "serving_label": "one patty",
-        "provenance": "ai_estimate",
+        "holistic_provenance": "ai_estimate",
         "source_kind": "ai_estimate",
         "confidence_score": "0.800",
-        "nutrients": component_nutrients,
+        "nutrients": ingredient_nutrients,
         "sources": [source],
-        "components": [],
+        "ingredients": [],
     }
     return {
-        "name": "Estimated burger",
+        "title": "Estimated burger",
         "confidence_score": Decimal("0.800"),
-        "provider_name": "OpenAI",
-        "provider_model": "gpt-test",
-        "provider_response_id": "resp_test",
-        "items": [
+        "estimation_provider": "OpenAI",
+        "estimation_model": "gpt-test",
+        "estimation_response_id": "resp_test",
+        "meal_items": [
             {
                 "key": "ai-0",
                 "food_item_id": None,
@@ -111,12 +114,12 @@ def ai_estimate():
                 "serving_quantity": "1",
                 "serving_unit": "item",
                 "serving_label": "one burger",
-                "provenance": "ai_estimate",
+                "holistic_provenance": "ai_estimate",
                 "source_kind": "ai_estimate",
                 "confidence_score": "0.800",
                 "nutrients": {field: "0" for field in NUTRIENT_FIELDS},
                 "sources": [source],
-                "components": [component],
+                "ingredients": [ingredient],
             }
         ],
     }
@@ -124,8 +127,8 @@ def ai_estimate():
 
 def simple_ai_estimate(*, name="Apple", calories="95"):
     estimate = ai_estimate()
-    estimate["name"] = name
-    item = estimate["items"][0]
+    estimate["title"] = name
+    item = estimate["meal_items"][0]
     item.update(
         {
             "name": name,
@@ -139,7 +142,7 @@ def simple_ai_estimate(*, name="Apple", calories="95"):
                 field: calories if field == "calories" else None
                 for field in NUTRIENT_FIELDS
             },
-            "components": [],
+            "ingredients": [],
         }
     )
     return estimate
@@ -148,8 +151,10 @@ def simple_ai_estimate(*, name="Apple", calories="95"):
 URL = "https://www.costco.com/food-court-nutrition.pdf"
 
 
-def pizza(*, components=False):
-    item = simple_ai_estimate(name="Cheese Pizza Slice", calories="710")["items"][0]
+def pizza(*, ingredients=False):
+    item = simple_ai_estimate(name="Cheese Pizza Slice", calories="710")["meal_items"][
+        0
+    ]
     item.update(
         producer="Costco Food Court",
         origin="restaurant",
@@ -161,10 +166,10 @@ def pizza(*, components=False):
     item["sources"] = [
         {
             "title": "Costco Food Court nutrition",
-            "provider": "Costco",
+            "publisher": "Costco",
             "url": URL,
             "is_official": True,
-            "evidence": {
+            "retrieved_facts": {
                 "retrieved": True,
                 "product_name": item["name"],
                 "brand": item["producer"],
@@ -177,18 +182,18 @@ def pizza(*, components=False):
             },
         }
     ]
-    if components:
-        child = simple_ai_estimate(name="Pizza crust", calories="400")["items"][0]
+    if ingredients:
+        child = simple_ai_estimate(name="Pizza crust", calories="400")["meal_items"][0]
         child["key"] = "crust"
         child["sources"] = []
         child["confidence_score"] = "0.5"
-        item["components"] = [child]
-    item["evidence"] = estimate_evidence(item, research_status="found")
+        item["ingredients"] = [child]
+    item["nutrient_provenance"] = estimate_evidence(item, research_status="found")
     return item
 
 
 def estimate(item):
-    return {**simple_ai_estimate(), "items": [item]}
+    return {**simple_ai_estimate(), "meal_items": [item]}
 
 
 def sdk_food(item):
@@ -197,10 +202,10 @@ def sdk_food(item):
             key: value
             for key, value in item.items()
             if key in EstimatedFood.model_fields
-            and key not in {"sources", "components"}
+            and key not in {"sources", "ingredients"}
         },
         sources=[],
-        components=[],
+        ingredients=[],
     )
 
 

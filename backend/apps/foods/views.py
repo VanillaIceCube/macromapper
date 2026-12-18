@@ -2,14 +2,14 @@ from rest_framework import status, viewsets
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from .permissions import IsPersonalFoodOwnerOrReadOnly
+from .permissions import IsPrivateFoodOwnerOrReadOnly
 from .serializers import FoodItemSerializer
-from .services import archive_personal_food, build_component_map, foods_for
+from .services import archive_private_food, build_ingredient_map, foods_for
 
 
 class FoodItemViewSet(viewsets.ModelViewSet):
     serializer_class = FoodItemSerializer
-    permission_classes = [IsAuthenticated, IsPersonalFoodOwnerOrReadOnly]
+    permission_classes = [IsAuthenticated, IsPrivateFoodOwnerOrReadOnly]
     filter_backends = []
     search_fields = [
         "name",
@@ -52,13 +52,13 @@ class FoodItemViewSet(viewsets.ModelViewSet):
         elif requested_offset > 0:
             queryset = queryset[requested_offset:]
         foods = list(queryset)
-        component_map = build_component_map(
+        ingredient_map = build_ingredient_map(
             food.current_version_id for food in foods if food.current_version_id
         )
         serializer = self.get_serializer(
             foods,
             many=True,
-            context={"request": request, "component_map": component_map},
+            context={"request": request, "ingredient_map": ingredient_map},
         )
         return Response(serializer.data)
 
@@ -67,10 +67,10 @@ class FoodItemViewSet(viewsets.ModelViewSet):
         version_ids = (
             [instance.current_version_id] if instance.current_version_id else []
         )
-        component_map = build_component_map(version_ids)
+        ingredient_map = build_ingredient_map(version_ids)
         serializer = self.get_serializer(
             instance,
-            context={"request": request, "component_map": component_map},
+            context={"request": request, "ingredient_map": ingredient_map},
         )
         return Response(serializer.data)
 
@@ -82,10 +82,10 @@ class FoodItemViewSet(viewsets.ModelViewSet):
         version_ids = (
             [instance.current_version_id] if instance.current_version_id else []
         )
-        component_map = build_component_map(version_ids)
+        ingredient_map = build_ingredient_map(version_ids)
         output_serializer = self.get_serializer(
             instance,
-            context={"request": request, "component_map": component_map},
+            context={"request": request, "ingredient_map": ingredient_map},
         )
         headers = self.get_success_headers(output_serializer.data)
         return Response(
@@ -106,12 +106,12 @@ class FoodItemViewSet(viewsets.ModelViewSet):
         version_ids = (
             [instance.current_version_id] if instance.current_version_id else []
         )
-        component_map = build_component_map(version_ids)
+        ingredient_map = build_ingredient_map(version_ids)
         output_serializer = self.get_serializer(
             instance,
-            context={"request": request, "component_map": component_map},
+            context={"request": request, "ingredient_map": ingredient_map},
         )
         return Response(output_serializer.data)
 
     def perform_destroy(self, instance):
-        archive_personal_food(self.request.user, instance)
+        archive_private_food(self.request.user, instance)

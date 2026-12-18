@@ -34,7 +34,7 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
         provider.assert_not_called()
         item = proposal.meal_items[0]
         self.assertEqual(item["name"], "Red apple")
-        self.assertEqual(item["selected_portion_key"], "size:small")
+        self.assertEqual(item["portion_key"], "size:small")
         self.assertEqual(Decimal(item["servings"]), 2)
 
     def test_initial_large_intent_does_not_reuse_unsupported_small_catalog_serving(
@@ -45,8 +45,8 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
         description = "Two large yellow apples"
         provider = Mock()
         provider.extract_intents.return_value = {
-            "name": "Yellow apples",
-            "items": [
+            "title": "Yellow apples",
+            "meal_items": [
                 {
                     "raw_text": description,
                     "search_name": "Yellow apple",
@@ -71,7 +71,7 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
         self.assertNotEqual(item["food_version_id"], original["food_version_id"])
         self.assertEqual(Decimal(item["serving_weight_grams"]), Decimal("225"))
         self.assertEqual(Decimal(item["servings"]), Decimal("2"))
-        self.assertEqual(item["selected_portion_key"], "size:large")
+        self.assertEqual(item["portion_key"], "size:large")
         self.assertEqual(food.versions.count(), 2)
         meal = accept_reviewed_proposal(self.user, proposal)
         self.assertEqual(meal.meal_items.get().calories, Decimal("240"))
@@ -82,17 +82,17 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
         )
 
     def test_natural_size_without_base_weight_does_not_resolve_large_intent(self):
-        personal = self.weightless_medium_personal_apple()
-        original_version_id = personal.current_version_id
-        catalog = _catalog_food(personal.current_version)
+        private_apple = self.existing_private_apple()
+        original_version_id = private_apple.current_version_id
+        catalog = _catalog_food(private_apple.current_version)
         self.assertNotIn(
             "size:large", {option["key"] for option in catalog["portion_options"]}
         )
         description = "Two large yellow apples"
         provider = Mock()
         provider.extract_intents.return_value = {
-            "name": "Yellow apples",
-            "items": [
+            "title": "Yellow apples",
+            "meal_items": [
                 {
                     "raw_text": description,
                     "search_name": "Yellow apple",
@@ -113,20 +113,20 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
         provider.extract_intents.assert_called_once_with(description)
         provider.estimate.assert_called_once_with(description)
         item = proposal.meal_items[0]
-        self.assertNotEqual(item["food_item_id"], personal.pk)
-        self.assertEqual(item["selected_portion_key"], "size:large")
+        self.assertNotEqual(item["food_item_id"], private_apple.pk)
+        self.assertEqual(item["portion_key"], "size:large")
         self.assertEqual(Decimal(item["serving_weight_grams"]), Decimal("225"))
         self.assertEqual(Decimal(item["servings"]), Decimal("2"))
         meal = accept_reviewed_proposal(self.user, proposal)
         self.assertEqual(meal.meal_items.get().calories, Decimal("240"))
-        personal.refresh_from_db()
-        self.assertEqual(personal.current_version_id, original_version_id)
-        self.assertIsNone(personal.current_version.serving_weight_grams)
-        self.assertEqual(personal.current_version.calories, Decimal("80"))
-        self.assertEqual(personal.versions.count(), 1)
+        private_apple.refresh_from_db()
+        self.assertEqual(private_apple.current_version_id, original_version_id)
+        self.assertIsNone(private_apple.current_version.serving_weight_grams)
+        self.assertEqual(private_apple.current_version.calories, Decimal("80"))
+        self.assertEqual(private_apple.versions.count(), 1)
 
     def test_declared_medium_base_remains_usable_without_base_weight(self):
-        personal = self.weightless_medium_personal_apple()
+        private_apple = self.existing_private_apple()
         with patch("apps.estimates.services.get_estimation_provider") as provider:
             proposal = create_proposal(
                 owner=self.user,
@@ -135,15 +135,15 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
             )
         provider.assert_not_called()
         item = proposal.meal_items[0]
-        self.assertEqual(item["food_item_id"], personal.pk)
-        self.assertEqual(item["food_version_id"], personal.current_version_id)
-        self.assertEqual(item["selected_portion_key"], "base")
+        self.assertEqual(item["food_item_id"], private_apple.pk)
+        self.assertEqual(item["food_version_id"], private_apple.current_version_id)
+        self.assertEqual(item["portion_key"], "base")
         self.assertEqual(Decimal(item["servings"]), Decimal("2"))
         self.assertIsNone(item["serving_weight_grams"])
         meal = accept_reviewed_proposal(self.user, proposal)
         self.assertEqual(meal.meal_items.get().calories, Decimal("160"))
         self.assertEqual(
-            meal.meal_items.get().food_version_id, personal.current_version_id
+            meal.meal_items.get().food_version_id, private_apple.current_version_id
         )
 
     def test_unsupported_serialized_size_publishes_new_version_instead_of_small_addon(
@@ -161,12 +161,12 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
         self.assertNotIn(
             "large", f"{addition['name']} {addition['serving_label']}".casefold()
         )
-        self.assertEqual(addition["selected_portion_key"], "size:large")
+        self.assertEqual(addition["portion_key"], "size:large")
         outcome = apply_proposal_follow_up(
             proposal=proposal,
             owner=self.user,
-            follow_up="I also ate one large yellow apple separately",
-            items=deepcopy(proposal.meal_items),
+            change_request="I also ate one large yellow apple separately",
+            meal_items=deepcopy(proposal.meal_items),
             result={**self.size_estimate(addition), "items_to_add": [addition]},
         )
         self.assertTrue(outcome["applied"])
@@ -186,7 +186,7 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
             Decimal(proposal.meal_items[1]["serving_weight_grams"]), Decimal("225")
         )
         self.assertEqual(Decimal(proposal.meal_items[1]["servings"]), Decimal("1"))
-        self.assertEqual(proposal.meal_items[1]["selected_portion_key"], "size:large")
+        self.assertEqual(proposal.meal_items[1]["portion_key"], "size:large")
         self.assertEqual(food.versions.count(), 2)
         meal = accept_reviewed_proposal(self.user, proposal)
         self.assertEqual(
@@ -212,7 +212,7 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
         provider.assert_not_called()
         item = deepcopy(proposal.meal_items[0])
         self.assertIn("g", {option["key"] for option in item["portion_options"]})
-        item.update(selected_portion_key="g", servings="1.5")
+        item.update(portion_key="g", servings="1.5")
         proposal.current_revision.meal_items = secure_review_items(
             original_items=proposal.meal_items, owner=self.user, items=[item]
         )
@@ -244,7 +244,7 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
                 self.assertEqual(item["food_item_id"], food.pk)
                 self.assertEqual(item["food_version_id"], original["food_version_id"])
                 self.assertEqual(Decimal(item["servings"]), Decimal("2"))
-                self.assertEqual(item["selected_portion_key"], "base")
+                self.assertEqual(item["portion_key"], "base")
                 self.assertEqual(Decimal(item["serving_weight_grams"]), Decimal("150"))
 
     def test_size_constraint_is_not_borrowed_from_another_food_in_same_clause(self):
@@ -259,7 +259,7 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
         self.assertEqual(len(proposal.meal_items), 2)
         red, yellow = proposal.meal_items
         self.assertEqual(red["food_item_id"], self.apple.pk)
-        self.assertEqual(red["selected_portion_key"], "size:large")
+        self.assertEqual(red["portion_key"], "size:large")
         self.assertEqual(Decimal(red["servings"]), Decimal("3"))
         self.assertEqual(yellow["food_item_id"], food.pk)
         self.assertEqual(yellow["food_version_id"], original["food_version_id"])
@@ -286,12 +286,12 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
             ),
             key="weight-only-apple",
         )
-        self.assertEqual(addition["selected_portion_key"], "base")
+        self.assertEqual(addition["portion_key"], "base")
         outcome = apply_proposal_follow_up(
             proposal=proposal,
             owner=self.user,
-            follow_up="I also ate one yellow apple weighing 225 grams",
-            items=deepcopy(proposal.meal_items),
+            change_request="I also ate one yellow apple weighing 225 grams",
+            meal_items=deepcopy(proposal.meal_items),
             result={**self.size_estimate(addition), "items_to_add": [addition]},
         )
         self.assertTrue(outcome["applied"])
@@ -316,10 +316,10 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
 
     def test_added_size_does_not_merge_different_version_serving_bases(self):
         small_definition = version_definition(self.apple.current_version)
-        observation = self.apple.current_version.preferred_evidence
+        evidence_record = self.apple.current_version.preferred_evidence
         small_definition.update(
-            provenance=observation.holistic_provenance,
-            confidence_score=observation.confidence_score,
+            holistic_provenance=evidence_record.holistic_provenance,
+            confidence_score=evidence_record.confidence_score,
         )
         large_definition = deepcopy(small_definition)
         large_definition.update(
@@ -363,8 +363,8 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
             outcome = apply_proposal_follow_up(
                 proposal=proposal,
                 owner=self.user,
-                follow_up="I also ate one more large apple separately",
-                items=deepcopy(proposal.meal_items),
+                change_request="I also ate one more large apple separately",
+                meal_items=deepcopy(proposal.meal_items),
                 result={"items_to_add": [deepcopy(added_large)]},
             )
             self.assertTrue(outcome["applied"])
@@ -374,7 +374,7 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
             added = proposal.meal_items[1]
             self.assertEqual(added["food_item_id"], self.apple.pk)
             self.assertEqual(added["food_version_id"], current_small.pk)
-            self.assertEqual(added["selected_portion_key"], "size:large")
+            self.assertEqual(added["portion_key"], "size:large")
             self.assertEqual(
                 Decimal(added["servings"]), Decimal(expected_current_servings)
             )

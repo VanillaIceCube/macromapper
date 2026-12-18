@@ -36,8 +36,8 @@ class NaturalServingSelectionTests(NaturalServingFixtures, TestCase):
             result = apply_proposal_follow_up(
                 proposal=proposal,
                 owner=self.user,
-                follow_up=f"Make them {key}",
-                items=proposal.meal_items,
+                change_request=f"Make them {key}",
+                meal_items=proposal.meal_items,
                 result={
                     "portion_updates": [{"key": "apple", "portion_key": f"size:{key}"}]
                 },
@@ -59,12 +59,10 @@ class NaturalServingSelectionTests(NaturalServingFixtures, TestCase):
         self.assertEqual(FoodItem.objects.filter(visibility="private").count(), 0)
         client = APIClient()
         client.force_authenticate(self.user)
-        response = client.get(f"/api/meals/{meal.pk}/")
+        response = client.get(f"/api/meal-entries/{meal.pk}/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(
-            response.data["items"][0]["selected_portion_key"], "size:large"
-        )
-        self.assertEqual(Decimal(response.data["items"][0]["servings"]), 3)
+        self.assertEqual(response.data["meal_items"][0]["portion_key"], "size:large")
+        self.assertEqual(Decimal(response.data["meal_items"][0]["servings"]), 3)
 
     def test_provider_separates_generic_size_and_preserves_branded_size_name(self):
         generic = EstimatedFood(
@@ -79,7 +77,7 @@ class NaturalServingSelectionTests(NaturalServingFixtures, TestCase):
         )
         item = _serialize_food(generic, key="apple")
         self.assertEqual(item["name"], "red apple")
-        self.assertEqual(item["selected_portion_key"], "size:small")
+        self.assertEqual(item["portion_key"], "size:small")
         branded = generic.model_copy(
             update={
                 "name": "Jumbo Apple Snack",
@@ -93,7 +91,7 @@ class NaturalServingSelectionTests(NaturalServingFixtures, TestCase):
 
     def test_custom_grams_to_natural_size_preserves_weight_and_nutrition(self):
         item = _catalog_food(self.apple.current_version, servings="2", key="apple")
-        item["selected_portion_key"] = "g"
+        item["portion_key"] = "g"
         proposal = start_proposal(
             owner=self.user,
             entry_date=date(2026, 11, 11),
@@ -103,8 +101,8 @@ class NaturalServingSelectionTests(NaturalServingFixtures, TestCase):
         result = apply_proposal_follow_up(
             proposal=proposal,
             owner=self.user,
-            follow_up="Show large portions",
-            items=proposal.meal_items,
+            change_request="Show large portions",
+            meal_items=proposal.meal_items,
             result={"portion_updates": [{"key": "apple", "portion_key": "size:large"}]},
         )
         self.assertEqual(Decimal(result["proposal"].meal_items[0]["servings"]), 2)
@@ -152,8 +150,8 @@ class NaturalServingSelectionTests(NaturalServingFixtures, TestCase):
         outcome = apply_proposal_follow_up(
             proposal=proposal,
             owner=self.user,
-            follow_up="I also ate one large red apple separately",
-            items=deepcopy(proposal.meal_items),
+            change_request="I also ate one large red apple separately",
+            meal_items=deepcopy(proposal.meal_items),
             result={"items_to_add": [added_large]},
         )
         self.assertTrue(outcome["applied"])
@@ -163,7 +161,7 @@ class NaturalServingSelectionTests(NaturalServingFixtures, TestCase):
         large = proposal.meal_items[1]
         self.assertEqual(large["food_item_id"], self.apple.pk)
         self.assertEqual(large["food_version_id"], self.apple.current_version_id)
-        self.assertEqual(large["selected_portion_key"], "size:large")
+        self.assertEqual(large["portion_key"], "size:large")
         self.assertEqual(Decimal(large["servings"]), Decimal("1.5"))
         multiplier = next(
             Decimal(option["serving_multiplier"])
@@ -212,7 +210,7 @@ class NaturalServingSelectionTests(NaturalServingFixtures, TestCase):
         )
         self.assertEqual(addition["name"].casefold(), "red apple")
         self.assertEqual(addition["serving_label"], "1 item")
-        self.assertEqual(addition["selected_portion_key"], "size:large")
+        self.assertEqual(addition["portion_key"], "size:large")
         self.assertEqual(
             next(
                 Decimal(option["serving_multiplier"])
@@ -224,8 +222,8 @@ class NaturalServingSelectionTests(NaturalServingFixtures, TestCase):
         outcome = apply_proposal_follow_up(
             proposal=proposal,
             owner=self.user,
-            follow_up="I also ate one large apple separately",
-            items=deepcopy(proposal.meal_items),
+            change_request="I also ate one large apple separately",
+            meal_items=deepcopy(proposal.meal_items),
             result={"items_to_add": [addition]},
         )
         self.assertTrue(outcome["applied"])
@@ -240,7 +238,7 @@ class NaturalServingSelectionTests(NaturalServingFixtures, TestCase):
             [self.apple.current_version_id, self.apple.current_version_id],
         )
         self.assertEqual(
-            [item["selected_portion_key"] for item in proposal.meal_items],
+            [item["portion_key"] for item in proposal.meal_items],
             ["size:small", "size:large"],
         )
         self.assertEqual(

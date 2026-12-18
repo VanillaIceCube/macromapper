@@ -27,18 +27,23 @@ def compact(apps, schema_editor):
             return LEGACY
         if "nutrients" not in facts and "status" not in facts:
             return {**LEGACY, **facts}
+        if facts.get("status") == "source_backed_ai_components":
+            facts = {**facts, "status": "source_backed_ai_ingredients"}
         return nutrient_provenance(facts, confidence)
 
     transform(apps, schema_editor, convert)
 
 
 def expand(apps, schema_editor):
-    from apps.foods.evidence import observation_evidence
+    from apps.foods.evidence import expand_nutrient_provenance
 
     def convert(facts, confidence):
         if facts == LEGACY:
             return {}
-        return observation_evidence(facts, confidence)
+        result = expand_nutrient_provenance(facts, confidence)
+        if result.get("status") == "source_backed_ai_ingredients":
+            return {**result, "status": "source_backed_ai_components"}
+        return result
 
     transform(apps, schema_editor, convert)
 

@@ -22,7 +22,7 @@ Start at the project URL configuration to trace a request to its Django app. The
 | [User](apps/authentication/models.py) and [Settings](apps/settings/models.py) | User identifies the account. Settings provides its preferences record on first use, even while the preferences object is empty. |
 | [FoodItem and FoodItemVersion](apps/foods/models.py) | A food holds identity, visibility and the current version. Each version fixes a serving and its nutrients. |
 | [FoodIngredient](apps/foods/models.py) | Each row links a `recipe` version to the exact `ingredient` version it uses. `position` sets the display order and `servings` sets the amount per serving of the recipe. |
-| [FoodVersionEvidence and NutritionSource](apps/foods/models.py) | Each observation records how one set of nutrition values was obtained, which nutrients were verified, and any AI attribution. Each citation records the facts retrieved from one source for that observation. |
+| [FoodVersionEvidence and NutritionSource](apps/foods/models.py) | Each evidence record describes how one set of nutrition values was obtained, which nutrients were verified, and any AI attribution. Each citation records the facts retrieved from one source for that check. |
 | [MealProposal and MealProposalRevision](apps/estimates/models.py) | The private proposal tracks its owner, estimation details, current revision and acceptance. Each revision stores a title, date, notes and meal items. |
 | [MealEntry and MealItem](apps/meals/models.py) | An entry groups foods by owner and date. Each item keeps the portion and nutrient totals as logged. Its recorded evidence identifies both the nutrition check and the exact food version. |
 | [MealIngredient](apps/meals/models.py) | Each row records an ingredient in one private meal item. It keeps the ingredient’s exact evidence, parent, position, serving count, portion choice and any nutrient edits. |
@@ -108,46 +108,24 @@ MacroMapper uses the template’s five account endpoints under `/auth/` for regi
 
 ### Food catalog API
 
-All food and nutrient endpoints require a JWT access token.
+Use a JWT access token for food, diary and proposal requests. Send only the listed write fields. Unknown fields, read-only fields and obsolete filters fail validation, including fields inside ingredients and sources.
 
-- `GET /api/foods/`
-  - Returns active public foods plus private foods owned by the current user.
-  - Accepts `?search=` for case-insensitive name, producer, and source lookup.
-  - Filters combine with search: `visibility=private|public`, a partial `producer`,
-    one or more comma-separated `provenance` values, and
-    `origin=generic|branded|restaurant|homemade`.
-  - Accepts bounded `limit` and supported `ordering` parameters so catalog
-    browsing does not require loading the full visible catalog.
-- `GET /api/foods/{id}/`
-  - Returns the current serving quantity/unit and human-readable serving label,
-    provenance, confidence, nutrients, sources,
-    and exact component-version references.
-- `POST /api/foods/`
-  - Send visibility "public" only when the contributor confirms sharing with signed-in users. A public entry uses community provenance and cannot include private components. A homemade recipe can have an optional producer byline. No account name is inferred.
-  - Only homemade foods accept an explicit "private" choice. Omitted visibility keeps legacy requests private regardless of origin. PATCH cannot publish existing foods.
-- `PATCH /api/foods/{id}/`
-  - Updates owned identity fields and creates a new immutable definition when
-    `definition` is supplied.
-- `DELETE /api/foods/{id}/`
-  - Archives an owned personal food without erasing its definitions.
-Public foods cannot be edited through PATCH. Other users’ private foods
-resolve as not found. Use `food_item_id` for each component's catalog reference.
-Composite definitions store quantities as a decimal count
-of each child's serving and pin the exact child version, so later catalog edits
-do not rewrite a composite.
+- `GET /api/food-items/` returns active public foods and the current user's private foods. Search by name, producer or source with `search`. Combine `visibility=private|public`, `origin=generic|branded|restaurant|homemade`, a partial `producer` and comma-separated `holistic_provenance` values. Use `ordering`, `offset` and `limit` for browsing.
+- `GET /api/food-items/{id}/` returns the current version, structured serving options, nutrients, provenance, citations and nested `ingredients`.
+- `POST /api/food-items/` requires a name, explicit `visibility` and a `definition`. Branded and restaurant foods require a producer. Public homemade foods may credit a producer. The service never inserts the account name.
+- `PATCH /api/food-items/{id}/` updates an owned private food. Supplying a complete `definition` adds an immutable version. Visibility cannot change here.
+- `DELETE /api/food-items/{id}/` archives an owned private food while preserving versions used by the diary.
 
-Nutrient columns use canonical units and apply to the definition's declared
-serving: calories (`kcal`); protein, carbohydrates, fat, fiber, and sugar (`g`);
-and sodium and cholesterol (`mg`). A null column means unavailable, while an
-explicit zero means a known zero. Additional nutrients can be introduced with
-nullable schema migrations so existing catalog versions remain unknown rather
-than being rewritten as zero.
+Public foods are visible to signed-in MacroMapper users. Choose `public` explicitly before publication. Only homemade foods may be created with `private` visibility. An omitted choice fails validation. Public recipes require public ingredients. Existing private foods remain private and other accounts cannot retrieve them.
 
-Create and update requests supply a nested `definition` object:
+Each recipe ingredient supplies `food_item_id`, `servings` and a distinct `position`. The server pins the exact ingredient version. Calories use kcal, sodium and cholesterol use mg, and other nutrients use g. Zero means a known zero. A null or absent nutrient is unknown.
+
+This example creates a public branded food. The server sets the attribution for manual food creation based on visibility and treats the submission as unverified.
 
 ```json
 {
   "name": "Example toast",
+  "visibility": "public",
   "origin": "branded",
   "producer": "Example Bakery",
   "product_code": "00123",
@@ -155,14 +133,11 @@ Create and update requests supply a nested `definition` object:
     "serving_quantity": "1",
     "serving_unit": "item",
     "serving_label": "one slice",
-    "provenance": "user_entered",
+    "holistic_provenance": "community_estimate",
     "confidence_score": null,
-    "nutrients": {
-      "calories": "80",
-      "fiber": "0"
-    },
+    "nutrients": { "calories": "80", "fiber": "0" },
     "sources": [],
-    "components": []
+    "ingredients": []
   }
 }
 ```
@@ -171,49 +146,17 @@ Create and update requests supply a nested `definition` object:
 
 ### Meal diary API
 
-All meal endpoints require a JWT access token and expose only the authenticated
-user's entries.
+All diary operations are scoped to the authenticated owner.
 
-- `GET /api/meals/?date=YYYY-MM-DD`
-- `GET /api/meals/{id}/`
-- `POST /api/meals/`
-- `PATCH /api/meals/{id}/`
-- `DELETE /api/meals/{id}/`
-- `POST /api/meals/drafts/` with the complete reviewed meal item tree
-  - Creates a meal from the same editable draft used by manual mapping and AI
-    review. Nutrition and ingredient edits stay on the private meal item.
-- `PUT /api/meals/{id}/draft/` with the complete reviewed meal item tree
-  - Updates the existing meal in place. Both adjusted and unchanged items retain
-    their original catalog versions.
-- `POST /api/meals/{id}/adjustments/` with an `adjustment`, the current meal
-  details, and editable items
-  - Applies the existing constrained AI-adjustment flow to a temporary draft
-    and returns it for review without changing the saved meal. The edited meal
-    is persisted only when the client subsequently saves it.
-- `GET /api/meals/daily/?date=YYYY-MM-DD`
-  - Returns the day's meals and summed saved nutrient values.
+- `GET /api/meal-entries/?entry_date=YYYY-MM-DD` lists entries. `GET /api/meal-entries/daily/?entry_date=YYYY-MM-DD` returns `entry_date`, `meal_entries` and `totals` for that day.
+- `GET`, `PATCH` and `DELETE` on `/api/meal-entries/{id}/` read, update or remove one entry.
+- `POST /api/meal-entries/` takes `entry_date`, optional `title` and `notes`, and a list of `meal_items`. Each item needs a visible `food_item_id`, positive `servings` and a unique `position`. New entries use current versions. For quantity edits, send the original `food_version_id` at the same position to preserve the pinned version and meal-specific adjustments.
+- `POST /api/meal-entries/drafts/` and `PUT /api/meal-entries/{id}/draft/` save the editor's full `meal_items` tree with `entry_date`, `title` and optional `notes`. Each food has a stable `key`, `name`, `food_item_id`, `food_version_id`, serving fields, `portion_key`, `nutrients` and nested `ingredients`. Existing archived versions are valid only if the meal already uses them. Attribution is restored from server records.
+- `POST /api/meal-entries/{id}/adjustments/` takes `change_request` and the current draft. The response includes `applied`, `change_summary` and a temporary `proposal`. Save the reviewed draft to change the diary.
 
-Saved meals include the accepted proposal’s estimation method and provider in the read-only
-`estimate_source` field, alongside its nullable `confidence_score`. A directly
-logged meal has a null `estimate_source`. Each food has its own provenance,
-confidence, provider and source links.
+For REST creation, an omitted or blank title gets a local numbered title such as `Meal-00`. Numbering starts at the owner's meal count that day and skips titles in use. Saving a meal never calls AI to generate a title.
 
-Create requests provide `entry_date`, optional `name` and `notes`, and
-`item_inputs`. A new diary entry or draft with a blank or omitted name gets a
-local name such as `Meal-00` or `Meal-01`. The number starts at the owner's meal
-count for that date and skips names already in use. Saving a meal never calls
-AI to name it. Each item contains a visible `food_item_id`, positive `servings`,
-and a unique `order`. Saved items pin and copy the selected Food Item version,
-including its nested composite components and nullable nutrient columns.
-Editing an existing item submits its returned `food_version_id` as
-`food_version` so quantity changes continue to use the original saved values even
-if the catalog has since changed.
-
-The draft endpoints accept `entry_date`, `name`, optional `notes`, and `items`
-in the meal-proposal review shape. This full tree supports quantity, portion,
-nutrition, source, and nested-component edits consistently for manual meals,
-AI-reviewed meals, and existing diary entries. Existing archived food versions
-remain valid only when they were already pinned by the meal being updated.
+Each saved item includes consumed nutrient amounts and its `ingredient_snapshot`. The read-only `estimate_source` exposes `estimation_method` and `estimation_provider` when a proposal was accepted. Direct entries have a null estimate source.
 
 <a id="-meal-proposal-api"></a>
 
@@ -228,64 +171,61 @@ The [proposal view](apps/estimates/views.py) and the MCP tools call the same
 `accept_reviewed_proposal` [service](apps/estimates/services.py). It locks the
 draft, verifies its owner and records the accepted meal and food versions together.
 The [proposal review tests](apps/estimates/tests/test_proposal_review.py) follow an
-edited nutrient value back to its shared food version and source URL.
+edited nutrient value back to its public food version and source URL.
 
 - `GET /api/meal-proposals/`
 - `GET /api/meal-proposals/{id}/`
-- `POST /api/meal-proposals/` with `description` and `entry_date`
+- `POST /api/meal-proposals/` with `original_description` and `entry_date`
   - Returns descriptions fully resolved by the fast deterministic catalog path
     without calling the model. When that path leaves anything unresolved,
-    OpenAI first extracts separate structured food intents containing provider,
+    OpenAI first extracts separate structured food intents containing producer,
     quantity, aliases, and product-defining terms without web search.
-  - Resolves each extracted intent independently against visible shared and
-    personal catalog foods. Provider constraints and product-defining terms
+  - Resolves each extracted intent independently against visible public and
+    private catalog foods. Producer constraints and product-defining terms
     prevent a generic or partial match from selecting a different menu item.
     Only intents still unmatched are sent to OpenAI with web search for a full
     nutrition estimate.
-  - Materializes the normalized AI result and its components as deduplicated,
-    immediately active, read-only shared Food Items only after a server-side
+  - Materializes the normalized AI result and its ingredients as deduplicated,
+    immediately active, read-only public foods only after a server-side
     publication boundary reconstructs allowlisted fields, validates numeric and
     source data, normalizes catalog text, and rejects control, markup, URL-like,
     instruction-like, or personal-metadata payloads. The private proposal
-    references those exact versions; its description, date, owner, and review
-    state are never copied into the shared catalog.
-- `PATCH /api/meal-proposals/{id}/` with edited `name`, `entry_date`, and/or
-  `items`
-- `POST /api/meal-proposals/{id}/follow-up/` with `follow_up`, the current
-  `name`, `notes`, `entry_date`, and current `items`
+    references those exact versions. Its description, date, owner and review
+    state stay private.
+- `PATCH /api/meal-proposals/{id}/` with edited `title`, `entry_date`, `notes` and/or
+  `meal_items`
+- `POST /api/meal-proposals/{id}/follow-up/` with `change_request`, the current
+  `title`, `notes`, `entry_date`, and current `meal_items`
   - Sends the original description and current reviewed draft to the estimation
     provider, then applies validated additions and corrections to the targeted items.
   - Preserves existing foods and local review edits, rejects duplicate
     additions, and requires the provider to make a disclosed best-effort
     assumption when a target or portion is ambiguous.
   - Resolves AI-extracted additions against the visible catalog before
-    materializing genuinely new shared foods with their sources and provenance,
+    materializing genuinely new public foods with their sources and provenance,
     then records a separate immutable `ai_follow_up` proposal revision.
-- `POST /api/meal-proposals/adjustments/` with an `adjustment`, the current
-  builder `name`, `entry_date`, optional `notes`, and editable `items`
+- `POST /api/meal-proposals/adjustments/` with a `change_request`, the current
+  builder `title`, `entry_date`, optional `notes`, and editable `meal_items`
   - Creates a draft from manually assembled foods, then applies the requested
     constrained AI adjustment when possible.
 - `DELETE /api/meal-proposals/{id}/` for unaccepted drafts
-- `POST /api/meal-proposals/{id}/accept/`
+- `POST /api/meal-proposals/{id}/accept/` with an empty body
   - Creates a dated meal snapshot and locks the proposal. Edited portions
     report `user_modified_estimate` with no verification or confidence score.
-    The original observation remains linked for attribution.
+    The original evidence record remains linked for attribution.
 
 Estimation can reuse a visible catalog match without a provider call. Research for unmatched items uses the existing deadline and worker limits. The provider flow keeps `store=false`. A failed follow-up preserves the draft. [Provider and publication tests](apps/estimates/tests/test_catalog_publication.py)
 
 ### Proposal history
 
-`MealProposal.estimation_method` is `catalog` for catalog matches and `ai` for AI estimates or applied AI changes. `estimation_provider` identifies the service. Migration `0010` renames `generator` and converts `openai` to `ai` without changing provider attribution. The API still returns `generator` with `catalog` or `openai` for existing clients.
+`MealProposal` stores the private `original_description` and the estimation method (`catalog` or `ai`). The service, model and response are recorded separately as `estimation_provider`, `estimation_model` and `estimation_response_id`.
 
-The proposal keeps the initial input in `original_description`, exposed as `description` in the API. Its `current_revision` points to the numbered `MealProposalRevision` that supplies `title`, `entry_date`, `notes` and `meal_items`. Accessing `proposal.meal_items` reads the revision’s JSON. An initial builder draft can have an empty list. Saving a review, applying an AI follow-up and accepting the proposal append revisions and advance the pointer in the same transaction. A date or notes change saved without an applicable AI food edit counts as a user review.
+`current_revision` points to the numbered `MealProposalRevision` that supplies `title`, `entry_date`, `notes` and `meal_items`. Revisions record `revision_type`, `change_request` and `change_summary`. Sort by `revision_number` to read the history. An empty builder draft is valid. A user review, applied AI follow-up or acceptance appends a revision and advances the pointer atomically.
 
-`revision_type` records why a revision exists. `created_by` can distinguish an automatically generated proposal from one the owner assembled. The API keeps `name`, `items`, `kind`, `follow_up` and `message`. It calculates `parent_revision_id` from the preceding revision in numerical order.
+Acceptance sets `accepted_at` and links the new `meal_entry_id`. The API derives `status` from the timestamp. Deleting the entry clears the link and leaves the proposal locked. [Proposal review tests](apps/estimates/tests/test_proposal_review.py)
 
-Only acceptance creates a diary entry from the proposal. It records `accepted_at` and links the `meal_entry`. The API derives `status` from that timestamp. Removing the diary entry clears the link and leaves the proposal locked. Manual meals can be logged directly. [Proposal review tests](apps/estimates/tests/test_proposal_review.py)
+Migration `0009` preserves unknown dates and detects conflicting acceptance records. Migration `0011` checks the order of existing revisions and links the current content. Migration `0013` converts saved draft trees and source data without calling an AI service, publishing a food or changing the meal's nutrition. Conflicting keys stop migration for review. [Migration tests](apps/estimates/tests/test_proposal_migrations.py)
 
-Estimates migration `0009` keeps earlier revision dates unknown. It stops for review if a stored status contradicts the acceptance record. Proposal metadata uses `estimation_provider`, `estimation_model` and `estimation_response_id` like food evidence. The API retains `provider_name`, `provider_model`, `provider_response_id` and `accepted_meal_id`. Migration `0011` links each proposal to its latest matching revision or appends a snapshot when its current content differs or has no history. It stops for review if the old parent links disagree with revision order. [Migration tests](apps/estimates/tests/test_proposal_migrations.py)
-
-<a id="-domain-contracts"></a>
 <a id="-food-identity-and-portions"></a>
 
 ## 🥗 Nutrition rules
@@ -298,13 +238,13 @@ Each row has a primary key. Signatures help match new submissions to existing re
 
 - `FoodItem.signature` matches a public product by normalized name, producer, origin and optional product code. Branded and restaurant classifications can describe the same commercial product. Homemade bylines stay separate from commercial producers. Existing collisions keep their IDs and require review before publication. [Identity rules](apps/foods/identity.py) · [Matching examples](apps/foods/tests/test_canonical_identity.py)
 - `FoodItemVersion.signature` matches the serving, nutrients and pinned ingredients within a food. For recipes it also records which verified totals override ingredient sums. Changing that calculation creates a new version.
-- `FoodVersionEvidence.signature` matches an observation within a version. New confidence, verification, regional evidence, AI responses or citations can support the same definition. Each observation cites a URL at most once.
+- `FoodVersionEvidence.signature` matches an evidence record within a version. New confidence, verification, regional evidence, AI responses or citations can support the same definition. Each evidence record cites a URL at most once.
 
-The original observation (`is_original`) preserves attribution. The preferred observation (`is_preferred`) supplies the catalog's provenance, verification and confidence. A new check becomes preferred only when it has stronger evidence. The same check can hold both flags. Food migration `0016` renames the preference flag and keeps its uniqueness constraint per version. The catalog shows each cited URL once. Existing meals keep their recorded observation and nutrition. [Publication and version-selection tests](apps/foods/tests/test_version_publication.py)
+The original evidence record (`is_original`) preserves attribution. The preferred evidence record (`is_preferred`) supplies the catalog's provenance, verification and confidence. A new check becomes preferred only when it has stronger evidence. The same check can hold both flags. Food migration `0016` renames the preference flag and keeps its uniqueness constraint per version. The catalog shows each cited URL once. Existing meals keep their recorded evidence and nutrition. [Publication and version-selection tests](apps/foods/tests/test_version_publication.py)
 
 Food migration `0012` drops old copy links and the metadata saved for reversing earlier migrations. Reversing `0012` recreates empty fields. It cannot restore their values.
 
-Food migration `0013` renames the ingredient model and its fields in place. Existing recipe links, quantities and positions stay intact. The catalog API continues to use `components` and `order` so saved drafts and clients can keep using the same format.
+Food migration `0013` renames the ingredient model and its fields in place. Existing recipe links, quantities and positions stay intact. The catalog exposes `ingredients` in `position` order. Version and evidence signatures retain their original byte format so a rename alone cannot create duplicates.
 
 <a id="-canonical-names-and-food-specific-portions"></a>
 <a id="-meal-interpretation-and-portions"></a>
@@ -326,18 +266,18 @@ Corrections target existing keys. They can move an ingredient, set an absolute f
 
 ### Nutrition evidence
 
-Each `FoodVersionEvidence` record describes one estimate or check. Its `holistic_provenance` records the origin of the full set of values. An AI estimate remains an AI estimate even if an official source confirms every nutrient. The required `nutrient_provenance` records coverage and supporting links per nutrient. The app fills it in for manual entries, including zero values. Migration `0014` marks missing historical evidence as unverified. Clients still receive `provenance` and `evidence`.
+Each `FoodVersionEvidence` record describes one estimate or check. Its `holistic_provenance` records the origin of the full set of values. An AI estimate remains an AI estimate even if an official source confirms every nutrient. The required `nutrient_provenance` records coverage and supporting links per nutrient. The app fills it in for manual entries, including zero values. Migration `0014` marks missing historical evidence as unverified. The API exposes both provenance fields by their model names.
 
-Use `version.evidence_records` to read all checks for a food version. Each check can cite several sources. Each `NutritionSource` links to one observation through `food_version_evidence`. The `publisher` identifies who published the page. New citations require `retrieved_facts` with `retrieved` set to true and at least one recognized, finite, nonnegative nutrient amount. Zero counts. AI estimates can still be saved when no citation qualifies. A retrieved fact alone does not verify a nutrient. A later check can cite the same URL without replacing earlier evidence.
+Use `version.evidence_records` to read all checks for a food version. Each check can cite several sources. Each `NutritionSource` links to one evidence record through `food_version_evidence`. The `publisher` identifies who published the page. New citations require `retrieved_facts` with `retrieved` set to true and at least one recognized, finite, nonnegative nutrient amount. Zero counts. AI estimates can still be saved when no citation qualifies. A retrieved fact alone does not verify a nutrient. A later check can cite the same URL without replacing earlier evidence.
 
-Food migration `0015` renames the source model, its fields and the `FoodIngredient.recipe` link in place. The API still uses `provider` and `evidence` for source data. Existing meal snapshots and draft payloads keep their original format.
+Food migration `0015` renames the source model, its fields and the `FoodIngredient.recipe` link in place. Sources use `publisher` and `retrieved_facts`. Food migration `0018` updates stored verification labels.
 
 Zero is a known value. Null means unknown. A leaf needs at least one finite, nonnegative nutrient before publication. Verification applies to each nutrient independently. A retrieved first-party source must match the product, brand, region, serving and reported value. Verified parent fields take precedence over inferred ingredient totals. Confidence is tracked separately. [Evidence calculation](apps/foods/evidence.py)
 
 | Evidence status | What clients can show |
 | --- | --- |
 | `official_verified` | All populated parent nutrients have matching official evidence. |
-| `source_backed_ai_components` | Parent values have official evidence. Some ingredients are inferred. |
+| `source_backed_ai_ingredients` | Parent values have official evidence. Some ingredients are inferred. |
 | `partially_source_backed` | Only the identified fields have matching evidence. |
 | `ai_estimate` | The estimate has no verified parent fields. |
 | `unverified` | Values have a recorded origin but no verified source. |
@@ -348,19 +288,19 @@ Zero is a known value. Null means unknown. A leaf needs at least one finite, non
 
 ### Saved meals and adjustments
 
-`MealProposal`, `MealProposalRevision` and `MealEntry` use `title` for the whole meal. Estimates migration `0008` and meals migration `0012` rename the columns in place. The API keeps the `name` key for meal titles. Each food still has its own `FoodItem.name`.
+`MealProposal`, `MealProposalRevision` and `MealEntry` use `title` for the whole meal. Estimates migration `0008` and meals migration `0012` rename the columns in place. The API uses `title` for the meal and `name` for an individual food or ingredient.
 
-Use `entry.meal_items` for the saved rows returned as `items` in the API. Each `MealItem` links to one `FoodVersionEvidence` through `food_version_evidence`. That record identifies the exact `FoodItemVersion`. A later check can support the same numbers without changing which evidence a meal used. The version defines one serving, while the item records how many servings were eaten and the resulting totals.
+Use `entry.meal_items` for the saved rows returned as `meal_items` in the API. Each `MealItem` links to one `FoodVersionEvidence` through `food_version_evidence`. That record identifies the exact `FoodItemVersion`. A later check can support the same numbers without changing which evidence a meal used. The version defines one serving, while the item records how many servings were eaten and the resulting totals.
 
-Meal migration `0009` renames `order` to `position` and removes five copied fields. The API keeps `order` and reads `serving_quantity`, `serving_unit` and `serving_label` from the pinned version. It reads `food_name` and `producer` from the linked food, so renames appear in older meals. Reversing the migration can repopulate those fields from linked records but cannot recover earlier names.
+The diary returns `position` for each item. It reads `serving_quantity`, `serving_unit` and `serving_label` from the pinned version. It reads `name` and `producer` from the linked food, so renames appear in older meals. Reversing meal migration `0009` can repopulate those fields from linked records but cannot recover earlier names.
 
 Changing nutrition or ingredients sets `MealItem.is_user_modified` for the affected portion. Changing only how many servings were eaten scales the totals. Neither operation creates a food, version or evidence record. [Meal draft tests](apps/meals/tests/test_meal_drafts.py)
 
 Each `MealIngredient` belongs to one meal item. Its `food_version_evidence` points to the nutrition check used for that ingredient. A top-level ingredient has no `parent`. Nested ingredients point to another row in the same meal item. The serving count is per serving of the parent. For example, a double burger logged without cheese has a bun row and a patty row with two servings. The catalog recipe still includes cheese.
 
-The diary reads unchanged nutrient values from the recorded version or its ingredients. `nutrient_overrides` keeps only differences per serving. A missing key inherits the calculated value, zero records a known amount and `null` records an unknown amount. Meal migration `0010` moves saved ingredient trees into rows. The `ingredient_snapshot` property rebuilds the tree from those rows. The API returns it as `component_snapshot`. Proposal revisions keep their own draft data. [Ingredient tests](apps/meals/tests/test_component_graph.py)
+The diary reads unchanged nutrient values from the recorded version or its ingredients. `nutrient_overrides` keeps only differences per serving. A missing key inherits the calculated value, zero records a known amount and `null` records an unknown amount. Meal migration `0010` moves saved ingredient trees into rows. The `ingredient_snapshot` property rebuilds the tree from those rows. The API returns `ingredient_snapshot` with nested `ingredients`. Proposal revisions keep their own draft data. [Ingredient tests](apps/meals/tests/test_ingredient_graph.py)
 
-Migration `0010` stops and identifies the meal item for review if an ingredient's evidence or serving count is ambiguous. Meal migration `0011` renames the item's evidence link and uses `portion_key` for the portion choice on both models. The API and draft data keep `selected_portion_key`. [Migration tests](apps/meals/tests/test_migrations.py)
+Migration `0010` stops and identifies the meal item for review if an ingredient's evidence or serving count is ambiguous. Meal migration `0011` renames the item's evidence link and uses `portion_key` for the portion choice on both models. The diary, editor and proposal API all use `portion_key`. [Migration tests](apps/meals/tests/test_migrations.py)
 
 An adjustment to a saved meal returns a draft for review and cleans up its temporary proposal. A successful builder adjustment retains its proposal. Only saving the reviewed draft changes the diary. [Adjustment lifecycle tests](apps/estimates/tests/test_adjustment_lifecycle.py)
 
@@ -372,7 +312,7 @@ Resend uses a 10-second timeout by default. A timeout can follow provider accept
 
 ## 🔌 MCP integration
 
-REST views and MCP tools share actor-scoped services for catalog and personal foods, diary entries, estimate proposals and recipient notifications. These services recheck ownership and commit writes. Serializers validate request fields. The MCP guide lists scopes, retry behavior and which actions require app approval. [Food services](apps/foods/services.py) · [Diary services](apps/meals/services.py) · [Estimate services](apps/estimates/services.py) · [Notification services](apps/notifications/services.py) · [MCP tools](apps/mcp/README.md#application-tools)
+REST views and MCP tools share actor-scoped services for public and private foods, diary entries, estimate proposals and recipient notifications. These services recheck ownership and commit writes. Serializers validate request fields. The MCP guide lists scopes, retry behavior and which actions require app approval. [Food services](apps/foods/services.py) · [Diary services](apps/meals/services.py) · [Estimate services](apps/estimates/services.py) · [Notification services](apps/notifications/services.py) · [MCP tools](apps/mcp/README.md#application-tools)
 
 <a id="checks"></a>
 

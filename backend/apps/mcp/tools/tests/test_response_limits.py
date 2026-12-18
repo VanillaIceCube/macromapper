@@ -24,20 +24,22 @@ class MCPResponseLimitTests(MealToolFixtures, TestCase):
         meals = []
         for _ in range(3):
             payload = self.meal_payload()
-            payload["item_inputs"] = [
-                {"food_item_id": food.pk, "servings": "1", "order": index}
+            payload["meal_items"] = [
+                {"food_item_id": food.pk, "servings": "1", "position": index}
                 for index in range(3)
             ]
             meals.append(
                 self.execute(self.request(payload=payload))["result"]["data"]["id"]
             )
-        page = queries.list_records(self.raw, "meals", {"date": "2026-10-30"}, 20, 0)
+        page = queries.list_records(
+            self.raw, "meals", {"entry_date": "2026-10-30"}, 20, 0
+        )
         self.assertTrue(page["has_more"])
         self.assertLess(len(page["data"]), 3)
         found, offset = [], 0
         while True:
             page = queries.list_records(
-                self.raw, "meals", {"date": "2026-10-30"}, 20, offset
+                self.raw, "meals", {"entry_date": "2026-10-30"}, 20, offset
             )
             results.json_value(page, maximum=65536)
             found.extend(record["id"] for record in page["data"])
@@ -50,13 +52,15 @@ class MCPResponseLimitTests(MealToolFixtures, TestCase):
         replace_meal_items(
             meal_entry=meal,
             item_inputs=[
-                {"food_item": food, "servings": 1, "order": index}
+                {"food_item": food, "servings": 1, "position": index}
                 for index in range(25)
             ],
         )
-        listing = queries.list_records(self.raw, "meals", {"date": "2026-10-30"}, 1, 0)
+        listing = queries.list_records(
+            self.raw, "meals", {"entry_date": "2026-10-30"}, 1, 0
+        )
         self.assertTrue(listing["truncated"])
-        self.assertNotIn("items", listing["data"][0])
+        self.assertNotIn("meal_items", listing["data"][0])
         self.assertEqual(listing["data"][0]["item_count"], 25)
         item_ids, offset = [], 0
         while True:
@@ -64,7 +68,7 @@ class MCPResponseLimitTests(MealToolFixtures, TestCase):
             results.json_value(page, maximum=65536)
             self.assertFalse(page["truncated"])
             self.assertEqual(page["data"]["item_count"], 25)
-            item_ids.extend(item["id"] for item in page["data"]["items"])
+            item_ids.extend(item["id"] for item in page["data"]["meal_items"])
             if not page["has_more"]:
                 break
             self.assertGreater(page["next_offset"], offset)
@@ -76,9 +80,9 @@ class MCPResponseLimitTests(MealToolFixtures, TestCase):
             )
             queries.get_meal(self.raw, foreign.pk)
         self.assertEqual(
-            queries.list_records(self.raw, "meals", {"date": "2026-10-30"}, 1, 999)[
-                "data"
-            ],
+            queries.list_records(
+                self.raw, "meals", {"entry_date": "2026-10-30"}, 1, 999
+            )["data"],
             [],
         )
 
@@ -101,7 +105,7 @@ class MCPResponseLimitTests(MealToolFixtures, TestCase):
                 ):
                     page = queries.get_meal(self.raw, meal.pk)
                 self.assertTrue(page["truncated"])
-                self.assertNotIn("items", page["data"])
+                self.assertNotIn("meal_items", page["data"])
                 self.assertIn("MacroMapper", page["data"]["detail"])
                 self.assertIsNone(page["next_offset"])
                 results.json_value(page, maximum=65536)
@@ -117,7 +121,7 @@ class MCPResponseLimitTests(MealToolFixtures, TestCase):
 
         with patch.object(MealEntrySerializer, "to_representation", expanded):
             page = queries.list_records(
-                self.raw, "meals", {"date": "2026-10-30"}, 20, 0
+                self.raw, "meals", {"entry_date": "2026-10-30"}, 20, 0
             )
             self.assertFalse(page["truncated"])
             self.assertTrue(page["has_more"])
@@ -125,7 +129,7 @@ class MCPResponseLimitTests(MealToolFixtures, TestCase):
             found = [page["data"][0]["id"]]
             for offset in (1, 2):
                 page = queries.list_records(
-                    self.raw, "meals", {"date": "2026-10-30"}, 20, offset
+                    self.raw, "meals", {"entry_date": "2026-10-30"}, 20, offset
                 )
                 results.json_value(page, maximum=65536)
                 found.extend(item["id"] for item in page["data"])
@@ -137,7 +141,7 @@ class MCPResponseLimitTests(MealToolFixtures, TestCase):
         replace_meal_items(
             meal_entry=meal,
             item_inputs=[
-                {"food_item": self.food, "servings": 1, "order": index}
+                {"food_item": self.food, "servings": 1, "position": index}
                 for index in range(2)
             ],
         )
@@ -158,12 +162,12 @@ class MCPResponseLimitTests(MealToolFixtures, TestCase):
             self.assertTrue(page["has_more"])
             self.assertEqual(page["next_offset"], 1)
             self.assertEqual(page["data"]["item_id"], first.pk)
-            self.assertNotIn("items", page["data"])
+            self.assertNotIn("meal_items", page["data"])
             remaining = queries.get_meal(self.raw, meal.pk, 20, page["next_offset"])
             self.assertFalse(remaining["truncated"])
             self.assertFalse(remaining["has_more"])
             self.assertEqual(
-                [item["id"] for item in remaining["data"]["items"]], [second.pk]
+                [item["id"] for item in remaining["data"]["meal_items"]], [second.pk]
             )
 
     def test_offset_limit_returns_explicit_terminal_summary(self):
@@ -199,7 +203,7 @@ class MCPResponseLimitTests(MealToolFixtures, TestCase):
             ]
         )
         listing = queries.list_records(
-            self.raw, "meals", {"date": meal.entry_date.isoformat()}, 1, 1000
+            self.raw, "meals", {"entry_date": meal.entry_date.isoformat()}, 1, 1000
         )
         self.assertTrue(listing["truncated"])
         self.assertFalse(listing["has_more"])

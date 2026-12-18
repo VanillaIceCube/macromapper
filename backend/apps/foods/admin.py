@@ -196,7 +196,7 @@ class FoodItemAdmin(admin.ModelAdmin):
         return obj.archived_at is None
 
 
-class ObservationInline(ImmutableAdminMixin, admin.TabularInline):
+class FoodVersionEvidenceInline(ImmutableAdminMixin, admin.TabularInline):
     model = FoodVersionEvidence
     extra = 0
     fields = (
@@ -320,7 +320,7 @@ class FoodItemVersionAdmin(ImmutableAdminMixin, admin.ModelAdmin):
             },
         ),
     )
-    inlines = (ObservationInline, FoodIngredientInline)
+    inlines = (FoodVersionEvidenceInline, FoodIngredientInline)
 
     @admin.display(description="Holistic provenance")
     def holistic_provenance(self, obj):

@@ -38,7 +38,9 @@ test.each([
     key: 'parfait',
     name: 'Blueberry yogurt parfait',
     servings: '1',
-    components: [{ key: 'yogurt', name: 'Yogurt', servings: '1', nutrients: { calories: recipe } }],
+    ingredients: [
+      { key: 'yogurt', name: 'Yogurt', servings: '1', nutrients: { calories: recipe } },
+    ],
   };
   renderWithProviders(
     <MealItemsSection
@@ -73,7 +75,7 @@ test('grows the recipe path from the same Meal items heading through all five fo
     ['Salsa', 25],
   ];
   const root = recipes.reduceRight(
-    (child, [name]) => ({ key: name, name, servings: '2', components: [child] }),
+    (child, [name]) => ({ key: name, name, servings: '2', ingredients: [child] }),
     { key: 'tomato', name: 'Tomato', servings: '1', nutrients: { calories: 12.5 } },
   );
   const side = { key: 'side', name: 'Side salad', servings: '1', nutrients: { calories: 219.25 } };

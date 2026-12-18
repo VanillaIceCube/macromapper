@@ -35,7 +35,7 @@ import MealEditorDialog from '../../components/meal-editor/MealEditorDialog';
 import PullToRefreshIndicator from '../../components/app-core/PullToRefreshIndicator';
 import { usePageGestures } from '../../hooks/gestures/usePageGestures';
 
-const emptyDiary = { meals: [], totals: [] };
+const emptyDiary = { meal_entries: [], totals: [] };
 
 const localDate = (value = new Date()) => {
   const offset = value.getTimezoneOffset() * 60_000;
@@ -75,7 +75,7 @@ export default function DiaryPage({
   const [diary, setDiary] = useState(null);
   const [error, setError] = useState('');
   const loading = !diary && !error;
-  const { meals, totals } = diary ?? emptyDiary;
+  const { meal_entries: meals, totals } = diary ?? emptyDiary;
   const [mealEditor, setMealEditor] = useState({ open: false, meal: null, launchMode: 'add' });
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
@@ -128,21 +128,21 @@ export default function DiaryPage({
     onRefresh: refreshDiary,
   });
 
-  const savedFoodCount = meals.reduce((total, meal) => total + meal.items.length, 0);
+  const savedFoodCount = meals.reduce((total, meal) => total + meal.meal_items.length, 0);
   const dailyNutrientValues = useMemo(() => savedNutrientValues(totals), [totals]);
 
   const mealsWithNutrition = useMemo(
     () =>
       meals.map((meal) => ({
         meal,
-        nutrients: savedMealNutrientValues(meal.items),
+        nutrients: savedMealNutrientValues(meal.meal_items),
       })),
     [meals],
   );
   const mealCalorieContributions = mealsWithNutrition.map(({ meal, nutrients }) => ({
     ...nutrients,
     key: meal.id,
-    name: meal.name,
+    name: meal.title,
     calories: nutrients.calories == null ? null : Math.max(nutrients.calories, 0),
   }));
 
@@ -488,7 +488,7 @@ export default function DiaryPage({
             },
           }}
         >
-          <DialogTitle>Delete {deleteDialog.meal?.name}?</DialogTitle>
+          <DialogTitle>Delete {deleteDialog.meal?.title}?</DialogTitle>
           <DialogContent>
             <Typography id="delete-meal-description" sx={{ mb: deleteError ? 2 : 0 }}>
               This removes the meal from {dateParts.weekday}, {dateParts.date}. This cannot be

@@ -36,6 +36,8 @@ class MealProposalViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
     def get_queryset(self):
+        if unknown := self.request.query_params.keys() - {"format"}:
+            raise ValidationError({key: "Unsupported filter." for key in unknown})
         return proposals_for(self.request.user)
 
     def create(self, request, *args, **kwargs):
@@ -67,6 +69,10 @@ class MealProposalViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"])
     def accept(self, request, pk=None):
         proposal = self.get_object()
+        if request.data:
+            raise ValidationError(
+                "Acceptance takes no fields. Save edits before accepting."
+            )
         try:
             meal = accept_reviewed_proposal(request.user, proposal)
         except DjangoValidationError as error:

@@ -11,7 +11,7 @@ import {
 const measuredItem = {
   servings: '2.5',
   serving_unit: 'g',
-  selected_portion_key: 'base',
+  portion_key: 'base',
   portion_options: [
     { key: 'base', label: 'one serving', serving_multiplier: '1' },
     { key: 'g', label: 'Grams', serving_multiplier: '0.01' },

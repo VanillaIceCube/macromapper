@@ -18,11 +18,11 @@ def version_definition(version):
             )
         },
         "nutrients": {key: getattr(version, key) for key in NUTRIENT_FIELDS},
-        "components": [
+        "ingredients": [
             {
                 "food_version": component.child_version,
                 "servings": component.servings,
-                "order": component.order,
+                "position": component.order,
             }
             for component in version.components.select_related(
                 "child_version__food_item"
@@ -85,9 +85,9 @@ def migrate_catalog(apps, schema_editor):
         for version in versions.filter(pk__in=ready):
             parents.pop(version.pk)
             definition = version_definition(version)
-            definition["evidence"] = version.evidence
+            definition["nutrient_provenance"] = version.evidence
             # These historical children still use the column name from 0006.
-            for component in definition["components"]:
+            for component in definition["ingredients"]:
                 child = component["food_version"]
                 child.signature = child.content_fingerprint or definition_signature(
                     version_definition(child)

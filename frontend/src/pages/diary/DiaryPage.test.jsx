@@ -83,7 +83,7 @@ const apple = {
     serving_quantity: '1.000',
     serving_unit: 'item',
     serving_label: 'one apple',
-    provenance: 'user_entered',
+    holistic_provenance: 'user_entered',
     confidence_score: null,
     portion_options: [
       {
@@ -106,7 +106,7 @@ const apple = {
       { key: 'fat', name: 'Fat', unit: 'g', amount: '0.3000' },
     ],
     sources: [],
-    components: [],
+    ingredients: [],
   },
 };
 
@@ -120,7 +120,7 @@ const estimatedTaco = {
     ...apple.current_version,
     id: 10,
     serving_label: 'one taco',
-    provenance: 'ai_estimate',
+    holistic_provenance: 'ai_estimate',
     confidence_score: '0.910',
     sources: [
       {
@@ -128,12 +128,12 @@ const estimatedTaco = {
         url: 'https://example.com/taco-nutrition',
       },
     ],
-    components: [
+    ingredients: [
       {
         food_version_id: 12,
-        food_item_name: 'Corn tortilla',
+        name: 'Corn tortilla',
         servings: '1.000',
-        components: [],
+        ingredients: [],
       },
     ],
   },
@@ -152,32 +152,32 @@ const breakfastBurrito = {
       { key: 'calories', name: 'Calories', unit: 'kcal', amount: '650.0000' },
       { key: 'protein', name: 'Protein', unit: 'g', amount: '30.0000' },
     ],
-    components: [
+    ingredients: [
       {
         food_item_id: 73,
         food_version_id: 74,
-        food_item_name: 'Flour tortilla',
+        name: 'Flour tortilla',
         servings: '1.0000',
         serving_quantity: '1.000',
         serving_unit: 'item',
         serving_label: 'one tortilla',
-        provenance: 'ai_estimate',
+        holistic_provenance: 'ai_estimate',
         confidence_score: '0.900',
         nutrients: [{ key: 'calories', name: 'Calories', unit: 'kcal', amount: '200.0000' }],
-        components: [],
+        ingredients: [],
       },
       {
         food_item_id: 75,
         food_version_id: 76,
-        food_item_name: 'Egg and potato filling',
+        name: 'Egg and potato filling',
         servings: '1.0000',
         serving_quantity: '1.000',
         serving_unit: 'serving',
         serving_label: 'one serving',
-        provenance: 'ai_estimate',
+        holistic_provenance: 'ai_estimate',
         confidence_score: '0.850',
         nutrients: [{ key: 'calories', name: 'Calories', unit: 'kcal', amount: '450.0000' }],
-        components: [],
+        ingredients: [],
       },
     ],
   },
@@ -185,12 +185,12 @@ const breakfastBurrito = {
 
 const estimatedProposal = {
   id: 90,
-  name: 'Estimated lunch',
-  generator: 'openai',
-  provider_name: 'OpenAI',
-  provider_model: 'gpt-test',
+  title: 'Estimated lunch',
+  estimation_method: 'ai',
+  estimation_provider: 'OpenAI',
+  estimation_model: 'gpt-test',
   confidence_score: '0.840',
-  items: [
+  meal_items: [
     {
       key: 'estimated-taco',
       food_item_id: 8,
@@ -205,8 +205,8 @@ const estimatedProposal = {
       portion_options: [
         { key: 'base', label: 'one taco', unit_label: 'serving', serving_multiplier: '1' },
       ],
-      selected_portion_key: 'base',
-      provenance: 'ai_estimate',
+      portion_key: 'base',
+      holistic_provenance: 'ai_estimate',
       source_kind: 'ai_estimate',
       confidence_score: '0.910',
       is_user_modified: false,
@@ -217,7 +217,7 @@ const estimatedProposal = {
         fat: '9',
       },
       sources: [],
-      components: [],
+      ingredients: [],
     },
   ],
 };
@@ -225,23 +225,23 @@ const estimatedProposal = {
 const meal = {
   id: 11,
   entry_date: '2026-08-16',
-  name: 'Breakfast',
+  title: 'Breakfast',
   notes: 'Early meal',
   confidence_score: '0.800',
-  items: [
+  meal_items: [
     {
       id: 21,
       food_item_id: 7,
       food_version_id: 9,
-      food_name: 'Apple',
+      name: 'Apple',
       producer: '',
       servings: '1.0000',
       serving_quantity: '1.000',
       serving_unit: 'item',
       serving_label: 'one apple',
-      provenance: 'user_entered',
+      holistic_provenance: 'user_entered',
       confidence_score: null,
-      component_snapshot: [],
+      ingredient_snapshot: [],
       nutrients: [{ key: 'calories', name: 'Calories', unit: 'kcal', amount: '95.0000' }],
     },
   ],
@@ -268,7 +268,7 @@ describe('DiaryPage', () => {
 
   test('keeps date navigation compact and puts the Today action on the left', async () => {
     const user = userEvent.setup();
-    fetchDailyDiary.mockResolvedValue({ meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ meal_entries: [], totals: [] });
 
     renderWithProviders(<DiaryPage />);
 
@@ -300,8 +300,8 @@ describe('DiaryPage', () => {
 
   test('shows saved meals and daily totals', async () => {
     fetchDailyDiary.mockResolvedValue({
-      date: '2026-08-16',
-      meals: [meal],
+      entry_date: '2026-08-16',
+      meal_entries: [meal],
       totals: [
         { key: 'calories', name: 'Calories', unit: 'kcal', amount: '95.0000' },
         { key: 'protein', name: 'Protein', unit: 'g', amount: '0.5000' },
@@ -351,16 +351,16 @@ describe('DiaryPage', () => {
     const withCalories = (id, name, nutrients) => ({
       ...meal,
       id,
-      name,
-      items: [{ ...meal.items[0], nutrients }],
+      title: name,
+      meal_items: [{ ...meal.meal_items[0], nutrients }],
     });
     fetchDailyDiary.mockResolvedValue({
-      meals: [
+      meal_entries: [
         meal,
         withCalories(12, 'Coffee', [{ key: 'calories', amount: 0 }]),
         withCalories(13, 'Homemade soup', []),
       ],
-      totals: meal.items[0].nutrients,
+      totals: meal.meal_items[0].nutrients,
     });
     renderWithProviders(<DiaryPage />);
 
@@ -375,7 +375,10 @@ describe('DiaryPage', () => {
 
   test('displays daily nutrient totals directly below the charts on phones', async () => {
     setPhoneViewport();
-    fetchDailyDiary.mockResolvedValue({ meals: [], totals: [{ key: 'fiber', amount: '5' }] });
+    fetchDailyDiary.mockResolvedValue({
+      meal_entries: [],
+      totals: [{ key: 'fiber', amount: '5' }],
+    });
     renderWithProviders(<DiaryPage />);
 
     const summary = within(screen.getByRole('region', { name: 'Daily Summary' }));
@@ -388,7 +391,7 @@ describe('DiaryPage', () => {
   test('returns to the local day from inside the phone calendar and restores focus', async () => {
     setPhoneViewport();
     const user = userEvent.setup();
-    fetchDailyDiary.mockResolvedValue({ meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ meal_entries: [], totals: [] });
     renderWithProviders(<DiaryPage />);
     await screen.findByRole('heading', { name: 'Nothing logged yet' });
     const original = fetchDailyDiary.mock.calls[0][0];
@@ -410,7 +413,7 @@ describe('DiaryPage', () => {
 
   test('dismisses the calendar without changing the diary date', async () => {
     const user = userEvent.setup();
-    fetchDailyDiary.mockResolvedValue({ meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ meal_entries: [], totals: [] });
     renderWithProviders(<DiaryPage />);
     await screen.findByRole('heading', { name: 'Nothing logged yet' });
 
@@ -431,7 +434,7 @@ describe('DiaryPage', () => {
     vi.setSystemTime(new Date(2026, 3, 30, 12));
     try {
       const user = userEvent.setup();
-      fetchDailyDiary.mockResolvedValue({ meals: [], totals: [] });
+      fetchDailyDiary.mockResolvedValue({ meal_entries: [], totals: [] });
       renderWithProviders(<DiaryPage />);
       await screen.findByRole('heading', { name: 'Nothing logged yet' });
       const trigger = screen.getByRole('button', { name: /^choose diary date/ });
@@ -463,7 +466,7 @@ describe('DiaryPage', () => {
 
   test('keeps the food’s calorie bar visible and reveals its historical source on demand', async () => {
     const user = userEvent.setup();
-    fetchDailyDiary.mockResolvedValue({ meals: [meal], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ meal_entries: [meal], totals: [] });
     renderWithProviders(<DiaryPage />);
     const foods = within(await screen.findByRole('list', { name: 'Breakfast food breakdown' }));
     const toggle = foods.getByRole('button', { name: 'Show macro breakdown for Apple' });
@@ -484,9 +487,9 @@ describe('DiaryPage', () => {
     const estimatedMeal = {
       ...meal,
       notes: 'Estimated from: A single apple\n\nAI follow-ups:\n- I only ate half the apple',
-      items: [
+      meal_items: [
         {
-          ...meal.items[0],
+          ...meal.meal_items[0],
           nutrients: [
             { key: 'calories', name: 'Calories', unit: 'kcal', amount: '95.4000' },
             { key: 'protein', name: 'Protein', unit: 'g', amount: '0.5000' },
@@ -502,8 +505,8 @@ describe('DiaryPage', () => {
       ],
     };
     fetchDailyDiary.mockResolvedValue({
-      date: '2026-08-16',
-      meals: [estimatedMeal],
+      entry_date: '2026-08-16',
+      meal_entries: [estimatedMeal],
       totals: [
         { key: 'calories', name: 'Calories', unit: 'kcal', amount: '95.4000' },
         { key: 'protein', name: 'Protein', unit: 'g', amount: '0.5000' },
@@ -544,7 +547,7 @@ describe('DiaryPage', () => {
 
   test('creates a meal from a searched catalog food', async () => {
     const user = userEvent.setup();
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     createMealFromDraft.mockResolvedValue(meal);
     const showSnackbar = vi.fn();
     renderWithProviders(<DiaryPage showSnackbar={showSnackbar} />);
@@ -552,7 +555,7 @@ describe('DiaryPage', () => {
     await screen.findByText('Nothing logged yet');
     await user.click(screen.getByRole('button', { name: 'Chart your Course Manually' }));
     const addDialog = await screen.findByRole('dialog', { name: /Map Your Meal/ });
-    await user.type(within(addDialog).getByRole('textbox', { name: /Meal name/ }), 'Lunch');
+    await user.type(within(addDialog).getByRole('textbox', { name: /Meal title/ }), 'Lunch');
     await user.type(within(addDialog).getByRole('textbox', { name: 'Search catalog' }), 'Apple');
     await user.click(within(addDialog).getByRole('button', { name: 'search foods' }));
     await user.click(await within(addDialog).findByRole('button', { name: /^Add .+ to meal$/ }));
@@ -574,8 +577,8 @@ describe('DiaryPage', () => {
     await waitFor(() => {
       expect(createMealFromDraft).toHaveBeenCalledWith(
         expect.objectContaining({
-          name: 'Lunch',
-          items: [
+          title: 'Lunch',
+          meal_items: [
             expect.objectContaining({
               food_item_id: 7,
               food_version_id: 9,
@@ -612,7 +615,7 @@ describe('DiaryPage', () => {
       .mockResolvedValueOnce(recentResults)
       .mockResolvedValueOnce(firstSearchPage)
       .mockResolvedValueOnce(secondSearchPage);
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     renderWithProviders(<DiaryPage />);
 
     await screen.findByText('Nothing logged yet');
@@ -648,50 +651,50 @@ describe('DiaryPage', () => {
     });
   });
 
-  test('identifies personal and shared foods in catalog result metadata', async () => {
+  test('identifies private and public foods in catalog result metadata', async () => {
     const user = userEvent.setup();
-    const sharedApple = {
+    const publicApple = {
       ...apple,
       id: 8,
-      name: 'Shared Apple',
+      name: 'Public Apple',
       visibility: 'public',
       current_version: { ...apple.current_version, id: 10 },
     };
-    searchFoods.mockResolvedValue([apple, sharedApple]);
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    searchFoods.mockResolvedValue([apple, publicApple]);
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     renderWithProviders(<DiaryPage />);
 
     await screen.findByText('Nothing logged yet');
     await user.click(screen.getByRole('button', { name: 'Chart your Course Manually' }));
     const dialog = await screen.findByRole('dialog', { name: /Map Your Meal/ });
-    const personalResult = (await within(dialog).findByRole('heading', { name: 'Apple' })).closest(
+    const privateResult = (await within(dialog).findByRole('heading', { name: 'Apple' })).closest(
       'li',
     );
-    const sharedResult = within(dialog)
-      .getByRole('heading', { name: 'Shared Apple' })
+    const publicResult = within(dialog)
+      .getByRole('heading', { name: 'Public Apple' })
       .closest('li');
 
     await user.click(
-      within(personalResult).getByRole('button', { name: 'Show catalog details for Apple' }),
+      within(privateResult).getByRole('button', { name: 'Show catalog details for Apple' }),
     );
     await user.click(
-      within(sharedResult).getByRole('button', { name: 'Show catalog details for Shared Apple' }),
+      within(publicResult).getByRole('button', { name: 'Show catalog details for Public Apple' }),
     );
-    expect(within(personalResult).getByText('Private')).toBeVisible();
-    expect(within(sharedResult).getByText('Public')).toBeVisible();
+    expect(within(privateResult).getByText('Private')).toBeVisible();
+    expect(within(publicResult).getByText('Public')).toBeVisible();
   });
 
   test('keeps the catalog result viewport mounted while changing visibility', async () => {
     const user = userEvent.setup();
     const scopedResults = deferred();
-    const personalPear = {
+    const privatePear = {
       ...apple,
       id: 9,
-      name: 'Personal Pear',
+      name: 'Private Pear',
       current_version: { ...apple.current_version, id: 11 },
     };
     searchFoods.mockResolvedValueOnce([apple]).mockReturnValueOnce(scopedResults.promise);
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     renderWithProviders(<DiaryPage />);
 
     await screen.findByText('Nothing logged yet');
@@ -708,9 +711,9 @@ describe('DiaryPage', () => {
     expect(resultViewport.scrollTop).toBe(120);
     expect(within(dialog).getByText('Apple')).toBeVisible();
 
-    scopedResults.resolve([personalPear]);
+    scopedResults.resolve([privatePear]);
 
-    expect(await within(dialog).findByText('Personal Pear')).toBeVisible();
+    expect(await within(dialog).findByText('Private Pear')).toBeVisible();
     expect(within(dialog).queryByText('Apple')).not.toBeInTheDocument();
     expect(resultViewport).toHaveAttribute('aria-busy', 'false');
     expect(searchFoods).toHaveBeenLastCalledWith('', {
@@ -724,7 +727,7 @@ describe('DiaryPage', () => {
   test('sorts the catalog by foods the current user logged most recently', async () => {
     const user = userEvent.setup();
     searchFoods.mockResolvedValue([apple]);
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     renderWithProviders(<DiaryPage />);
 
     await screen.findByText('Nothing logged yet');
@@ -749,7 +752,7 @@ describe('DiaryPage', () => {
   test('combines catalog search filters and confirms an added result', async () => {
     const user = userEvent.setup();
     searchFoods.mockResolvedValue([apple]);
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     renderWithProviders(<DiaryPage />);
 
     await screen.findByText('Nothing logged yet');
@@ -774,7 +777,7 @@ describe('DiaryPage', () => {
         visibility: 'private',
         origin: 'branded',
         producer: 'Orchard',
-        provenance: 'official',
+        holistic_provenance: 'official',
       }),
     );
     expect(within(dialog).getByLabelText('Active catalog filters')).toBeVisible();
@@ -785,7 +788,7 @@ describe('DiaryPage', () => {
   test('keeps active advanced catalog filters tied to the last applied search', async () => {
     const user = userEvent.setup();
     searchFoods.mockResolvedValue([apple]);
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     renderWithProviders(<DiaryPage />);
 
     await screen.findByText('Nothing logged yet');
@@ -812,7 +815,7 @@ describe('DiaryPage', () => {
   test('preserves applied criteria when visibility and sorting change with unapplied drafts', async () => {
     const user = userEvent.setup();
     searchFoods.mockResolvedValue([apple]);
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     renderWithProviders(<DiaryPage />);
 
     await screen.findByText('Nothing logged yet');
@@ -864,7 +867,7 @@ describe('DiaryPage', () => {
       current_version: { ...apple.current_version, id: 400 + index },
     }));
     searchFoods.mockResolvedValue(catalogResults);
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     renderWithProviders(<DiaryPage />);
 
     await screen.findByText('Nothing logged yet');
@@ -896,10 +899,10 @@ describe('DiaryPage', () => {
     expect(within(activeFilters).queryByText('Origin: Branded')).not.toBeInTheDocument();
   });
 
-  test('isolates shared catalog foods', async () => {
+  test('isolates public catalog foods', async () => {
     const user = userEvent.setup();
     searchFoods.mockResolvedValue([apple]);
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     renderWithProviders(<DiaryPage />);
 
     await screen.findByText('Nothing logged yet');
@@ -923,7 +926,7 @@ describe('DiaryPage', () => {
     searchFoods
       .mockRejectedValueOnce(new Error('The catalog could not be loaded.'))
       .mockResolvedValueOnce([apple]);
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     renderWithProviders(<DiaryPage />);
 
     await screen.findByText('Nothing logged yet');
@@ -954,7 +957,7 @@ describe('DiaryPage', () => {
       .mockResolvedValueOnce([apple])
       .mockRejectedValueOnce(new Error('The catalog is temporarily unavailable.'))
       .mockResolvedValueOnce([berry]);
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     renderWithProviders(<DiaryPage />);
 
     await screen.findByText('Nothing logged yet');
@@ -984,7 +987,7 @@ describe('DiaryPage', () => {
   test('distinguishes an empty catalog from a search with no matches', async () => {
     const user = userEvent.setup();
     searchFoods.mockResolvedValue([]);
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     renderWithProviders(<DiaryPage />);
 
     await screen.findByText('Nothing logged yet');
@@ -1009,7 +1012,7 @@ describe('DiaryPage', () => {
   test('clears catalog filters individually and resets them together', async () => {
     const user = userEvent.setup();
     searchFoods.mockResolvedValue([apple]);
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     renderWithProviders(<DiaryPage />);
 
     await screen.findByText('Nothing logged yet');
@@ -1027,10 +1030,10 @@ describe('DiaryPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Apply filters' }));
 
     const activeFilters = within(dialog).getByLabelText('Active catalog filters');
-    const providerChip = within(activeFilters)
+    const producerChip = within(activeFilters)
       .getByText('Producer: Orchard')
       .closest('.MuiChip-root');
-    await user.click(providerChip.querySelector('[data-testid="CancelIcon"]'));
+    await user.click(producerChip.querySelector('[data-testid="CancelIcon"]'));
     await waitFor(() =>
       expect(within(activeFilters).queryByText('Producer: Orchard')).not.toBeInTheDocument(),
     );
@@ -1057,7 +1060,7 @@ describe('DiaryPage', () => {
 
   test('lays out catalog filters responsively', async () => {
     const user = userEvent.setup();
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     renderWithProviders(<DiaryPage />);
 
     await screen.findByText('Nothing logged yet');
@@ -1072,10 +1075,10 @@ describe('DiaryPage', () => {
     });
   });
 
-  test('allows a blank meal name for the numbered default', async () => {
+  test('allows a blank meal title for the numbered default', async () => {
     const user = userEvent.setup();
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
-    createMealFromDraft.mockResolvedValue({ ...meal, name: 'Meal-00' });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
+    createMealFromDraft.mockResolvedValue({ ...meal, title: 'Meal-00' });
     renderWithProviders(<DiaryPage />);
 
     await screen.findByText('Nothing logged yet');
@@ -1090,8 +1093,10 @@ describe('DiaryPage', () => {
     await waitFor(() =>
       expect(createMealFromDraft).toHaveBeenCalledWith(
         expect.objectContaining({
-          name: '',
-          items: [expect.objectContaining({ food_item_id: 7, food_version_id: 9, servings: '1' })],
+          title: '',
+          meal_items: [
+            expect.objectContaining({ food_item_id: 7, food_version_id: 9, servings: '1' }),
+          ],
         }),
       ),
     );
@@ -1099,7 +1104,7 @@ describe('DiaryPage', () => {
 
   test('opens Map it with AI first and Map Your Meal directly from the matching action', async () => {
     const user = userEvent.setup();
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     renderWithProviders(<DiaryPage />);
 
     await screen.findByText('Nothing logged yet');
@@ -1131,7 +1136,7 @@ describe('DiaryPage', () => {
 
   test('keeps the AI estimate dialog compact throughout a backdrop close', async () => {
     const user = userEvent.setup();
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     renderWithProviders(<DiaryPage />);
 
     await screen.findByText('Nothing logged yet');
@@ -1148,7 +1153,7 @@ describe('DiaryPage', () => {
   });
 
   test('keeps the meal-log actions grouped at the opposite edge of the toolbar', async () => {
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
 
     renderWithProviders(<DiaryPage />);
 
@@ -1176,10 +1181,10 @@ describe('DiaryPage', () => {
     vi.setSystemTime(new Date(2026, 7, 16, 12));
     onTestFinished(() => vi.useRealTimers());
     const user = userEvent.setup();
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     createDraftAdjustment.mockResolvedValue({
       applied: true,
-      message: 'Added a taco.',
+      change_summary: 'Added a taco.',
       proposal: estimatedProposal,
     });
     updateMealProposal.mockResolvedValue(estimatedProposal);
@@ -1200,18 +1205,18 @@ describe('DiaryPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Apply adjustment' }));
 
     await waitFor(() =>
-      expect(within(dialog).getByRole('textbox', { name: 'Meal name' })).toHaveValue(
+      expect(within(dialog).getByRole('textbox', { name: 'Meal title' })).toHaveValue(
         'Estimated lunch',
       ),
     );
     expect(within(dialog).getByLabelText('Calories for Carne Asada Taco')).toBeVisible();
     expect(createDraftAdjustment).toHaveBeenCalledWith(
       expect.objectContaining({
-        adjustment: 'Add a carne asada taco',
+        change_request: 'Add a carne asada taco',
         entry_date: '2026-08-17',
-        name: '',
+        title: '',
         notes: '',
-        items: [],
+        meal_items: [],
       }),
     );
 
@@ -1219,7 +1224,7 @@ describe('DiaryPage', () => {
     await waitFor(() =>
       expect(updateMealProposal).toHaveBeenCalledWith(
         90,
-        expect.objectContaining({ name: 'Estimated lunch' }),
+        expect.objectContaining({ title: 'Estimated lunch' }),
       ),
     );
     expect(acceptMealProposal).toHaveBeenCalledWith(90);
@@ -1228,7 +1233,7 @@ describe('DiaryPage', () => {
 
   test('orders the Map Your Meal sections around nutrition, items, and adjustments', async () => {
     const user = userEvent.setup();
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     renderWithProviders(<DiaryPage />);
 
     await screen.findByText('Nothing logged yet');
@@ -1254,7 +1259,7 @@ describe('DiaryPage', () => {
 
   test('validates the estimate prompt inside the unified meal dialog', async () => {
     const user = userEvent.setup();
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     renderWithProviders(<DiaryPage />);
 
     await screen.findByText('Nothing logged yet');
@@ -1268,7 +1273,7 @@ describe('DiaryPage', () => {
 
   test('keeps the unified estimate prompt open when estimation fails', async () => {
     const user = userEvent.setup();
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     createMealProposal.mockRejectedValue(new Error('The estimate provider is unavailable.'));
     renderWithProviders(<DiaryPage />);
 
@@ -1287,7 +1292,7 @@ describe('DiaryPage', () => {
 
   test('hands an AI proposal to the unified builder and combines it with catalog foods', async () => {
     const user = userEvent.setup();
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     createMealProposal.mockResolvedValue(estimatedProposal);
     updateMealProposal.mockResolvedValue(estimatedProposal);
     acceptMealProposal.mockResolvedValue(meal);
@@ -1320,8 +1325,8 @@ describe('DiaryPage', () => {
       expect(updateMealProposal).toHaveBeenCalledWith(
         90,
         expect.objectContaining({
-          name: 'Estimated lunch',
-          items: expect.arrayContaining([
+          title: 'Estimated lunch',
+          meal_items: expect.arrayContaining([
             expect.objectContaining({ food_item_id: 7, food_version_id: 9 }),
             expect.objectContaining({ food_item_id: 8, food_version_id: 10 }),
           ]),
@@ -1335,7 +1340,7 @@ describe('DiaryPage', () => {
   test('does not accept a proposal after the account changes during its update', async () => {
     const user = userEvent.setup();
     const pendingUpdate = deferred();
-    fetchDailyDiary.mockResolvedValue({ meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ meal_entries: [], totals: [] });
     createMealProposal.mockResolvedValue(estimatedProposal);
     updateMealProposal.mockReturnValueOnce(pendingUpdate.promise);
     renderWithProviders(<DiaryPage />);
@@ -1359,7 +1364,7 @@ describe('DiaryPage', () => {
 
   test('waits for a new estimate before loading the catalog when the editor reopens', async () => {
     const user = userEvent.setup();
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     createMealProposal.mockResolvedValue(estimatedProposal);
     renderWithProviders(<DiaryPage />);
 
@@ -1389,7 +1394,7 @@ describe('DiaryPage', () => {
   test('keeps advanced edits available for a catalog food added after a proposal', async () => {
     const user = userEvent.setup();
     searchFoods.mockImplementation((query) => (query ? [breakfastBurrito] : [apple]));
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     createMealProposal.mockResolvedValue(estimatedProposal);
     renderWithProviders(<DiaryPage />);
 
@@ -1420,7 +1425,7 @@ describe('DiaryPage', () => {
     const recent = deferred();
     const search = deferred();
     searchFoods.mockImplementation((query) => (query ? search.promise : recent.promise));
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     renderWithProviders(<DiaryPage />);
 
     await screen.findByText('Nothing logged yet');
@@ -1440,12 +1445,12 @@ describe('DiaryPage', () => {
   test('shows saved natural size counts separately from the canonical food name', async () => {
     const savedApples = {
       ...meal,
-      items: [
+      meal_items: [
         {
-          ...meal.items[0],
-          food_name: 'Red apple',
+          ...meal.meal_items[0],
+          name: 'Red apple',
           servings: '3',
-          selected_portion_key: 'size:large',
+          portion_key: 'size:large',
           portion_options: [
             { key: 'base', label: 'one small apple', serving_multiplier: '1' },
             { key: 'size:large', label: 'Large', serving_multiplier: '1.5' },
@@ -1454,7 +1459,7 @@ describe('DiaryPage', () => {
         },
       ],
     };
-    fetchDailyDiary.mockResolvedValue({ meals: [savedApples], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ meal_entries: [savedApples], totals: [] });
     renderWithProviders(<DiaryPage />);
     expect(await screen.findByText('Red apple')).toBeVisible();
     expect(screen.getByText('2 × Large')).toBeVisible();
@@ -1463,7 +1468,7 @@ describe('DiaryPage', () => {
   test('renders and saves an AI ingredient move without retaining a top-level duplicate', async () => {
     const user = userEvent.setup();
     const ingredient = (key, name, servings, calories) => ({
-      ...estimatedProposal.items[0],
+      ...estimatedProposal.meal_items[0],
       key,
       name,
       producer: '',
@@ -1474,22 +1479,22 @@ describe('DiaryPage', () => {
     const eggs = ingredient('eggs', 'Egg', '2', '70');
     const fish = {
       ...ingredient('breaded-tilapia', 'Breaded tilapia', '1', '320'),
-      components: [
+      ingredients: [
         ingredient('tilapia', 'Tilapia', '1', '150'),
         ingredient('flour', 'Flour', '1', '50'),
         ingredient('breading', 'Breading', '1', '120'),
       ],
     };
-    const original = { ...estimatedProposal, items: [fish, eggs] };
+    const original = { ...estimatedProposal, meal_items: [fish, eggs] };
     const corrected = {
       ...original,
-      items: [{ ...fish, components: [...fish.components, eggs] }],
+      meal_items: [{ ...fish, ingredients: [...fish.ingredients, eggs] }],
     };
-    fetchDailyDiary.mockResolvedValue({ meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ meal_entries: [], totals: [] });
     createMealProposal.mockResolvedValue(original);
     followUpMealProposal.mockResolvedValue({
       applied: true,
-      message: 'Moved eggs into breaded tilapia.',
+      change_summary: 'Moved eggs into breaded tilapia.',
       proposal: corrected,
     });
     updateMealProposal.mockResolvedValue(corrected);
@@ -1527,10 +1532,10 @@ describe('DiaryPage', () => {
       expect(updateMealProposal).toHaveBeenCalledWith(
         90,
         expect.objectContaining({
-          items: [
+          meal_items: [
             expect.objectContaining({
               key: 'breaded-tilapia',
-              components: expect.arrayContaining([
+              ingredients: expect.arrayContaining([
                 expect.objectContaining({ key: 'eggs', servings: '2' }),
               ]),
             }),
@@ -1542,12 +1547,12 @@ describe('DiaryPage', () => {
 
   test('keeps AI Adjustments in Map Your Meal after estimation', async () => {
     const user = userEvent.setup();
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     createMealProposal.mockResolvedValue(estimatedProposal);
     followUpMealProposal.mockResolvedValue({
       applied: true,
-      message: 'Updated the meal.',
-      proposal: { ...estimatedProposal, name: 'Updated estimated lunch' },
+      change_summary: 'Updated the meal.',
+      proposal: { ...estimatedProposal, title: 'Updated estimated lunch' },
     });
     renderWithProviders(<DiaryPage />);
 
@@ -1569,20 +1574,20 @@ describe('DiaryPage', () => {
     await user.click(within(addMealDialog).getByRole('button', { name: 'Apply adjustment' }));
 
     await waitFor(() =>
-      expect(within(addMealDialog).getByRole('textbox', { name: 'Meal name' })).toHaveValue(
+      expect(within(addMealDialog).getByRole('textbox', { name: 'Meal title' })).toHaveValue(
         'Updated estimated lunch',
       ),
     );
     expect(followUpMealProposal).toHaveBeenCalledWith(
       90,
-      expect.objectContaining({ follow_up: 'Add salsa', name: 'Estimated lunch' }),
+      expect.objectContaining({ change_request: 'Add salsa', title: 'Estimated lunch' }),
     );
   });
 
   test('shows catalog estimate tags and details and restores a removed food', async () => {
     const user = userEvent.setup();
     searchFoods.mockResolvedValue([estimatedTaco]);
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     renderWithProviders(<DiaryPage />);
 
     await screen.findByText('Nothing logged yet');
@@ -1607,10 +1612,10 @@ describe('DiaryPage', () => {
     const catalogDetails = within(dialog).getByRole('region', {
       name: 'Carne Asada Taco catalog details',
     });
-    const catalogProvider = within(catalogDetails).getByText('San Diego Taco Co.');
+    const catalogProducer = within(catalogDetails).getByText('San Diego Taco Co.');
     const catalogProvenance = within(catalogDetails).getByText('AI Estimate');
     const catalogConfidence = within(catalogDetails).getByText('91% Confidence');
-    expect(catalogProvider.compareDocumentPosition(catalogProvenance)).toBe(
+    expect(catalogProducer.compareDocumentPosition(catalogProvenance)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
     expect(catalogProvenance.compareDocumentPosition(catalogConfidence)).toBe(
@@ -1651,13 +1656,13 @@ describe('DiaryPage', () => {
     const mealItemDetails = within(dialog).getByRole('region', {
       name: 'Carne Asada Taco estimate details',
     });
-    const mealItemProvider = within(mealItemDetails).getByText('San Diego Taco Co.');
+    const mealItemProducer = within(mealItemDetails).getByText('San Diego Taco Co.');
     const mealItemProvenance = within(mealItemDetails).getByText('AI Estimate');
     const mealItemConfidence = within(mealItemDetails).getByText('91%');
-    expect(mealItemProvenance.compareDocumentPosition(mealItemProvider)).toBe(
+    expect(mealItemProvenance.compareDocumentPosition(mealItemProducer)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
-    expect(mealItemProvider.compareDocumentPosition(mealItemConfidence)).toBe(
+    expect(mealItemProducer.compareDocumentPosition(mealItemConfidence)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
     await user.click(within(dialog).getByRole('button', { name: 'Remove Carne Asada Taco' }));
@@ -1668,13 +1673,16 @@ describe('DiaryPage', () => {
 
   test('protects an unsaved Map Your Meal draft before closing', async () => {
     const user = userEvent.setup();
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     renderWithProviders(<DiaryPage />);
 
     await screen.findByText('Nothing logged yet');
     await user.click(screen.getByRole('button', { name: 'Chart your Course Manually' }));
     const mealBuilder = await screen.findByRole('dialog', { name: /Map Your Meal/ });
-    await user.type(within(mealBuilder).getByRole('textbox', { name: /Meal name/ }), 'Draft lunch');
+    await user.type(
+      within(mealBuilder).getByRole('textbox', { name: /Meal title/ }),
+      'Draft lunch',
+    );
     await user.click(within(mealBuilder).getByRole('button', { name: 'Cancel' }));
 
     const discardDialog = screen.getByRole('dialog', {
@@ -1702,27 +1710,31 @@ describe('DiaryPage', () => {
     const user = userEvent.setup();
     const saved = {
       ...meal,
-      estimate_source: { generator: 'catalog', provider_name: 'MacroMapper catalog' },
-      items: [
+      estimate_source: { estimation_method: 'catalog', estimation_provider: 'MacroMapper catalog' },
+      meal_items: [
         {
-          ...meal.items[0],
+          ...meal.meal_items[0],
           producer: 'Orchard kitchen',
           sources: [{ title: 'Kitchen nutrition sheet', url: 'https://example.com/kitchen' }],
         },
       ],
     };
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [saved], totals: [] });
+    fetchDailyDiary.mockResolvedValue({
+      entry_date: '2026-08-16',
+      meal_entries: [saved],
+      totals: [],
+    });
     adjustMeal.mockResolvedValue({
       applied: true,
-      message: 'Added a taco and increased the apple.',
+      change_summary: 'Added a taco and increased the apple.',
       proposal: {
         ...estimatedProposal,
-        name: 'Breakfast',
+        title: 'Breakfast',
         notes: 'Early meal',
         entry_date: '2026-08-16',
-        items: [
+        meal_items: [
           {
-            ...estimatedProposal.items[0],
+            ...estimatedProposal.meal_items[0],
             key: 'saved-apple',
             food_item_id: 7,
             food_version_id: 9,
@@ -1732,7 +1744,7 @@ describe('DiaryPage', () => {
             serving_unit: 'item',
             serving_label: 'one apple',
           },
-          estimatedProposal.items[0],
+          estimatedProposal.meal_items[0],
         ],
       },
     });
@@ -1771,8 +1783,8 @@ describe('DiaryPage', () => {
     expect(adjustMeal).toHaveBeenCalledWith(
       11,
       expect.objectContaining({
-        adjustment: 'Add a taco and make that two apples',
-        name: 'Breakfast',
+        change_request: 'Add a taco and make that two apples',
+        title: 'Breakfast',
       }),
     );
     expect(createDraftAdjustment).not.toHaveBeenCalled();
@@ -1783,7 +1795,7 @@ describe('DiaryPage', () => {
       expect(updateMealFromDraft).toHaveBeenCalledWith(
         11,
         expect.objectContaining({
-          items: [
+          meal_items: [
             expect.objectContaining({ food_item_id: 7, food_version_id: 9, servings: '2' }),
             expect.objectContaining({ food_item_id: 8, food_version_id: 10, servings: '1' }),
           ],
@@ -1797,13 +1809,13 @@ describe('DiaryPage', () => {
     const savedMeal = { ...meal, entry_date: '2026-03-31' };
     fetchDailyDiary.mockResolvedValue({
       date: savedMeal.entry_date,
-      meals: [savedMeal],
+      meal_entries: [savedMeal],
       totals: [],
     });
     updateMealFromDraft.mockResolvedValue({ ...savedMeal, entry_date: '2026-02-28' });
     renderWithProviders(<DiaryPage />);
 
-    await chooseMealAction(user, savedMeal.name, 'Edit meal');
+    await chooseMealAction(user, savedMeal.title, 'Edit meal');
     const dialog = within(await screen.findByRole('dialog', { name: /Edit meal/ }));
     await user.click(dialog.getByRole('button', { name: 'Date & notes' }));
     const date = within(dialog.getByRole('group', { name: 'Date' }));
@@ -1841,13 +1853,17 @@ describe('DiaryPage', () => {
 
   test('edits a meal and replaces its component quantity', async () => {
     const user = userEvent.setup();
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [meal], totals: [] });
-    updateMealFromDraft.mockResolvedValue({ ...meal, name: 'Brunch' });
+    fetchDailyDiary.mockResolvedValue({
+      entry_date: '2026-08-16',
+      meal_entries: [meal],
+      totals: [],
+    });
+    updateMealFromDraft.mockResolvedValue({ ...meal, title: 'Brunch' });
     renderWithProviders(<DiaryPage />);
 
     await chooseMealAction(user, 'Breakfast', 'Edit meal');
     const dialog = await screen.findByRole('dialog', { name: /Edit meal/ });
-    const nameInput = within(dialog).getByRole('textbox', { name: /Meal name/ });
+    const nameInput = within(dialog).getByRole('textbox', { name: /Meal title/ });
     await user.clear(nameInput);
     await user.type(nameInput, 'Brunch');
     const servings = within(dialog).getByLabelText('Quantity for Apple');
@@ -1859,8 +1875,10 @@ describe('DiaryPage', () => {
       expect(updateMealFromDraft).toHaveBeenCalledWith(
         11,
         expect.objectContaining({
-          name: 'Brunch',
-          items: [expect.objectContaining({ food_item_id: 7, food_version_id: 9, servings: '2' })],
+          title: 'Brunch',
+          meal_items: [
+            expect.objectContaining({ food_item_id: 7, food_version_id: 9, servings: '2' }),
+          ],
         }),
       );
     });
@@ -1870,10 +1888,10 @@ describe('DiaryPage', () => {
     expect(acceptMealProposal).not.toHaveBeenCalled();
   });
 
-  test('shows catalog composite nutrition in Map Your Meal and expanded components', async () => {
+  test('shows catalog composite nutrition in Map Your Meal and expanded ingredients', async () => {
     const user = userEvent.setup();
     searchFoods.mockResolvedValue([breakfastBurrito]);
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ entry_date: '2026-08-16', meal_entries: [], totals: [] });
     renderWithProviders(<DiaryPage />);
 
     await screen.findByText('Nothing logged yet');
@@ -1925,45 +1943,49 @@ describe('DiaryPage', () => {
     const user = userEvent.setup();
     const compositeMeal = {
       ...meal,
-      name: 'Lunch',
-      items: [
+      title: 'Lunch',
+      meal_items: [
         {
-          ...meal.items[0],
+          ...meal.meal_items[0],
           id: 22,
           food_item_id: 10,
           food_version_id: 12,
-          food_name: 'Avocado toast',
+          name: 'Avocado toast',
           serving_unit: 'serving',
           serving_label: 'one serving',
           nutrients: [{ key: 'calories', name: 'Calories', unit: 'kcal', amount: '220.0000' }],
-          component_snapshot: [
+          ingredient_snapshot: [
             {
               food_item_id: 11,
               food_version_id: 13,
-              food_name: 'Avocado',
+              name: 'Avocado',
               servings: '1.0000',
               serving_quantity: '1.000',
               serving_unit: 'item',
               serving_label: 'one avocado',
               nutrients: [{ key: 'calories', name: 'Calories', unit: 'kcal', amount: '160.0000' }],
-              components: [],
+              ingredients: [],
             },
             {
               food_item_id: 12,
               food_version_id: 14,
-              food_name: 'Toast',
+              name: 'Toast',
               servings: '1.0000',
               serving_quantity: '1.000',
               serving_unit: 'slice',
               serving_label: 'one slice',
               nutrients: [{ key: 'calories', name: 'Calories', unit: 'kcal', amount: '60.0000' }],
-              components: [],
+              ingredients: [],
             },
           ],
         },
       ],
     };
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [compositeMeal], totals: [] });
+    fetchDailyDiary.mockResolvedValue({
+      entry_date: '2026-08-16',
+      meal_entries: [compositeMeal],
+      totals: [],
+    });
     renderWithProviders(<DiaryPage />);
 
     await chooseMealAction(user, 'Lunch', 'Edit meal');
@@ -1985,7 +2007,7 @@ describe('DiaryPage', () => {
     'locks a pending deletion and supports %s after failure',
     async (action) => {
       const user = userEvent.setup();
-      fetchDailyDiary.mockResolvedValue({ meals: [meal], totals: [] });
+      fetchDailyDiary.mockResolvedValue({ meal_entries: [meal], totals: [] });
       const pending = Promise.withResolvers();
       deleteMeal.mockReturnValueOnce(pending.promise).mockResolvedValue(null);
       renderWithProviders(<DiaryPage />);
@@ -2005,7 +2027,11 @@ describe('DiaryPage', () => {
   );
   test('deletes a meal after confirmation', async () => {
     const user = userEvent.setup();
-    fetchDailyDiary.mockResolvedValue({ date: '2026-08-16', meals: [meal], totals: [] });
+    fetchDailyDiary.mockResolvedValue({
+      entry_date: '2026-08-16',
+      meal_entries: [meal],
+      totals: [],
+    });
     deleteMeal.mockResolvedValue(null);
     renderWithProviders(<DiaryPage />);
 
@@ -2017,7 +2043,7 @@ describe('DiaryPage', () => {
   });
   test('a network failure while estimating preserves the description and allows retry or cancel', async () => {
     const user = userEvent.setup();
-    fetchDailyDiary.mockResolvedValue({ meals: [], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ meal_entries: [], totals: [] });
     createMealProposal.mockRejectedValueOnce(
       new Error(
         'Could not reach the server. Your meal description is still here. Please try again.',
@@ -2043,7 +2069,10 @@ describe('DiaryPage', () => {
     'a network failure during %s save keeps the editable meal and releases its controls',
     async (mode) => {
       const user = userEvent.setup();
-      fetchDailyDiary.mockResolvedValue({ meals: mode === 'edit' ? [meal] : [], totals: [] });
+      fetchDailyDiary.mockResolvedValue({
+        meal_entries: mode === 'edit' ? [meal] : [],
+        totals: [],
+      });
       renderWithProviders(<DiaryPage />);
       let dialog;
       if (mode === 'edit') {
@@ -2083,7 +2112,7 @@ describe('DiaryPage', () => {
           await user.click(await within(dialog).findByRole('button', { name: /^Add .+ to meal$/ }));
         }
       }
-      const name = within(dialog).getByRole('textbox', { name: /Meal name/ });
+      const name = within(dialog).getByRole('textbox', { name: /Meal title/ });
       await user.clear(name);
       await user.type(name, 'Keep my draft');
       const save = within(dialog).getByRole('button', {
@@ -2099,7 +2128,7 @@ describe('DiaryPage', () => {
 
   test('keeps the loaded diary visible without refetching when the access token rotates', async () => {
     startSession({ access: 'access-token', refresh: 'refresh-token' });
-    fetchDailyDiary.mockResolvedValue({ meals: [meal], totals: [] });
+    fetchDailyDiary.mockResolvedValue({ meal_entries: [meal], totals: [] });
     renderWithProviders(<DiaryPage />);
     expect(await screen.findByRole('heading', { name: 'Breakfast' })).toBeVisible();
     expect(fetchDailyDiary).toHaveBeenCalledOnce();
@@ -2117,7 +2146,7 @@ describe('DiaryPage', () => {
     fetchDailyDiary.mockRejectedValueOnce(new Error('Could not load this day. Please try again.'));
     renderWithProviders(<DiaryPage />);
     expect(await screen.findByText('Could not load this day. Please try again.')).toBeVisible();
-    fetchDailyDiary.mockResolvedValueOnce({ meals: [meal], totals: [] });
+    fetchDailyDiary.mockResolvedValueOnce({ meal_entries: [meal], totals: [] });
     expect(screen.queryByText('Nothing logged yet')).not.toBeInTheDocument();
     expect(screen.queryByText('0 entries')).not.toBeInTheDocument();
     expect(screen.queryByRole('group', { name: 'Daily nutrition totals' })).not.toBeInTheDocument();
@@ -2131,7 +2160,7 @@ describe('DiaryPage', () => {
       const older = Promise.withResolvers();
       fetchDailyDiary
         .mockReturnValueOnce(older.promise)
-        .mockResolvedValue({ meals: [], totals: [] });
+        .mockResolvedValue({ meal_entries: [], totals: [] });
       renderWithProviders(<DiaryPage />);
       const user = userEvent.setup();
       const trigger = screen.getByRole('button', { name: /^choose diary date/ });
@@ -2142,7 +2171,7 @@ describe('DiaryPage', () => {
       await user.click(within(screen.getByRole('grid')).getByText(String(Number(nextDay))));
       await screen.findByText('Nothing logged yet');
       await act(async () => {
-        if (result === 'success') older.resolve({ meals: [meal], totals: [] });
+        if (result === 'success') older.resolve({ meal_entries: [meal], totals: [] });
         else older.reject(new Error('Old request failed'));
       });
       expect(trigger).toHaveAccessibleName(`choose diary date, current date ${nextDate}`);

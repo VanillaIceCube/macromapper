@@ -32,18 +32,18 @@ export const servingsValue = (item) => {
 
 function perServingNutrient(item, key) {
   if (!item || typeof item !== 'object') return null;
-  const components = Array.isArray(item.components) ? item.components : [];
-  const coverage = item.evidence?.nutrients?.[key];
+  const ingredients = Array.isArray(item.ingredients) ? item.ingredients : [];
+  const coverage = item.nutrient_provenance?.nutrients?.[key];
   const value = item.nutrients?.[key];
   if (coverage?.status === 'official_verified' && value != null && value !== '') {
     const numeric = Number(value);
     if (Number.isFinite(numeric)) return numeric;
   }
-  if (components.length) {
-    const knownValues = components
-      .map((component) => ({
-        value: perServingNutrient(component, key),
-        servings: servingsValue(component),
+  if (ingredients.length) {
+    const knownValues = ingredients
+      .map((ingredient) => ({
+        value: perServingNutrient(ingredient, key),
+        servings: servingsValue(ingredient),
       }))
       .filter(({ value }) => value != null && Number.isFinite(value));
     if (!knownValues.length) return null;
@@ -173,8 +173,7 @@ export function savedItemContributions(items, totalCalories, parentServings) {
       item: {
         ...snapshot,
         key: snapshot.id ?? snapshot.food_version_id ?? snapshot.food_item_id ?? index,
-        name: snapshot.food_name,
-        components: snapshot.component_snapshot ?? snapshot.components ?? [],
+        ingredients: snapshot.ingredient_snapshot ?? snapshot.ingredients ?? [],
       },
       consumedServings: servings,
       portionCalories: values.calories ?? null,

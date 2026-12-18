@@ -283,16 +283,16 @@ def strict_proposal_items(items):
         for source in item.get("sources", []):
             if not isinstance(source, dict) or set(source) - {
                 "title",
-                "provider",
+                "publisher",
                 "url",
                 "accessed_on",
                 "is_official",
-                "evidence",
+                "retrieved_facts",
             }:
                 raise ValidationError("Unknown source fields.")
             if "is_official" in source and type(source["is_official"]) is not bool:
                 raise ValidationError("is_official must be boolean.")
-        strict_proposal_items(item.get("components", []))
+        strict_proposal_items(item.get("ingredients", []))
 
 
 def validated(action, actor, target, payload):
@@ -301,9 +301,14 @@ def validated(action, actor, target, payload):
         if payload:
             raise ValidationError("This action accepts no fields.")
         return None
-    if action == "proposal.estimate" and set(payload) - {"description", "entry_date"}:
-        raise ValidationError("Estimates accept description and entry_date only.")
-    if action == "proposal.update" and "description" in payload:
+    if action == "proposal.estimate" and set(payload) - {
+        "original_description",
+        "entry_date",
+    }:
+        raise ValidationError(
+            "Estimates accept original_description and entry_date only."
+        )
+    if action == "proposal.update" and "original_description" in payload:
         raise ValidationError("The original proposal description cannot be edited.")
     if action == "notification.update" and (
         set(payload) != {"is_read"} or type(payload["is_read"]) is not bool
@@ -313,18 +318,18 @@ def validated(action, actor, target, payload):
         raise ValidationError("Supply notes explicitly; an empty string is allowed.")
     if (
         action in {"meal.draft_create", "meal.draft_update"}
-        and not str(payload.get("name", "")).strip()
+        and not str(payload.get("title", "")).strip()
     ):
-        raise ValidationError("Supply the draft meal name explicitly.")
+        raise ValidationError("Supply the draft meal title explicitly.")
     if action in {
         "meal.create",
         "meal.update",
         "meal.draft_create",
         "meal.draft_update",
     }:
-        if not str(payload.get("name", getattr(target, "title", ""))).strip():
+        if not str(payload.get("title", getattr(target, "title", ""))).strip():
             raise ValidationError(
-                "Supply a meal name; manual operations never call AI."
+                "Supply a meal title; manual operations never call AI."
             )
     context = {"actor": actor}
     context.update(
@@ -353,7 +358,7 @@ def validate_draft(action, serializer, owner, target):
         builder_fields(serializer, owner, target)
     except DjangoValidationError:
         raise OperationError(
-            "Draft items must reference visible catalog foods and matching components. "
+            "Draft items must reference visible catalog foods and matching ingredients. "
             "For a manual food, execute food.create first, then use its "
             "food_item_id and food_version_id in a new meal draft operation. "
             "No meal was saved."
@@ -367,9 +372,9 @@ def builder_fields(serializer, owner, target):
     return prepare_builder_proposal(
         owner=owner,
         entry_date=data["entry_date"],
-        name=data.get("name", ""),
+        title=data.get("title", ""),
         notes=data.get("notes", ""),
-        items=data["items"],
+        meal_items=data["meal_items"],
         meal=target if isinstance(target, MealEntry) else None,
     )
 
@@ -436,7 +441,7 @@ def operation_schema(raw, action):
                 "name",
                 "producer",
                 "serving_label",
-                "selected_portion_key",
+                "portion_key",
                 "product_code",
             }
             decimals = {
@@ -466,7 +471,7 @@ def operation_schema(raw, action):
                             if key
                             in {
                                 "sources",
-                                "components",
+                                "ingredients",
                                 "portion_options",
                                 "natural_servings",
                             }
@@ -486,7 +491,7 @@ def operation_schema(raw, action):
                 "type": "string",
                 "choices": list(FoodItemVersion.ServingUnit.values),
             }
-            fields["provenance"] = {
+            fields["holistic_provenance"] = {
                 "type": "string",
                 "choices": list(FoodVersionEvidence.Provenance.values),
             }
@@ -503,10 +508,11 @@ def operation_schema(raw, action):
                 "max_length": 20,
                 "items": {
                     "title": "required string <=200",
-                    "provider": "string <=160",
+                    "publisher": "string <=160",
                     "url": "required HTTP(S) URL",
                     "accessed_on": "ISO date or null",
                     "is_official": "boolean",
+                    "retrieved_facts": "object, restored from recorded evidence",
                 },
             }
             fields["portion_options"] = {
@@ -519,16 +525,16 @@ def operation_schema(raw, action):
                     "serving_multiplier": "positive finite decimal string",
                 },
             }
-            fields["components"] = {
+            fields["ingredients"] = {
                 "type": "array",
                 "max_length": 20,
                 "items": "same item schema recursively; at most five levels",
             }
             schema["constraints"] = (
                 "Catalog IDs must be paired and visible; edits retain existing provenance. "
-                "Meal drafts require catalog-linked items, including components. "
+                "Meal drafts require catalog-linked items, including ingredients. "
                 "For manual foods, separately execute food.create first, then use its catalog IDs. "
-                "Choose selected_portion_key from portion_options. No unknown fields."
+                "Choose portion_key from portion_options. No unknown fields."
             )
         return schema
 
@@ -545,19 +551,24 @@ def operation_schema(raw, action):
         fields = {
             key: value
             for key, value in fields.items()
-            if key in {"description", "entry_date"}
+            if key in {"original_description", "entry_date"}
         }
     if action == "proposal.update":
-        fields.pop("description", None)
+        fields.pop("original_description", None)
     if operation.method == "partial_update":
         for field in fields.values():
             field["required"] = False
     if action == "notification.update":
         fields["is_read"]["required"] = True
     if action in {"meal.create", "meal.draft_create", "meal.draft_update"}:
-        fields["name"].update(required=True, allow_blank=False)
+        fields["title"].update(required=True, allow_blank=False)
+    if action == "meal.create":
+        fields["meal_items"]["required"] = True
+    if action == "food.update":
+        fields.pop("visibility", None)
     if action == "food.create":
         fields["definition"]["required"] = True
+        fields["visibility"]["required"] = True
     if action in {"meal.draft_create", "meal.draft_update"}:
         fields["notes"]["required"] = True
     needs_approval = requires_approval(action, {})
@@ -573,7 +584,6 @@ def operation_schema(raw, action):
             "target_id_required": operation.detail,
             "fields": fields,
             "requires_confirmation": needs_approval,
-            "confirmation_required_for_fields": [],
             "execution_tool": execution_tool,
             "request_id_required": True,
             "request_id_policy": "Generate a UUID automatically for each intended action; reuse the same UUID and exact arguments to recover its outcome. Never ask the user for an ID. Follow the host client's consent and safety controls. Use execute_change directly for nonpaid edits and execute_paid_change for paid work with estimate scope. Only record deletion/archive requires signed-in app approval via prepare/confirm; ordinary item collection edits execute directly. Optional preparation never downgrades an existing pending request; an MCP bearer cannot approve.",
@@ -596,10 +606,10 @@ def invoke(action, operation, actor, target, serializer, target_id, selected_ids
             )
         elif action == "food.update":
             output = serialize(
-                "foods", actor, food_services.update_personal_food(actor, target, data)
+                "foods", actor, food_services.update_private_food(actor, target, data)
             )
         elif action == "food.archive":
-            food_services.archive_personal_food(actor, target)
+            food_services.archive_private_food(actor, target)
             output = None
         elif action == "meal.create":
             output = serialize("meals", actor, meal_services.create_meal(actor, data))
@@ -700,9 +710,9 @@ def invoke_paid(
     elif action == "proposal.follow_up":
         computed = get_estimation_provider(token.user).follow_up(
             original_description=target.original_description,
-            meal_name=serializer.validated_data["name"],
-            items=serializer.validated_data["items"],
-            follow_up=serializer.validated_data["follow_up"],
+            meal_title=serializer.validated_data["title"],
+            meal_items=serializer.validated_data["meal_items"],
+            change_request=serializer.validated_data["change_request"],
         )
         with transaction.atomic():
             current, fresh_target, fresh_serializer = guard()
@@ -711,7 +721,7 @@ def invoke_paid(
             )
             output = {
                 "applied": outcome["applied"],
-                "message": outcome["message"],
+                "change_summary": outcome["change_summary"],
                 "proposal": MealProposalSerializer(
                     outcome["proposal"], context={"actor": current.user}
                 ).data,
@@ -723,9 +733,9 @@ def invoke_paid(
     else:
         computed = get_estimation_provider(token.user).follow_up(
             original_description="",
-            meal_name=prepared["title"],
-            items=prepared["meal_items"],
-            follow_up=serializer.validated_data["adjustment"],
+            meal_title=prepared["title"],
+            meal_items=prepared["meal_items"],
+            change_request=serializer.validated_data["change_request"],
         )
         with transaction.atomic():
             current, fresh_target, fresh_serializer = guard()
@@ -737,13 +747,13 @@ def invoke_paid(
             outcome = apply_proposal_follow_up(
                 proposal=proposal,
                 owner=current.user,
-                follow_up=fresh_serializer.validated_data["adjustment"],
-                items=proposal.meal_items,
+                change_request=fresh_serializer.validated_data["change_request"],
+                meal_items=proposal.meal_items,
                 result=computed,
             )
             output = {
                 "applied": outcome["applied"],
-                "message": outcome["message"],
+                "change_summary": outcome["change_summary"],
                 "proposal": MealProposalSerializer(
                     outcome["proposal"], context={"actor": current.user}
                 ).data,
@@ -752,7 +762,7 @@ def invoke_paid(
                 action,
                 outcome["proposal"],
                 retained=action != "meal.adjustment",
-                meal_id=target_id if action == "meal.adjustment" else None,
+                meal_entry_id=target_id if action == "meal.adjustment" else None,
                 applied=outcome["applied"],
             )
             if action == "meal.adjustment":

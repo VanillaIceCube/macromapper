@@ -20,11 +20,11 @@ def identity_text(value):
     return " ".join(re.findall(r"[^\W_]+", value, re.UNICODE))
 
 
-def provider_identity(value):
+def producer_identity(value):
     return identity_text(value).replace(" ", "")
 
 
-def product_name(value, provider=""):
+def product_name(value, producer=""):
     words = identity_text(value).split()
     # Conservative known food plurals; do not stem arbitrary product/SKU words.
     plurals = {
@@ -37,10 +37,10 @@ def product_name(value, provider=""):
         "breasts": "breast",
     }
     normalized = " ".join(plurals.get(word, word) for word in words)
-    provider_key = provider_identity(provider)
+    producer_key = producer_identity(producer)
     normalized_words = normalized.split()
     for end in range(1, len(normalized_words)):
-        if provider_key and "".join(normalized_words[:end]) == provider_key:
+        if producer_key and "".join(normalized_words[:end]) == producer_key:
             normalized = " ".join(normalized_words[end:])
             break
     return normalized
@@ -60,8 +60,8 @@ def food_signature(
     return digest(
         {
             "name": product_name(name, producer),
-            "producer": provider_identity(producer),
-            # Restaurant/branded classification is presentation metadata for a named provider.
+            "producer": producer_identity(producer),
+            # Restaurant/branded classification is presentation metadata for a named producer.
             "kind": "company" if producer and origin != "homemade" else origin,
             "product_code": str(product_code).strip().casefold(),
         }
@@ -75,13 +75,14 @@ def number(value, places=4):
 
 
 def definition_signature(definition):
-    components = []
-    for component in definition.get("components", []):
+    # Hash keys belong to the immutable signature format. Inputs use current field names.
+    ingredients = []
+    for ingredient in definition.get("ingredients", []):
         version = (
-            component.get("food_version") or component["food_item"].current_version
+            ingredient.get("food_version") or ingredient["food_item"].current_version
         )
         child = version.food_item
-        components.append(
+        ingredients.append(
             {
                 "food": child.signature
                 or food_signature(
@@ -91,8 +92,8 @@ def definition_signature(definition):
                     product_code=child.product_code,
                 ),
                 "version": version_signature(version),
-                "servings": number(component["servings"]),
-                "order": component.get("order", 0),
+                "servings": number(ingredient["servings"]),
+                "order": ingredient.get("position", 0),
             }
         )
     return digest(
@@ -122,15 +123,15 @@ def definition_signature(definition):
                 key: number(definition.get("nutrients", {}).get(key))
                 for key in NUTRIENT_FIELDS
             },
-            "components": components,
-            # Verified parent values can replace a component sum. A change of
+            "components": ingredients,
+            # Verified parent values can replace an ingredient sum. A change of
             # calculation is a new recipe, even if the raw columns match.
             "parent_overrides": sorted(
                 field
-                for field, coverage in definition.get("evidence", {})
+                for field, coverage in definition.get("nutrient_provenance", {})
                 .get("nutrients", {})
                 .items()
-                if components
+                if ingredients
                 and field in NUTRIENT_FIELDS
                 and coverage.get("status") == "official_verified"
                 and definition.get("nutrients", {}).get(field) is not None
@@ -153,14 +154,16 @@ def version_definition(version):
             )
         },
         "nutrients": {key: getattr(version, key) for key in NUTRIENT_FIELDS},
-        "components": [
+        "ingredients": [
             {
-                "food_item": component.ingredient.food_item,
-                "food_version": component.ingredient,
-                "servings": component.servings,
-                "order": component.position,
+                "food_item": ingredient.ingredient.food_item,
+                "food_version": ingredient.ingredient,
+                "servings": ingredient.servings,
+                "position": ingredient.position,
             }
-            for component in version.ingredients.select_related("ingredient__food_item")
+            for ingredient in version.ingredients.select_related(
+                "ingredient__food_item"
+            )
         ],
     }
 
@@ -169,16 +172,18 @@ def version_signature(version):
     return version.signature or definition_signature(version_definition(version))
 
 
-def observation_signature(observation, sources, *, provenance, evidence):
-    """Hash the public evidence under the original key to preserve existing signatures."""
+def evidence_signature(evidence_record, sources, *, provenance, evidence):
+    """Use a stable byte representation across changes to API and model names."""
+    if evidence.get("status") == "source_backed_ai_ingredients":
+        evidence = {**evidence, "status": "source_backed_ai_components"}
     return digest(
         {
             "provenance": provenance,
-            "confidence_score": number(observation.confidence_score, 3),
+            "confidence_score": number(evidence_record.confidence_score, 3),
             "nutrition_evidence": evidence,
-            "estimation_provider": observation.estimation_provider,
-            "estimation_model": observation.estimation_model,
-            "estimation_response_id": observation.estimation_response_id,
+            "estimation_provider": evidence_record.estimation_provider,
+            "estimation_model": evidence_record.estimation_model,
+            "estimation_response_id": evidence_record.estimation_response_id,
             "sources": sorted(sources, key=lambda source: source["url"]),
         }
     )

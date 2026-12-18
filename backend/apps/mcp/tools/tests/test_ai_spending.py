@@ -55,7 +55,7 @@ class AISpendingTests(MCPToolFixtures, TestCase):
             {
                 "budget_type": "shared",
                 "model": "gpt-6-luna",
-                "reasoning": "model_default",
+                "reasoning_effort": "model_default",
                 "available_for_estimate": True,
                 "resets_at": "2027-01-01T00:00:00+00:00",
             },
@@ -74,7 +74,7 @@ class AISpendingTests(MCPToolFixtures, TestCase):
         self.assertTrue(budget["available_for_estimate"])
         self.assertEqual(budget["budget_type"], "personal")
         self.assertEqual(budget["model"], "gpt-6.1-terra")
-        self.assertEqual(budget["reasoning"], "max")
+        self.assertEqual(budget["reasoning_effort"], "max")
         self.assertEqual(budget["estimated_spend_usd"], "0.012345678")
         self.assertEqual(budget["remaining_usd"], "4.987654322")
         self.assertNotIn("reserved_usd", budget)
@@ -97,7 +97,7 @@ class AISpendingTests(MCPToolFixtures, TestCase):
         usage = services.read(self.raw, "get_ai_usage")["data"]
         self.assertEqual(usage["month"], "2026-12")
         self.assertEqual(usage["requests"], 3)
-        self.assertEqual(usage["web_searches"], 4)
+        self.assertEqual(usage["web_search_count"], 4)
         self.assertEqual(usage["unconfirmed_requests"], 1)
         self.assertEqual(usage["estimated_spend_usd"], "1.5")
         self.assertEqual(
@@ -105,7 +105,7 @@ class AISpendingTests(MCPToolFixtures, TestCase):
             {
                 "model": "gpt-6-luna",
                 "requests": 2,
-                "web_searches": 2,
+                "web_search_count": 2,
                 "unconfirmed_requests": 1,
                 "estimated_spend_usd": "1",
             },

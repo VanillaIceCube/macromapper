@@ -52,7 +52,7 @@ class MCPToolTransportTests(MCPToolFixtures, TransactionTestCase):
         self.assertIn("additions and edits directly", permissions[WRITE])
         self.assertIn("separate approval in MacroMapper", permissions[WRITE])
         self.assertIn("spend credits", permissions[ESTIMATE])
-        self.assertIn("publish shared food definitions", permissions[ESTIMATE])
+        self.assertIn("publish public food definitions", permissions[ESTIMATE])
         self.assertIn("Run paid AI work directly", permissions[ESTIMATE])
         self.assertIn("no separate per-action app approval", permissions[ESTIMATE])
 
@@ -160,6 +160,18 @@ class MCPToolTransportTests(MCPToolFixtures, TransactionTestCase):
                     )
                     listing = (await rpc("tools/list")).json()["result"]["tools"]
                     tools = {tool["name"]: tool for tool in listing}
+                    for tool, key, retired in [
+                        ("get_food", "food_item_id", "food_id"),
+                        ("get_meal", "meal_entry_id", "meal_id"),
+                        ("meal_diary", "entry_date", "date"),
+                        ("search_foods", "holistic_provenance", "provenance"),
+                    ]:
+                        properties = tools[tool]["inputSchema"]["properties"]
+                        self.assertFalse(
+                            tools[tool]["inputSchema"]["additionalProperties"]
+                        )
+                        self.assertIn(key, properties)
+                        self.assertNotIn(retired, properties)
                     self.assertEqual(len(tools), 23)
                     self.assertNotIn("preview_change", tools)
                     self.assertIn("execute_change", tools)
@@ -319,6 +331,19 @@ class MCPToolTransportTests(MCPToolFixtures, TransactionTestCase):
                     self.assertEqual(
                         foods["structuredContent"]["data"][0]["id"], self.food.pk
                     )
+                    for name, arguments in [
+                        ("search_foods", {"query": "Apple", "scope": "private"}),
+                        ("get_food", {"food_item_id": self.food.pk, "food_id": 1}),
+                        (
+                            "meal_diary",
+                            {"entry_date": "2026-01-01", "date": "2026-01-02"},
+                        ),
+                    ]:
+                        rejected = await tool(name, arguments)
+                        self.assertTrue(rejected["isError"])
+                        self.assertIn(
+                            "Unsupported tool arguments", rejected["content"][0]["text"]
+                        )
                     changes = {
                         "request_id": str(uuid4()),
                         "action": "meal.create",
@@ -385,7 +410,10 @@ class MCPToolTransportTests(MCPToolFixtures, TransactionTestCase):
                     paid_arguments = {
                         "request_id": str(uuid4()),
                         "action": "proposal.estimate",
-                        "changes": {"description": "Apple", "entry_date": "2026-10-30"},
+                        "changes": {
+                            "original_description": "Apple",
+                            "entry_date": "2026-10-30",
+                        },
                     }
                     self.assertTrue(
                         (await tool("prepare_change", paid_arguments))["isError"]
@@ -478,7 +506,7 @@ class MCPToolTransportTests(MCPToolFixtures, TransactionTestCase):
                                 changes
                                 | {
                                     "changes": self.meal_payload()
-                                    | {"name": "Different request"}
+                                    | {"title": "Different request"}
                                 },
                             )
                         )["isError"]

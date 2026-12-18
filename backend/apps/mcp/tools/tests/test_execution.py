@@ -1,5 +1,7 @@
 """Trusted app approvals, live authorization and durable duplicate protection."""
 
+import hashlib
+import json
 from copy import deepcopy
 from datetime import date, timedelta
 from unittest import skipUnless
@@ -68,7 +70,7 @@ class MCPExecutionTests(MCPToolFixtures, TestCase):
             )
         self.assertTrue(self.execute(request)["replayed"])
         self.assertEqual(MealEntry.objects.count(), 1)
-        update = self.request("meal.update", meal.pk, {"name": "Updated"})
+        update = self.request("meal.update", meal.pk, {"title": "Updated"})
         self.execute(update)
         meal.refresh_from_db()
         self.assertEqual(meal.title, "Updated")
@@ -78,53 +80,64 @@ class MCPExecutionTests(MCPToolFixtures, TestCase):
 
     def test_legacy_food_reference_is_rejected_even_for_a_completed_request(self):
         schema = services.operations.operation_schema(self.raw, "meal.create")["data"]
-        fields = schema["fields"]["item_inputs"]["items"]["fields"]
+        fields = schema["fields"]["meal_items"]["items"]["fields"]
         self.assertIn("food_item_id", fields)
         self.assertNotIn("food_item", fields)
 
         request = self.request()
         completed = self.execute(request)
         legacy = deepcopy(request)
-        reference = legacy["payload"]["item_inputs"][0]
+        reference = legacy["payload"]["meal_items"][0]
         reference["food_item"] = reference.pop("food_item_id")
-        digest = services._digest(
-            legacy["action"], legacy["target_id"], legacy["payload"]
-        )
-        Execution.objects.filter(pk=request["request_id"]).update(request_digest=digest)
-
-        with self.assertRaisesMessage(ValidationError, "Use food_item_id"):
+        with self.assertRaises(services.operations.OperationError):
             self.execute(legacy)
-        with self.assertRaisesMessage(ValidationError, "Use food_item_id"):
+        with self.assertRaises(services.operations.OperationError):
             self.prepare(legacy)
-        replay = self.execute(request)
-        self.assertTrue(replay["replayed"])
-        self.assertEqual(replay["result"], completed["result"])
+        legacy["request_id"] = self.request()["request_id"]
+        with self.assertRaisesMessage(ValidationError, "Unknown or read-only fields"):
+            self.execute(legacy)
+        self.assertEqual(self.execute(request)["result"], completed["result"])
         self.assertEqual(MealEntry.objects.count(), 1)
 
-    def test_stored_legacy_food_reference_can_still_be_approved(self):
+    def test_confirmation_cannot_return_an_obsolete_completed_receipt(self):
         request = self.request()
-        envelope = self.prepare(request)
-        pending = Confirmation.objects.get(
-            pk=envelope["result"]["data"]["confirmation_id"]
+        reference = self.prepare(request)["result"]["data"]["confirmation_id"]
+        self.approve(reference)
+        args = self.raw, request["request_id"], reference
+        services.confirm_change(*args)
+        Execution.objects.filter(pk=request["request_id"]).update(
+            outcome={"result": {"data": {"name": "Old"}}}
         )
-        reference = pending.payload["item_inputs"][0]
-        reference["food_item"] = reference.pop("food_item_id")
-        pending.save(update_fields=["payload"])
-        digest = services._digest(pending.action, pending.target_id, pending.payload)
-        Execution.objects.filter(pk=request["request_id"]).update(request_digest=digest)
-
-        replay = self.prepare(request)
-        self.assertEqual(
-            replay["result"]["data"]["changes"]["item_inputs"][0],
-            request["payload"]["item_inputs"][0],
-        )
-        reference_id = str(pending.pk)
-        self.approve(reference_id)
-        result = services.confirm_change(self.raw, request["request_id"], reference_id)
-        self.assertEqual(result["status"], "completed")
+        with self.assertRaisesMessage(
+            services.operations.OperationError, "already completed"
+        ):
+            services.confirm_change(*args)
         self.assertEqual(MealEntry.objects.count(), 1)
 
-    def test_ownership_and_shared_catalog_are_not_staff_bypassable(self):
+    def test_pre_cutover_requests_cannot_be_replayed_or_approved(self):
+        request = self.request()
+        reference = self.prepare(request)["result"]["data"]["confirmation_id"]
+        pending = Confirmation.objects.get(pk=reference)
+        pending.payload["item_inputs"] = pending.payload.pop("meal_items")
+        pending.save(update_fields=["payload"])
+        digest = hashlib.sha256(
+            json.dumps(
+                {
+                    "action": pending.action,
+                    "target_id": pending.target_id,
+                    "payload": pending.payload,
+                },
+                sort_keys=True,
+            ).encode()
+        ).hexdigest()
+        Execution.objects.filter(pk=request["request_id"]).update(request_digest=digest)
+        with self.assertRaises(services.operations.OperationError):
+            self.prepare(request)
+        result = services.action_approval(self.user, reference, "allow")
+        self.assertEqual(result["status"], Execution.State.CANCELLED)
+        self.assertFalse(MealEntry.objects.exists())
+
+    def test_ownership_and_public_catalog_are_not_staff_bypassable(self):
         foreign = MealEntry.objects.create(
             owner=self.other, entry_date=date.today(), title="Private"
         )
@@ -140,7 +153,7 @@ class MCPExecutionTests(MCPToolFixtures, TestCase):
 
     def test_cached_success_does_not_overwrite_later_record_or_catalog_changes(self):
         meal = self.make_meal()
-        request = self.request("meal.update", meal.pk, {"name": "Requested"})
+        request = self.request("meal.update", meal.pk, {"title": "Requested"})
         completed = self.execute(request)
         MealEntry.objects.filter(pk=meal.pk).update(title="Website changed")
         replay = self.execute(request)
@@ -173,7 +186,7 @@ class MCPExecutionTests(MCPToolFixtures, TestCase):
                 self.request(
                     "proposal.estimate",
                     payload={
-                        "description": "An unknown meal",
+                        "original_description": "An unknown meal",
                         "entry_date": "2026-10-30",
                     },
                 )
@@ -192,7 +205,7 @@ class MCPExecutionTests(MCPToolFixtures, TestCase):
         nonpaid = self.request()
         paid = self.request(
             "proposal.estimate",
-            payload={"description": "Apple", "entry_date": "2026-10-30"},
+            payload={"original_description": "Apple", "entry_date": "2026-10-30"},
         )
         for request, wrong_kind in [(paid, False), (nonpaid, True), (paid, 1)]:
             with self.assertRaises(ValidationError):
@@ -213,7 +226,10 @@ class MCPExecutionTests(MCPToolFixtures, TestCase):
         delete = self.request("meal.delete", meal.pk, {})
         paid = self.request(
             "proposal.estimate",
-            payload={"description": "An unknown meal", "entry_date": "2026-10-30"},
+            payload={
+                "original_description": "An unknown meal",
+                "entry_date": "2026-10-30",
+            },
         )
         with patch("apps.mcp.tools.operations.invoke_paid") as provider:
             for scopes in ([READ], [READ, ESTIMATE], [WRITE, ESTIMATE]):
@@ -287,17 +303,17 @@ class MCPExecutionTests(MCPToolFixtures, TestCase):
             {**self.meal_payload(), "id": 999},
             {
                 **self.meal_payload(),
-                "item_inputs": [
-                    {"food_item_id": self.food.pk, "servings": "NaN", "order": 0}
+                "meal_items": [
+                    {"food_item_id": self.food.pk, "servings": "NaN", "position": 0}
                 ],
             },
             {
                 **self.meal_payload(),
-                "item_inputs": [
+                "meal_items": [
                     {
                         "food_item_id": self.food.pk,
                         "servings": "1",
-                        "order": 0,
+                        "position": 0,
                         "unknown": True,
                     }
                 ],
@@ -314,14 +330,18 @@ class MCPExecutionTests(MCPToolFixtures, TestCase):
                     self.request(
                         payload=self.meal_payload()
                         | {
-                            "item_inputs": [
-                                {"food_item_id": coerced, "servings": "1", "order": 0}
+                            "meal_items": [
+                                {
+                                    "food_item_id": coerced,
+                                    "servings": "1",
+                                    "position": 0,
+                                }
                             ]
                         }
                     )
                 )
         with self.assertRaises(ValidationError):
-            results.json_value({"items": list(range(101))})
+            results.json_value({"meal_items": list(range(101))})
         with self.assertRaises(ValidationError):
             self.execute(self.request(target=True))
         self.assertFalse(MealEntry.objects.exists())
@@ -497,7 +517,7 @@ class MCPExecutionTests(MCPToolFixtures, TestCase):
                 400,
             )
         Confirmation.objects.filter(pk=reference).update(
-            payload=self.meal_payload() | {"name": "Changed"}
+            payload=self.meal_payload() | {"title": "Changed"}
         )
         self.assertEqual(
             client.post(
@@ -616,7 +636,10 @@ class MCPExecutionTests(MCPToolFixtures, TestCase):
     def test_paid_preparation_and_unapproved_confirmation_never_call_provider(self):
         request = self.request(
             "proposal.estimate",
-            payload={"description": "Unknown meal", "entry_date": "2026-10-30"},
+            payload={
+                "original_description": "Unknown meal",
+                "entry_date": "2026-10-30",
+            },
         )
         with patch("apps.mcp.tools.operations.invoke_paid") as provider:
             prepared = self.prepare(request)
@@ -662,7 +685,10 @@ class MCPExecutionTests(MCPToolFixtures, TestCase):
             self.request(),
             self.request(
                 "proposal.estimate",
-                payload={"description": "Unknown meal", "entry_date": "2026-10-30"},
+                payload={
+                    "original_description": "Unknown meal",
+                    "entry_date": "2026-10-30",
+                },
             ),
         ):
             with (
@@ -740,9 +766,9 @@ class TieredExecutionTests(MealToolFixtures, TestCase):
             for name in (None, "", "  "):
                 payload = self.meal_payload()
                 if name is None:
-                    payload.pop("name")
+                    payload.pop("title")
                 else:
-                    payload["name"] = name
+                    payload["title"] = name
                 with self.assertRaises(APIException):
                     self.direct(self.request(payload=payload))
             default_name.assert_not_called()
@@ -758,7 +784,7 @@ class TieredExecutionTests(MealToolFixtures, TestCase):
         meal = self.make_meal()
         for action, payload in (
             ("meal.delete", {}),
-            ("meal.update", {"items": []}),
+            ("meal.update", {"meal_items": []}),
             ("proposal.estimate", {}),
         ):
             with (
@@ -790,7 +816,7 @@ class TieredExecutionTests(MealToolFixtures, TestCase):
 
         routine = operations.operation_schema(self.raw, "meal.update")["data"]
         self.assertFalse(routine["requires_confirmation"])
-        self.assertEqual(routine["confirmation_required_for_fields"], [])
+        self.assertNotIn("confirmation_required_for_fields", routine)
         self.assertEqual(routine["execution_tool"], "execute_change")
         self.assertTrue(
             operations.operation_schema(self.raw, "meal.delete")["data"][
@@ -812,7 +838,9 @@ class TieredExecutionTests(MealToolFixtures, TestCase):
     def test_meal_and_draft_item_replacement_are_direct_ordinary_edits(self):
         meal = self.make_meal()
         payload = {
-            "item_inputs": [{"food_item_id": self.food.pk, "servings": "2", "order": 0}]
+            "meal_items": [
+                {"food_item_id": self.food.pk, "servings": "2", "position": 0}
+            ]
         }
         request = self.request("meal.update", meal.pk, payload)
         self.assertEqual(self.direct(request)["status"], "completed")

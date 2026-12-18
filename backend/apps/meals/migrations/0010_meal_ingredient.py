@@ -8,6 +8,33 @@ import django.db.models.deletion
 from django.db import migrations, models
 
 
+# These snapshots must still round-trip through the schema at meals 0009.
+def historical_source(data):
+    data["provider"] = data.pop("publisher")
+    data["evidence"] = data.pop("retrieved_facts")
+    return data
+
+
+def historical_evidence(data):
+    data = data.copy()
+    if data.get("status") == "source_backed_ai_ingredients":
+        data["status"] = "source_backed_ai_components"
+    if "food_version_evidence_id" in data:
+        data["observation_id"] = data.pop("food_version_evidence_id")
+    return data
+
+
+def historical_snapshot(parts):
+    for part in parts:
+        part["food_name"] = part.pop("name")
+        part["provenance"] = part.pop("holistic_provenance")
+        part["selected_portion_key"] = part.pop("portion_key")
+        part["evidence"] = historical_evidence(part.pop("nutrient_provenance"))
+        part["sources"] = [historical_source(source) for source in part["sources"]]
+        part["components"] = historical_snapshot(part.pop("ingredients"))
+    return parts
+
+
 def matches(row, component, modified):
     from apps.foods.evidence import adjusted_evidence, display_evidence, source_data
 
@@ -17,7 +44,7 @@ def matches(row, component, modified):
     evidence = dict(component.get("evidence") or {})
     if evidence.pop("observation_id", row.pk) != row.pk:
         return False
-    recorded = display_evidence(row)
+    recorded = historical_evidence(display_evidence(row))
     if modified:
         recorded = adjusted_evidence(recorded)
     else:
@@ -34,7 +61,9 @@ def matches(row, component, modified):
     if evidence and evidence != recorded:
         return False
     if "sources" in component:
-        citations = [source_data(source) for source in row.sources.all()]
+        citations = [
+            historical_source(source_data(source)) for source in row.sources.all()
+        ]
         if component["sources"] != citations:
             return False
     return True
@@ -191,8 +220,8 @@ def restore_snapshots(apps, schema_editor):
             part.food_version_evidence = part.ingredient
         if parts:
             items.filter(pk=item.pk).update(
-                component_snapshot=ingredient_snapshot(
-                    parts, include_observation_id=True
+                component_snapshot=historical_snapshot(
+                    ingredient_snapshot(parts, include_food_version_evidence_id=True)
                 )
             )
 

@@ -18,7 +18,9 @@ class MealDomainServiceTests(MealEntryFixtures, TestCase):
         return {
             "entry_date": date(2026, 11, 15),
             "title": "Lunch",
-            "meal_items": [{"food_item": food, "servings": Decimal("1"), "order": 0}],
+            "meal_items": [
+                {"food_item": food, "servings": Decimal("1"), "position": 0}
+            ],
         }
 
     def test_direct_create_rejects_foreign_private_food_without_writes(self):

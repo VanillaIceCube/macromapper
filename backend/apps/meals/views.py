@@ -1,5 +1,4 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
-from django.utils.dateparse import parse_date
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
@@ -39,18 +38,17 @@ class MealEntryViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=["get"], url_path="daily")
     def daily(self, request):
-        requested_date = request.query_params.get("date")
-        parsed_date = parse_date(requested_date or "")
-        if parsed_date is None:
+        requested_date = request.query_params.get("entry_date")
+        if not requested_date:
             return Response(
-                {"date": "Supply a valid date in YYYY-MM-DD format."},
+                {"entry_date": "Supply a valid date in YYYY-MM-DD format."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
-        meals = list(self.get_queryset().filter(entry_date=parsed_date))
+        meals = list(self.get_queryset())
         return Response(
             {
-                "date": parsed_date,
-                "meals": self.get_serializer(meals, many=True).data,
+                "entry_date": requested_date,
+                "meal_entries": self.get_serializer(meals, many=True).data,
                 "totals": daily_totals(meals),
             }
         )

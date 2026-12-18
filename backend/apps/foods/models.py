@@ -70,9 +70,7 @@ class FoodItem(models.Model):
         max_length=64, null=True, blank=True, unique=True, editable=False
     )
 
-    visibility = models.CharField(
-        max_length=16, choices=Visibility, default=Visibility.PRIVATE
-    )
+    visibility = models.CharField(max_length=16, choices=Visibility)
     merged_into = models.ForeignKey(
         "self",
         null=True,
@@ -110,6 +108,20 @@ class FoodItem(models.Model):
 
     def clean(self):
         super().clean()
+        if (
+            self.visibility == self.Visibility.PRIVATE
+            and self.origin != self.Origin.HOMEMADE
+        ):
+            # Historical entries keep their original visibility and origin.
+            if (
+                self._state.adding
+                or not type(self)
+                .objects.filter(
+                    pk=self.pk, visibility=self.visibility, origin=self.origin
+                )
+                .exists()
+            ):
+                raise ValidationError({"origin": "Only homemade foods can be private."})
         if self.signature and self.visibility != self.Visibility.PUBLIC:
             raise ValidationError({"signature": "Only public foods have signatures."})
         if self.merged_into_id and (
@@ -118,7 +130,7 @@ class FoodItem(models.Model):
             or self.merged_into_id == self.pk
         ):
             raise ValidationError(
-                {"merged_into": "Only distinct shared foods can be consolidated."}
+                {"merged_into": "Only distinct public foods can be consolidated."}
             )
         if self.visibility == self.Visibility.PUBLIC and self.owner_id is not None:
             raise ValidationError({"owner": "Public foods cannot have an owner."})
@@ -230,7 +242,7 @@ class FoodItemVersion(models.Model):
 
     @property
     def preferred_evidence(self):
-        """The strongest observation, kept distinct from original attribution."""
+        """The strongest evidence record, kept distinct from original attribution."""
         return next(row for row in self.display_evidence_records if row.is_preferred)
 
     @property
@@ -238,21 +250,20 @@ class FoodItemVersion(models.Model):
         return next(row for row in self.display_evidence_records if row.is_original)
 
     def evidence_for(self, snapshot):
-        """Use the draft's own observation, always scoped to this version."""
+        """A saved selection must identify an evidence record on this version."""
         if not snapshot:
             return self.preferred_evidence
-        observation_id = snapshot.get("observation_id")
+        evidence_id = snapshot.get("food_version_evidence_id")
         for row in self.evidence_records.all():
-            if row.pk == observation_id:
+            if row.pk == evidence_id:
                 return row
-            # Older drafts lack an ID. Match their exact coverage, including region.
-            if observation_id is None and display_evidence(row) == snapshot:
-                return row
-        return self.original_evidence
+        raise ValidationError(
+            "The recorded evidence is unavailable for this food version."
+        )
 
     @property
     def sources(self):
-        """Cite each URL once. Prefer the observation supporting the displayed values."""
+        """Cite each URL once. Prefer the evidence record supporting the displayed values."""
         citations = {
             source.url: source for source in self.preferred_evidence.sources.all()
         }
@@ -359,7 +370,7 @@ class FoodIngredient(models.Model):
 
 
 class FoodVersionEvidence(models.Model):
-    """One observation of a nutritional definition, including its source and confidence."""
+    """One evidence record of a nutritional definition, including its source and confidence."""
 
     class Provenance(models.TextChoices):
         OFFICIAL = "official", "Official"
@@ -408,12 +419,12 @@ class FoodVersionEvidence(models.Model):
             models.UniqueConstraint(
                 fields=["food_version"],
                 condition=Q(is_original=True),
-                name="one_original_observation_per_version",
+                name="one_original_evidence_per_version",
             ),
             models.UniqueConstraint(
                 fields=["food_version"],
                 condition=Q(is_preferred=True),
-                name="one_preferred_observation_per_version",
+                name="one_preferred_evidence_per_version",
             ),
             models.CheckConstraint(
                 condition=Q(confidence_score__isnull=True)
@@ -465,14 +476,14 @@ class FoodVersionEvidence(models.Model):
         )
 
     def quality(self, source_count):
-        """Rank a single observation without mixing claims from different sources."""
+        """Rank a single evidence record without mixing claims from different sources."""
         coverage = self.nutrient_provenance.get("nutrients", {})
         verified = sum(
             field.get("status") == "official_verified" for field in coverage.values()
         )
         verification = {
             "official_verified": 3,
-            "source_backed_ai_components": 3,
+            "source_backed_ai_ingredients": 3,
             "partially_source_backed": 2,
             "ai_estimate": 1,
         }.get(display_evidence(self).get("status"), 0)

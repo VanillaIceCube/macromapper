@@ -17,26 +17,26 @@ from ..services import (
     normalize_items,
     start_proposal,
 )
-from .helpers import shared_food
+from .helpers import public_food
 
 
 class ConsumedRecipeFractionTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.owner = get_user_model().objects.create_user(username="fraction-owner")
-        cls.tomatoes = shared_food(name="Tomato")
-        cls.chips = shared_food(name="Tortilla chips")
-        cls.cheese = shared_food(name="Cotija cheese")
-        cls.recipe = shared_food(
+        cls.tomatoes = public_food(name="Tomato")
+        cls.chips = public_food(name="Tortilla chips")
+        cls.cheese = public_food(name="Cotija cheese")
+        cls.recipe = public_food(
             name="Chilaquiles rojos",
-            components=[
-                {"food_item": cls.tomatoes, "servings": Decimal("3"), "order": 0},
-                {"food_item": cls.chips, "servings": Decimal("1"), "order": 1},
-                {"food_item": cls.cheese, "servings": Decimal("1"), "order": 2},
+            ingredients=[
+                {"food_item": cls.tomatoes, "servings": Decimal("3"), "position": 0},
+                {"food_item": cls.chips, "servings": Decimal("1"), "position": 1},
+                {"food_item": cls.cheese, "servings": Decimal("1"), "position": 2},
             ],
         )
-        cls.chicken = shared_food(name="Chicken breast")
-        cls.yogurt = shared_food(name="Greek yogurt", producer="Kirkland")
+        cls.chicken = public_food(name="Chicken breast")
+        cls.yogurt = public_food(name="Greek yogurt", producer="Kirkland")
 
     def setUp(self):
         self.proposal = start_proposal(
@@ -60,8 +60,8 @@ class ConsumedRecipeFractionTests(TestCase):
         return apply_proposal_follow_up(
             proposal=self.proposal,
             owner=self.owner,
-            follow_up="Only the recipe fraction; keep chicken and yogurt at full portions",
-            items=deepcopy(self.proposal.meal_items),
+            change_request="Only the recipe fraction; keep chicken and yogurt at full portions",
+            meal_items=deepcopy(self.proposal.meal_items),
             result={
                 "fraction_updates": [
                     {
@@ -74,7 +74,7 @@ class ConsumedRecipeFractionTests(TestCase):
         )
 
     def test_absolute_fraction_does_not_scale_separate_addons_or_recipe_children(self):
-        original_children = deepcopy(self.proposal.meal_items[0]["components"])
+        original_children = deepcopy(self.proposal.meal_items[0]["ingredients"])
         for fraction in ("0.75", "0.5", "0.25", "0.75"):
             with self.subTest(fraction=fraction):
                 outcome = self.apply_fraction(fraction)
@@ -82,7 +82,7 @@ class ConsumedRecipeFractionTests(TestCase):
                 self.proposal.refresh_from_db()
                 recipe, chicken, yogurt = self.proposal.meal_items
                 self.assertEqual(Decimal(recipe["servings"]), Decimal(fraction))
-                self.assertEqual(recipe["components"], original_children)
+                self.assertEqual(recipe["ingredients"], original_children)
                 self.assertEqual(
                     Decimal(recipe["nutrients"]["calories"]), Decimal("500")
                 )
@@ -108,12 +108,12 @@ class ConsumedRecipeFractionTests(TestCase):
     def test_separate_addon_does_not_merge_into_partially_consumed_recipe_ingredient(
         self,
     ):
-        recipe = shared_food(
+        recipe = public_food(
             name="Chilaquiles with yogurt",
-            components=[
-                {"food_item": self.tomatoes, "servings": Decimal("3"), "order": 0},
-                {"food_item": self.chips, "servings": Decimal("1"), "order": 1},
-                {"food_item": self.yogurt, "servings": Decimal("1"), "order": 2},
+            ingredients=[
+                {"food_item": self.tomatoes, "servings": Decimal("3"), "position": 0},
+                {"food_item": self.chips, "servings": Decimal("1"), "position": 1},
+                {"food_item": self.yogurt, "servings": Decimal("1"), "position": 2},
             ],
         )
         self.proposal.current_revision.meal_items = normalize_items(
@@ -125,7 +125,7 @@ class ConsumedRecipeFractionTests(TestCase):
             ]
         )
         self.proposal.current_revision.save(update_fields=["meal_items"])
-        original_children = deepcopy(self.proposal.meal_items[0]["components"])
+        original_children = deepcopy(self.proposal.meal_items[0]["ingredients"])
         catalog_before = list(FoodItem.objects.order_by("pk").values())
         versions_before = list(FoodItemVersion.objects.order_by("pk").values())
 
@@ -137,15 +137,15 @@ class ConsumedRecipeFractionTests(TestCase):
             outcome = apply_proposal_follow_up(
                 proposal=self.proposal,
                 owner=self.owner,
-                follow_up=f"I also had {servings} full yogurt servings separately on the side",
-                items=deepcopy(self.proposal.meal_items),
+                change_request=f"I also had {servings} full yogurt servings separately on the side",
+                meal_items=deepcopy(self.proposal.meal_items),
                 result={"items_to_add": [addition]},
             )
             self.assertTrue(outcome["applied"])
             self.proposal.refresh_from_db()
             self.assertEqual(len(self.proposal.meal_items), 3)
             recipe_item, chicken, addon = self.proposal.meal_items
-            self.assertEqual(recipe_item["components"], original_children)
+            self.assertEqual(recipe_item["ingredients"], original_children)
             self.assertEqual(Decimal(recipe_item["servings"]), Decimal("0.75"))
             self.assertEqual(
                 Decimal(recipe_item["nutrients"]["calories"]), Decimal("500")
@@ -196,8 +196,8 @@ class ConsumedRecipeFractionTests(TestCase):
         result = apply_proposal_follow_up(
             proposal=self.proposal,
             owner=self.owner,
-            follow_up="75% of the recipe except chicken and yogurt",
-            items=deepcopy(self.proposal.meal_items),
+            change_request="75% of the recipe except chicken and yogurt",
+            meal_items=deepcopy(self.proposal.meal_items),
             result={
                 "fraction_updates": [
                     {
@@ -218,7 +218,7 @@ class ConsumedRecipeFractionTests(TestCase):
         recipe, chicken, yogurt = self.proposal.meal_items
         self.assertEqual(Decimal(recipe["servings"]), Decimal("0.75"))
         self.assertEqual(Decimal(chicken["servings"]), Decimal("2"))
-        self.assertEqual(chicken["selected_portion_key"], "base")
+        self.assertEqual(chicken["portion_key"], "base")
         self.assertEqual(Decimal(yogurt["servings"]), Decimal("1"))
 
     def test_conflicting_fraction_and_quantity_for_same_recipe_are_rejected(self):
@@ -227,8 +227,8 @@ class ConsumedRecipeFractionTests(TestCase):
             apply_proposal_follow_up(
                 proposal=self.proposal,
                 owner=self.owner,
-                follow_up="75% of the recipe",
-                items=deepcopy(self.proposal.meal_items),
+                change_request="75% of the recipe",
+                meal_items=deepcopy(self.proposal.meal_items),
                 result={
                     "fraction_updates": [
                         {"key": "recipe", "fraction": "0.75", "excluded_keys": []}

@@ -23,11 +23,11 @@ def definition(calories="100"):
         "serving_quantity": "1",
         "serving_unit": "item",
         "serving_label": "one item",
-        "provenance": "user_entered",
+        "holistic_provenance": "user_entered",
         "confidence_score": "0.900",
         "nutrients": {"calories": calories},
         "sources": [],
-        "components": [],
+        "ingredients": [],
     }
 
 
@@ -70,10 +70,10 @@ class MCPToolFixtures:
     def meal_payload(self):
         return {
             "entry_date": "2026-10-30",
-            "name": "Lunch",
+            "title": "Lunch",
             "notes": "exact requested change",
-            "item_inputs": [
-                {"food_item_id": self.food.pk, "servings": "1", "order": 0}
+            "meal_items": [
+                {"food_item_id": self.food.pk, "servings": "1", "position": 0}
             ],
         }
 
@@ -157,9 +157,9 @@ class MealToolFixtures(MCPToolFixtures):
                 definition=data,
                 created_by=None,
             )
-            children.append({"food_item": child, "servings": "1", "order": index})
+            children.append({"food_item": child, "servings": "1", "position": index})
         data = definition()
-        data["components"] = children
+        data["ingredients"] = children
         return create_food_item(
             name="Synthetic composite",
             visibility="public",
@@ -173,9 +173,9 @@ class MealToolFixtures(MCPToolFixtures):
     def draft_payload(self, foods):
         return {
             "entry_date": "2026-10-30",
-            "name": "Synthetic draft",
+            "title": "Synthetic draft",
             "notes": "",
-            "items": [
+            "meal_items": [
                 _catalog_food(food.current_version, key=f"fixture-{index}")
                 for index, food in enumerate(foods)
             ],

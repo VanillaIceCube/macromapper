@@ -28,17 +28,17 @@ class EstimationTransactionTests(TransactionTestCase):
             name="Toast",
             visibility=FoodItem.Visibility.PRIVATE,
             owner=owner,
-            origin=FoodItem.Origin.GENERIC,
+            origin="homemade",
             producer="",
             definition={
                 "serving_quantity": Decimal("1"),
                 "serving_unit": FoodItemVersion.ServingUnit.ITEM,
                 "serving_label": "1 toast",
-                "provenance": FoodVersionEvidence.Provenance.USER_ENTERED,
+                "holistic_provenance": FoodVersionEvidence.Provenance.USER_ENTERED,
                 "confidence_score": None,
                 "nutrients": {"calories": Decimal("100")},
                 "sources": [],
-                "components": [],
+                "ingredients": [],
             },
             created_by=owner,
         )
@@ -49,9 +49,11 @@ class EstimationTransactionTests(TransactionTestCase):
                 "owner": owner,
                 "meal": None,
                 "entry_date": "2026-10-11",
-                "name": "",
+                "title": "",
                 "notes": "",
-                "items": [_catalog_food(food.current_version, servings=Decimal("1"))],
+                "meal_items": [
+                    _catalog_food(food.current_version, servings=Decimal("1"))
+                ],
             },
         )
 
@@ -69,13 +71,13 @@ class EstimationTransactionTests(TransactionTestCase):
 
     def test_actor_draft_save_rechecks_live_owner_before_mutating(self):
         owner, _, draft = self._draft()
-        draft["name"] = "Reviewed toast"
+        draft["title"] = "Reviewed toast"
         meal = save_meal_draft(**draft)
         other = get_user_model().objects.create_user(username="other-draft-owner")
         data = {
             key: value for key, value in draft.items() if key not in {"owner", "meal"}
         }
-        data["name"] = "Changed toast"
+        data["title"] = "Changed toast"
         with self.assertRaises(PermissionDenied):
             save_draft(other, data, meal)
         # The caller's stale instance must not authorize a former owner either.
@@ -96,11 +98,11 @@ class EstimationTransactionTests(TransactionTestCase):
         provider = Mock()
         provider.extract_intents.return_value = None
         provider.estimate.return_value = {
-            "name": "Synthetic meal",
+            "title": "Synthetic meal",
             "confidence_score": 0.8,
-            "provider_name": "fake",
-            "provider_model": "fake",
-            "provider_response_id": "fake",
+            "estimation_provider": "fake",
+            "estimation_model": "fake",
+            "estimation_response_id": "fake",
         }
 
         def publish(estimate):
@@ -114,7 +116,7 @@ class EstimationTransactionTests(TransactionTestCase):
                 "apps.estimates.services.get_estimation_provider", return_value=provider
             ),
             patch(
-                "apps.estimates.services._shared_estimate_items", side_effect=publish
+                "apps.estimates.services._public_estimate_items", side_effect=publish
             ),
             patch(
                 "apps.estimates.services.create_proposal_revision",

@@ -11,7 +11,7 @@ from rest_framework.exceptions import ValidationError
 from apps.estimates.models import MealProposal
 from apps.estimates.services import _catalog_food
 from apps.foods.models import FoodItem
-from apps.foods.services import publish_shared_food
+from apps.foods.services import publish_public_food
 from apps.foods.tests.helpers import definition as estimate_definition
 from apps.meals.models import MealEntry
 
@@ -23,28 +23,29 @@ from .helpers import MCPToolFixtures, definition
 class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
     def test_catalog_approval_pins_original_estimate_only(self):
         item = {"name": "Synthetic food", "origin": "generic", "producer": ""}
-        food, _ = publish_shared_food(item=item, definition=estimate_definition())
+        food, _ = publish_public_food(item=item, definition=estimate_definition())
         initial = queries.catalog_state([food.pk], [], self.user)
         self.assertEqual(
             initial["versions"][0]["signature"], food.current_version.signature
         )
         self.assertEqual(
-            initial["observations"][0]["estimation_response_id"], "mock-response"
+            initial["evidence_records"][0]["estimation_response_id"], "mock-response"
         )
         repeat = {**estimate_definition(), "estimation_response_id": "later"}
-        publish_shared_food(item=item, definition=repeat)
+        publish_public_food(item=item, definition=repeat)
         updated = queries.catalog_state([food.pk], [], self.user)
         self.assertEqual(updated["versions"], initial["versions"])
-        self.assertEqual(updated["observations"], initial["observations"])
+        self.assertEqual(updated["evidence_records"], initial["evidence_records"])
 
-    def test_personal_food_create_update_archive_uses_rest_validation(self):
+    def test_private_food_create_update_archive_uses_rest_validation(self):
         payload = {
-            "name": "Personal food",
-            "origin": "generic",
+            "name": "Private food",
+            "origin": "homemade",
+            "visibility": "private",
             "producer": "",
             "definition": definition(),
         }
-        payload["definition"]["provenance"] = "official"
+        payload["definition"]["holistic_provenance"] = "official"
         food_id = self.execute(self.request("food.create", payload=payload))["result"][
             "data"
         ]["id"]
@@ -74,10 +75,21 @@ class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
         self.assertIn("definition", schema["fields"])
         self.assertTrue(schema["fields"]["definition"]["required"])
         self.assertNotIn("scope", schema["fields"])
+        self.assertTrue(schema["fields"]["visibility"]["required"])
+        self.assertNotIn(
+            "visibility",
+            operations.operation_schema(self.raw, "food.update")["data"]["fields"],
+        )
+        definition_fields = schema["fields"]["definition"]["fields"]
+        self.assertIn("ingredients", definition_fields)
+        self.assertIn("holistic_provenance", definition_fields)
+        source = definition_fields["sources"]["items"]["fields"]
+        self.assertIn("publisher", source)
+        self.assertTrue(source["retrieved_facts"]["required"])
         self.assertIn("nutrients", schema["fields"]["definition"]["fields"])
         self.assertNotIn("owner", schema["fields"])
         paid = operations.operation_schema(self.raw, "proposal.estimate")["data"]
-        self.assertEqual(set(paid["fields"]), {"description", "entry_date"})
+        self.assertEqual(set(paid["fields"]), {"original_description", "entry_date"})
         self.assertTrue(paid["paid"])
 
     def test_meal_item_descriptors_match_food_identity_and_serving_serializer_bounds(
@@ -94,7 +106,7 @@ class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
         ):
             descriptor = operations.operation_schema(self.raw, action)["data"][
                 "fields"
-            ]["items"]["items"]["fields"]
+            ]["meal_items"]["items"]["fields"]
             self.assertEqual(descriptor["product_code"]["type"], "string")
             self.assertEqual(descriptor["natural_servings"]["type"], "array")
             self.assertEqual(descriptor["natural_servings"]["max_length"], 12)
@@ -127,7 +139,7 @@ class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
             }
             for index in range(20)
         ]
-        item["selected_portion_key"] = "portion0"
+        item["portion_key"] = "portion0"
         for field_class in (MapYourMealItemsField, ProposalItemsField):
             validated = field_class().run_validation([item])[0]
             self.assertEqual(len(validated["natural_servings"]), 12)
@@ -161,9 +173,9 @@ class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
         fields = dict(
             owner=self.user,
             entry_date=date(2026, 10, 30),
-            name="Draft",
+            title="Draft",
             notes="",
-            items=[_catalog_food(self.food.current_version)],
+            meal_items=[_catalog_food(self.food.current_version)],
         )
         # The extracted preparation helper is pure; the existing REST helper
         # still persists exactly the same proposal and initial revision policy.
@@ -172,13 +184,13 @@ class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
         proposal = create_builder_proposal(**fields)
         self.assertEqual(proposal.title, prepared["title"])
         updated = self.execute(
-            self.request("proposal.update", proposal.pk, {"name": "Reviewed"})
+            self.request("proposal.update", proposal.pk, {"title": "Reviewed"})
         )
-        self.assertEqual(updated["result"]["data"]["name"], "Reviewed")
+        self.assertEqual(updated["result"]["data"]["title"], "Reviewed")
         with self.assertRaises(ValidationError):
             self.execute(
                 self.request(
-                    "proposal.update", proposal.pk, {"description": "ignored by REST"}
+                    "proposal.update", proposal.pk, {"description": "rejected by REST"}
                 )
             )
         self.execute(self.request("proposal.delete", proposal.pk, {}))
@@ -187,9 +199,9 @@ class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
                 "meal.draft_create",
                 payload={
                     "entry_date": "2026-10-30",
-                    "name": "Catalog diary",
+                    "title": "Catalog diary",
                     "notes": "",
-                    "items": fields["items"],
+                    "meal_items": fields["meal_items"],
                 },
             )
         )
@@ -199,13 +211,17 @@ class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
                 self.request(
                     "meal.draft_update",
                     meal_id,
-                    {"entry_date": "2026-10-30", "notes": "", "items": fields["items"]},
+                    {
+                        "entry_date": "2026-10-30",
+                        "notes": "",
+                        "meal_items": fields["meal_items"],
+                    },
                 )
             )
         self.assertTrue(
             operations.operation_schema(self.raw, "meal.draft_update")["data"][
                 "fields"
-            ]["name"]["required"]
+            ]["title"]["required"]
         )
         self.execute(
             self.request(
@@ -213,14 +229,16 @@ class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
                 meal_id,
                 {
                     "entry_date": "2026-10-30",
-                    "name": "Renamed",
+                    "title": "Renamed",
                     "notes": "",
-                    "items": fields["items"],
+                    "meal_items": fields["meal_items"],
                 },
             )
         )
-        listing = queries.list_records(self.raw, "meals", {"date": "2026-10-30"}, 1, 0)
-        self.assertEqual(listing["data"][0]["name"], "Renamed")
+        listing = queries.list_records(
+            self.raw, "meals", {"entry_date": "2026-10-30"}, 1, 0
+        )
+        self.assertEqual(listing["data"][0]["title"], "Renamed")
         self.assertEqual(
             queries.nutrition_totals(self.raw, date(2026, 10, 30), date(2026, 10, 30))[
                 "data"
@@ -238,7 +256,7 @@ class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
         # Build through the existing catalog service, then separately request
         # acceptance into the diary rather than treating estimates as meals.
         proposal = create_builder_proposal(
-            **(fields | {"items": [_catalog_food(self.food.current_version)]})
+            **(fields | {"meal_items": [_catalog_food(self.food.current_version)]})
         )
 
         def proposals(status):
@@ -251,7 +269,7 @@ class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
         accepted = self.execute(self.request("proposal.accept", proposal.pk, {}))
         self.assertEqual(proposals("draft"), [])
         self.assertEqual(
-            proposals("accepted")[0]["accepted_meal_id"],
+            proposals("accepted")[0]["meal_entry_id"],
             accepted["result"]["data"]["id"],
         )
         self.assertTrue(

@@ -35,7 +35,7 @@ class MealItemDisplay:
         description="Food name",
         ordering="food_version_evidence__food_version__food_item__name",
     )
-    def food_name(self, obj):
+    def name(self, obj):
         return obj.food_version.food_item.name
 
     @admin.display(description="Portion")
@@ -69,7 +69,7 @@ class MealItemInline(MealItemDisplay, admin.TabularInline):
     extra = 0
     fields = (
         "position",
-        "food_name",
+        "name",
         "servings_display",
         "portion",
         "calories_display",
@@ -184,7 +184,7 @@ class MealEntryAdmin(admin.ModelAdmin):
 @admin.register(MealItem)
 class MealItemAdmin(MealItemDisplay, admin.ModelAdmin):
     list_display = (
-        "food_name",
+        "name",
         "meal_entry_link",
         "entry_date",
         "owner",
@@ -194,7 +194,7 @@ class MealItemAdmin(MealItemDisplay, admin.ModelAdmin):
         "macros",
         "food_version_link",
     )
-    list_display_links = ("food_name",)
+    list_display_links = ("name",)
     list_filter = (
         "meal_entry__entry_date",
         "food_version_evidence__food_version__serving_unit",
@@ -218,7 +218,7 @@ class MealItemAdmin(MealItemDisplay, admin.ModelAdmin):
         "is_user_modified",
         "servings",
         "position",
-        "food_name",
+        "name",
         "producer",
         "portion",
         "calories",
@@ -229,7 +229,7 @@ class MealItemAdmin(MealItemDisplay, admin.ModelAdmin):
         "sugar",
         "sodium",
         "cholesterol",
-        "component_details",
+        "ingredient_details",
     )
     fieldsets = (
         (
@@ -247,7 +247,7 @@ class MealItemAdmin(MealItemDisplay, admin.ModelAdmin):
             "Meal item",
             {
                 "fields": (
-                    "food_name",
+                    "name",
                     "producer",
                     "servings",
                     "portion",
@@ -266,17 +266,17 @@ class MealItemAdmin(MealItemDisplay, admin.ModelAdmin):
             },
         ),
         (
-            "Saved component breakdown",
-            {"classes": ("collapse",), "fields": ("component_details",)},
+            "Saved ingredient breakdown",
+            {"classes": ("collapse",), "fields": ("ingredient_details",)},
         ),
     )
 
-    @admin.display(description="Components")
-    def component_details(self, obj):
-        components = diary_items().get(pk=obj.pk).ingredient_snapshot
-        if not components:
+    @admin.display(description="Ingredients")
+    def ingredient_details(self, obj):
+        ingredients = diary_items().get(pk=obj.pk).ingredient_snapshot
+        if not ingredients:
             return "None"
-        return format_html("<pre>{}</pre>", json.dumps(components, indent=2))
+        return format_html("<pre>{}</pre>", json.dumps(ingredients, indent=2))
 
     @admin.display(description="Meal", ordering="meal_entry__title")
     def meal_entry_link(self, obj):

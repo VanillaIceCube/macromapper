@@ -17,7 +17,7 @@ SOURCE_FIELDS = ("url", "title", "provider", "accessed_on", "is_official", "evid
 
 
 def migrate_observations(apps, schema_editor):
-    from apps.foods.identity import digest, observation_signature
+    from apps.foods.identity import digest, evidence_signature
 
     db = schema_editor.connection.alias
     versions = apps.get_model("foods", "FoodItemVersion").objects.using(db)
@@ -82,7 +82,7 @@ def migrate_observations(apps, schema_editor):
                 row.confidence_score = version.confidence_score
                 row.nutrition_evidence = version.evidence
                 data["prior_version_signature"] = version.signature
-            data["prior_observation_signature"] = row.signature
+            data["prior_evidence_signature"] = row.signature
             sources = []
             for raw in data.pop("sources", []):
                 values = {key: raw[key] for key in SOURCE_FIELDS if key in raw}
@@ -98,7 +98,7 @@ def migrate_observations(apps, schema_editor):
                     source = citations.create(observation_id=row.pk, **values)
                 sources.append(source)
             row.legacy_metadata = data
-            row.signature = observation_signature(
+            row.signature = evidence_signature(
                 row,
                 [
                     {key: getattr(source, key) for key in SOURCE_FIELDS}
@@ -111,7 +111,7 @@ def migrate_observations(apps, schema_editor):
                 # Preserve distinct historical IDs even for equivalent observations.
                 row.signature = digest(
                     {
-                        "prior": row.legacy_metadata["prior_observation_signature"],
+                        "prior": row.legacy_metadata["prior_evidence_signature"],
                         "id": row.pk,
                     }
                 )
@@ -137,7 +137,7 @@ def migrate_observations(apps, schema_editor):
             citations.filter(pk__in=[s.pk for s in remaining.values()]).update(
                 observation_id=original.pk
             )
-            signature = observation_signature(
+            signature = evidence_signature(
                 original,
                 citations.filter(observation_id=original.pk).values(*SOURCE_FIELDS),
                 provenance=original.provenance,
@@ -175,7 +175,7 @@ def reindex_versions(apps, db):
     while True:
         for version in ready.iterator():
             definition = version_definition(version)
-            definition["evidence"] = version.evidence
+            definition["nutrient_provenance"] = version.evidence
             versions.filter(pk=version.pk).update(
                 signature=definition_signature(definition)
             )
@@ -202,7 +202,7 @@ def restore_observations(apps, schema_editor):
         )
         for row in rows:
             data = dict(row.legacy_metadata)
-            old_signature = data.pop("prior_observation_signature", None)
+            old_signature = data.pop("prior_evidence_signature", None)
             prior_version = data.pop("prior_version_signature", "")
             if row.is_original:
                 versions.filter(pk=version.pk).update(

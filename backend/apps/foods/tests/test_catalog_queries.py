@@ -1,4 +1,4 @@
-"""Catalog visibility, search ranking, pagination and component query budgets."""
+"""Catalog visibility, search ranking, pagination and ingredient query budgets."""
 
 from datetime import date
 from decimal import Decimal
@@ -23,38 +23,38 @@ from .helpers import FoodApiFixtures, food_definition
 
 class CatalogQueryTests(FoodApiFixtures, APITestCase):
     def test_food_endpoint_requires_authentication(self):
-        food_response = self.client.get("/api/foods/")
+        food_response = self.client.get("/api/food-items/")
 
         self.assertEqual(food_response.status_code, status.HTTP_401_UNAUTHORIZED)
 
-    def test_catalog_lists_shared_and_owned_foods_only(self):
+    def test_catalog_lists_public_and_owned_foods_only(self):
         self.client.force_authenticate(user=self.owner)
 
-        response = self.client.get("/api/foods/")
+        response = self.client.get("/api/food-items/")
 
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.assertEqual(
             {item["id"] for item in response.data},
-            {self.shared_food.id, self.personal_food.id},
+            {self.public_food.id, self.private_food.id},
         )
         shared = next(
-            item for item in response.data if item["id"] == self.shared_food.id
+            item for item in response.data if item["id"] == self.public_food.id
         )
         self.assertEqual(shared["current_version"]["portion_options"][0]["key"], "base")
 
     def test_catalog_search_matches_name_and_provider(self):
         self.client.force_authenticate(user=self.owner)
 
-        name_response = self.client.get("/api/foods/?search=apple")
-        provider_response = self.client.get("/api/foods/?search=Orchard")
+        name_response = self.client.get("/api/food-items/?search=apple")
+        provider_response = self.client.get("/api/food-items/?search=Orchard")
 
         self.assertEqual(
             [item["id"] for item in name_response.data],
-            [self.shared_food.id],
+            [self.public_food.id],
         )
         self.assertEqual(
             [item["id"] for item in provider_response.data],
-            [self.shared_food.id],
+            [self.public_food.id],
         )
 
     def test_catalog_relevance_prefers_exact_then_prefix_name_matches(self):
@@ -62,7 +62,7 @@ class CatalogQueryTests(FoodApiFixtures, APITestCase):
         exact_food = create_food_item(
             name="Apple",
             visibility=FoodItem.Visibility.PRIVATE,
-            origin=FoodItem.Origin.GENERIC,
+            origin="homemade",
             producer="",
             owner=self.owner,
             definition=food_definition(calories="95", confidence=None),
@@ -71,7 +71,7 @@ class CatalogQueryTests(FoodApiFixtures, APITestCase):
         prefix_food = create_food_item(
             name="Apple slices",
             visibility=FoodItem.Visibility.PRIVATE,
-            origin=FoodItem.Origin.GENERIC,
+            origin="homemade",
             producer="",
             owner=self.owner,
             definition=food_definition(calories="80", confidence=None),
@@ -79,7 +79,7 @@ class CatalogQueryTests(FoodApiFixtures, APITestCase):
         )
 
         response = self.client.get(
-            "/api/foods/?search=apple&ordering=relevance,name,id"
+            "/api/food-items/?search=apple&ordering=relevance,name,id"
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
@@ -105,9 +105,9 @@ class CatalogQueryTests(FoodApiFixtures, APITestCase):
             title="Other user's shared apple meal",
         )
         for meal, food in (
-            (owner_shared_meal, self.shared_food),
-            (owner_personal_meal, self.personal_food),
-            (other_shared_meal, self.shared_food),
+            (owner_shared_meal, self.public_food),
+            (owner_personal_meal, self.private_food),
+            (other_shared_meal, self.public_food),
         ):
             version = food.current_version
             MealItem.objects.create(
@@ -118,34 +118,34 @@ class CatalogQueryTests(FoodApiFixtures, APITestCase):
         self.client.force_authenticate(user=self.owner)
 
         response = self.client.get(
-            "/api/foods/?ordering=-has_logged,-last_logged_on,name,id"
+            "/api/food-items/?ordering=-has_logged,-last_logged_on,name,id"
         )
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         self.assertEqual(
             [item["id"] for item in response.data],
-            [self.personal_food.id, self.shared_food.id],
+            [self.private_food.id, self.public_food.id],
         )
 
     def test_catalog_filters_combine_with_search(self):
         self.client.force_authenticate(user=self.owner)
 
-        shared_response = self.client.get(
-            "/api/foods/?search=apple&visibility=public&origin=branded"
-            "&producer=orchard&provenance=official"
+        public_response = self.client.get(
+            "/api/food-items/?search=apple&visibility=public&origin=branded"
+            "&producer=orchard&holistic_provenance=official"
         )
-        personal_response = self.client.get(
-            "/api/foods/?visibility=private&provenance=user_entered"
+        private_response = self.client.get(
+            "/api/food-items/?visibility=private&holistic_provenance=user_entered"
         )
         excluded_response = self.client.get(
-            "/api/foods/?search=apple&visibility=private"
+            "/api/food-items/?search=apple&visibility=private"
         )
 
         self.assertEqual(
-            [item["id"] for item in shared_response.data], [self.shared_food.id]
+            [item["id"] for item in public_response.data], [self.public_food.id]
         )
         self.assertEqual(
-            [item["id"] for item in personal_response.data], [self.personal_food.id]
+            [item["id"] for item in private_response.data], [self.private_food.id]
         )
         self.assertEqual(excluded_response.data, [])
 
@@ -154,15 +154,15 @@ class CatalogQueryTests(FoodApiFixtures, APITestCase):
 
         for query in ("Official apple data", "Example source"):
             with self.subTest(search=query):
-                response = self.client.get("/api/foods/", {"search": query})
+                response = self.client.get("/api/food-items/", {"search": query})
                 self.assertEqual(
-                    [item["id"] for item in response.data], [self.shared_food.id]
+                    [item["id"] for item in response.data], [self.public_food.id]
                 )
 
     def test_catalog_rejects_invalid_filter_values(self):
         self.client.force_authenticate(user=self.owner)
 
-        response = self.client.get("/api/foods/?visibility=everyone")
+        response = self.client.get("/api/food-items/?visibility=everyone")
 
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("visibility", response.data)
@@ -170,41 +170,39 @@ class CatalogQueryTests(FoodApiFixtures, APITestCase):
     def test_catalog_limit_applies_after_recent_ordering(self):
         self.client.force_authenticate(user=self.owner)
 
-        response = self.client.get("/api/foods/?ordering=-created_at&limit=1")
+        response = self.client.get("/api/food-items/?ordering=-created_at&limit=1")
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual(
-            [item["id"] for item in response.data], [self.personal_food.id]
-        )
+        self.assertEqual([item["id"] for item in response.data], [self.private_food.id])
 
     def test_catalog_offset_returns_the_next_ordered_page(self):
         self.client.force_authenticate(user=self.owner)
 
-        response = self.client.get("/api/foods/?ordering=name,id&limit=1&offset=1")
+        response = self.client.get("/api/food-items/?ordering=name,id&limit=1&offset=1")
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertEqual([item["id"] for item in response.data], [self.shared_food.id])
+        self.assertEqual([item["id"] for item in response.data], [self.public_food.id])
 
-    def test_catalog_list_uses_bulk_loaded_top_level_components(self):
+    def test_catalog_list_uses_bulk_loaded_top_level_ingredients(self):
         create_food_item(
             name="Apple plate",
             visibility=FoodItem.Visibility.PRIVATE,
-            origin=FoodItem.Origin.GENERIC,
+            origin="homemade",
             producer="",
             owner=self.owner,
             definition=food_definition(
                 calories="305",
                 confidence=None,
-                components=[
+                ingredients=[
                     {
-                        "food_item": self.shared_food,
+                        "food_item": self.public_food,
                         "servings": Decimal("1"),
-                        "order": 0,
+                        "position": 0,
                     },
                     {
-                        "food_item": self.personal_food,
+                        "food_item": self.private_food,
                         "servings": Decimal("1"),
-                        "order": 1,
+                        "position": 1,
                     },
                 ],
             ),
@@ -213,45 +211,45 @@ class CatalogQueryTests(FoodApiFixtures, APITestCase):
         self.client.force_authenticate(user=self.owner)
 
         with CaptureQueriesContext(connection) as captured:
-            response = self.client.get("/api/foods/")
+            response = self.client.get("/api/food-items/")
 
-        component_queries = [
+        ingredient_queries = [
             query
             for query in captured.captured_queries
             if "foods_foodingredient" in query["sql"].lower()
         ]
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.assertEqual(
-            len(component_queries),
+            len(ingredient_queries),
             1,
-            [query["sql"] for query in component_queries],
+            [query["sql"] for query in ingredient_queries],
         )
         plate = next(item for item in response.data if item["name"] == "Apple plate")
         self.assertEqual(
-            plate["current_version"]["components"][0]["food_item_name"],
+            plate["current_version"]["ingredients"][0]["name"],
             "Shared apple",
         )
 
-    def test_catalog_retrieve_uses_bulk_loaded_components(self):
+    def test_catalog_retrieve_uses_bulk_loaded_ingredients(self):
         plate = create_food_item(
             name="Apple plate detail",
             visibility=FoodItem.Visibility.PRIVATE,
-            origin=FoodItem.Origin.GENERIC,
+            origin="homemade",
             producer="",
             owner=self.owner,
             definition=food_definition(
                 calories="305",
                 confidence=None,
-                components=[
+                ingredients=[
                     {
-                        "food_item": self.shared_food,
+                        "food_item": self.public_food,
                         "servings": Decimal("1"),
-                        "order": 0,
+                        "position": 0,
                     },
                     {
-                        "food_item": self.personal_food,
+                        "food_item": self.private_food,
                         "servings": Decimal("1"),
-                        "order": 1,
+                        "position": 1,
                     },
                 ],
             ),
@@ -260,84 +258,87 @@ class CatalogQueryTests(FoodApiFixtures, APITestCase):
         self.client.force_authenticate(user=self.owner)
 
         with CaptureQueriesContext(connection) as captured:
-            response = self.client.get(f"/api/foods/{plate.id}/")
+            response = self.client.get(f"/api/food-items/{plate.id}/")
 
-        component_queries = [
+        ingredient_queries = [
             query
             for query in captured.captured_queries
             if "foods_foodingredient" in query["sql"].lower()
         ]
         self.assertEqual(response.status_code, status.HTTP_200_OK, response.data)
         self.assertLessEqual(
-            len(component_queries),
+            len(ingredient_queries),
             2,
-            [query["sql"] for query in component_queries],
+            [query["sql"] for query in ingredient_queries],
         )
-        component_names = {
-            item["food_item_name"]
-            for item in response.data["current_version"]["components"]
+        ingredient_names = {
+            item["name"] for item in response.data["current_version"]["ingredients"]
         }
-        self.assertEqual(component_names, {"Shared apple", "Owner smoothie"})
+        self.assertEqual(ingredient_names, {"Shared apple", "Owner smoothie"})
 
-    def test_catalog_create_uses_bulk_loaded_components(self):
+    def test_catalog_create_uses_bulk_loaded_ingredients(self):
         self.client.force_authenticate(user=self.owner)
-        payload = self.personal_food_payload(
+        payload = self.private_food_payload(
             name="Apple toast combo",
             definition={
                 "serving_quantity": "1",
                 "serving_unit": FoodItemVersion.ServingUnit.ITEM,
                 "serving_label": "one combo",
-                "provenance": FoodVersionEvidence.Provenance.USER_ENTERED,
+                "holistic_provenance": FoodVersionEvidence.Provenance.USER_ENTERED,
                 "confidence_score": None,
                 "nutrients": {"calories": "300"},
                 "sources": [],
-                "components": [
-                    {"food_item_id": self.shared_food.id, "servings": "1", "order": 0},
+                "ingredients": [
                     {
-                        "food_item_id": self.personal_food.id,
+                        "food_item_id": self.public_food.id,
                         "servings": "1",
-                        "order": 1,
+                        "position": 0,
+                    },
+                    {
+                        "food_item_id": self.private_food.id,
+                        "servings": "1",
+                        "position": 1,
                     },
                 ],
             },
         )
 
         with CaptureQueriesContext(connection) as captured:
-            response = self.client.post("/api/foods/", payload, format="json")
+            response = self.client.post("/api/food-items/", payload, format="json")
 
-        read_component_queries = [
+        read_ingredient_queries = [
             query
             for query in captured.captured_queries
             if 'WHERE "foods_foodingredient"."recipe_id" IN' in query["sql"]
         ]
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
         self.assertLessEqual(
-            len(read_component_queries),
+            len(read_ingredient_queries),
             2,
-            [query["sql"] for query in read_component_queries],
+            [query["sql"] for query in read_ingredient_queries],
         )
-        component_names = {
-            item["food_item_name"]
-            for item in response.data["current_version"]["components"]
+        ingredient_names = {
+            item["name"] for item in response.data["current_version"]["ingredients"]
         }
-        self.assertEqual(component_names, {"Shared apple", "Owner smoothie"})
+        self.assertEqual(ingredient_names, {"Shared apple", "Owner smoothie"})
 
-    def test_shared_detail_retains_provenance_confidence_and_sources(self):
+    def test_public_detail_retains_provenance_confidence_and_sources(self):
         self.client.force_authenticate(user=self.owner)
 
-        response = self.client.get(f"/api/foods/{self.shared_food.id}/")
+        response = self.client.get(f"/api/food-items/{self.public_food.id}/")
 
         self.assertEqual(response.status_code, status.HTTP_200_OK)
         definition = response.data["current_version"]
         self.assertEqual(
-            definition["provenance"], FoodVersionEvidence.Provenance.OFFICIAL
+            definition["holistic_provenance"], FoodVersionEvidence.Provenance.OFFICIAL
         )
         self.assertEqual(definition["confidence_score"], "0.990")
         source = definition["sources"][0]
         self.assertEqual(source["url"], "https://example.com/apple")
-        self.assertEqual(source["provider"], "Example source")
+        self.assertEqual(source["publisher"], "Example source")
         self.assertEqual(
-            source["evidence"], {"retrieved": True, "nutrients": {"calories": "95"}}
+            source["retrieved_facts"],
+            {"retrieved": True, "nutrients": {"calories": "95"}},
         )
-        self.assertNotIn("publisher", source)
-        self.assertNotIn("retrieved_facts", source)
+        self.assertNotIn("provider", source)
+        self.assertNotIn("evidence", source)

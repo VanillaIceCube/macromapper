@@ -41,7 +41,7 @@ export const displayedPortionOptions = (item = {}) => {
 
 export const selectedPortion = (item = {}) => {
   const options = portionOptions(item);
-  const selected = options.find((option) => option && option.key === item?.selected_portion_key);
+  const selected = options.find((option) => option && option.key === item?.portion_key);
   const fallback =
     (selected?.key === 'base' && nativeMeasurementPortion(item)) || selected || options[0];
   return (

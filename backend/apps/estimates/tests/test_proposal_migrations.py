@@ -14,6 +14,92 @@ class ProposalMigrationTests(TransactionTestCase):
         executor.migrate(targets)
         return executor.loader.project_state(targets).apps
 
+    def test_nested_draft_and_attribution_round_trip_without_republishing(self):
+        before = [("estimates", "0012_align_model_fields")]
+        after = [("estimates", "0013_revision_meal_items")]
+        self.addCleanup(
+            self.migrate, MigrationExecutor(connection).loader.graph.leaf_nodes()
+        )
+        old = self.migrate(before)
+        owner = old.get_model("authentication", "User").objects.create(
+            username="draft-owner"
+        )
+        proposal = old.get_model("estimates", "MealProposal").objects.create(
+            owner=owner, estimation_method="ai"
+        )
+        source = {
+            "provider": "Example Kitchen",
+            "evidence": {"retrieved": True, "nutrients": {"calories": "0"}},
+        }
+        items = [
+            {
+                "name": "Private toast",
+                "producer": "Example",
+                "origin": "homemade",
+                "product_code": "001",
+                "selected_portion_key": "base",
+                "provenance": "ai_estimate",
+                "evidence": {
+                    "observation_id": 42,
+                    "status": "source_backed_ai_components",
+                    "confidence": {"evidence": None},
+                },
+                "components": [
+                    {
+                        "key": "bread",
+                        "sources": [source],
+                        "nutrients": {"calories": "0", "protein": None},
+                        "components": [],
+                    }
+                ],
+            }
+        ]
+        revision = old.get_model("estimates", "MealProposalRevision").objects.create(
+            proposal=proposal,
+            revision_number=1,
+            revision_type="generated",
+            title="Private breakfast",
+            meal_items=items,
+        )
+        proposal.current_revision = revision
+        proposal.save()
+        new = self.migrate(after)
+        saved = (
+            new.get_model("estimates", "MealProposal")
+            .objects.get(pk=proposal.pk)
+            .current_revision
+        )
+        self.assertEqual(saved.pk, revision.pk)
+        parent = saved.meal_items[0]
+        self.assertEqual(parent["product_code"], "001")
+        self.assertEqual(parent["portion_key"], "base")
+        self.assertEqual(parent["holistic_provenance"], "ai_estimate")
+        self.assertEqual(
+            parent["nutrient_provenance"],
+            {
+                "food_version_evidence_id": 42,
+                "status": "source_backed_ai_ingredients",
+                "confidence": {"evidence": None},
+            },
+        )
+        ingredient = parent["ingredients"][0]
+        self.assertEqual(
+            ingredient["sources"],
+            [{"publisher": source["provider"], "retrieved_facts": source["evidence"]}],
+        )
+        self.assertEqual(
+            ingredient["nutrients"], items[0]["components"][0]["nutrients"]
+        )
+        self.assertNotIn("components", parent)
+        self.assertFalse(new.get_model("foods", "FoodItem").objects.exists())
+        restored = self.migrate(before)
+        self.assertEqual(
+            restored.get_model("estimates", "MealProposalRevision")
+            .objects.get(pk=revision.pk)
+            .meal_items,
+            items,
+        )
+
     def test_budget_usage_and_original_description_survive_field_renames(self):
         before = [("estimates", "0011_current_revision")]
         after = [("estimates", "0012_align_model_fields")]

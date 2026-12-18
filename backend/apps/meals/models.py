@@ -35,7 +35,7 @@ class MealEntry(models.Model):
 
 
 class MealItem(models.Model):
-    """The observation pins the base version. Adjustments belong to this portion."""
+    """The evidence record pins the base version. Adjustments belong to this portion."""
 
     meal_entry = models.ForeignKey(
         MealEntry,

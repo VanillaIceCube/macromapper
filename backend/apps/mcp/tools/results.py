@@ -58,21 +58,21 @@ def result(value, **extra):
     }
 
 
-def paid_receipt(action, proposal, *, retained=True, meal_id=None, applied=True):
+def paid_receipt(action, proposal, *, retained=True, meal_entry_id=None, applied=True):
     """Fixed-size receipt survives an oversized paid result, including temporary builders."""
     return {
         "action": action,
         "proposal_id": proposal.pk if retained else None,
         "temporary_proposal_id": None if retained else proposal.pk,
         "proposal_retained": retained,
-        "source_meal_id": meal_id,
+        "source_meal_entry_id": meal_entry_id,
         "effect": "proposal_review" if retained else "temporary_adjustment_only",
         "diary_mutated": False,
         "applied": applied,
-        "name": proposal.title[:120],
+        "title": proposal.title[:120],
         "entry_date": proposal.entry_date.isoformat(),
         "item_count": len(proposal.meal_items),
-        "items": [
+        "meal_items": [
             {
                 "key": str(item.get("key", ""))[:160],
                 "name": str(item.get("name", ""))[:200],

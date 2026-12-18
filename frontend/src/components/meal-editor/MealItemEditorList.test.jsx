@@ -16,14 +16,14 @@ const apple = {
   name: 'Red apple',
   servings: '2',
   serving_unit: 'item',
-  selected_portion_key: 'size:small',
+  portion_key: 'size:small',
   portion_options: [
     { key: 'size:small', label: 'Small', serving_multiplier: '1' },
     { key: 'size:medium', label: 'Medium', serving_multiplier: '1.2' },
     { key: 'size:large', label: 'Large', serving_multiplier: '1.5' },
   ],
   nutrients: { calories: '80' },
-  components: [],
+  ingredients: [],
 };
 
 function EditableRow({ initialItem, others = [] }) {
@@ -80,7 +80,7 @@ describe('meal item food and portion presentation', () => {
           key: 'recipe',
           name: 'Chilaquiles',
           servings: '0.75',
-          components: [
+          ingredients: [
             {
               ...apple,
               name: 'Tomato',
@@ -138,12 +138,12 @@ describe('meal item food and portion presentation', () => {
           key: 'wrap',
           name: 'Wrap',
           servings: '0.5',
-          components: [
+          ingredients: [
             {
               key: 'salsa',
               name: 'Salsa',
               servings: '1',
-              components: [
+              ingredients: [
                 {
                   key: 'tomato',
                   name: 'Tomato',
@@ -204,7 +204,7 @@ const row = (overrides = {}) => ({
   nutrients: { calories: '710' },
   source_kind: 'official_verified',
   confidence_score: '.98',
-  components: [],
+  ingredients: [],
   ...overrides,
 });
 
@@ -214,13 +214,13 @@ async function details(name) {
   await userEvent.click(screen.getByRole('button', { name: `Details for ${name}` }));
 }
 
-test('explains official parent, AI components, nutrient coverage and confidence with linked evidence', async () => {
+test('explains official parent, AI ingredients, nutrient coverage and confidence with linked evidence', async () => {
   renderRow(
     row({
-      evidence: {
-        status: 'source_backed_ai_components',
+      nutrient_provenance: {
+        status: 'source_backed_ai_ingredients',
         research_status: 'found',
-        confidence: { model: 0.98, evidence: null, combined: 0.5 },
+        confidence: { model: 0.98, nutrient_provenance: null, combined: 0.5 },
         nutrients: {
           calories: { status: 'official_verified' },
           sugar: { status: 'ai_estimate' },
@@ -229,14 +229,16 @@ test('explains official parent, AI components, nutrient coverage and confidence 
       sources: [
         { title: 'Costco nutrition', url: 'https://www.costco.com/nutrition', is_official: true },
       ],
-      components: [
+      ingredients: [
         row({ key: 'crust', name: 'Crust', source_kind: 'ai_estimate', confidence_score: '.5' }),
       ],
     }),
   );
   await details('Costco Pizza');
-  expect(screen.getByText('Official parent; AI components')).toBeVisible();
-  expect(screen.getByText('Official source for parent; components estimated by AI.')).toBeVisible();
+  expect(screen.getByText('Official parent; AI ingredients')).toBeVisible();
+  expect(
+    screen.getByText('Official source for parent; ingredients estimated by AI.'),
+  ).toBeVisible();
   expect(screen.getByText('calories: Official source verified')).toBeVisible();
   expect(screen.getByText('sugar: Estimated; not source verified')).toBeVisible();
   expect(screen.getByText(/Combined confidence: 50%/)).toBeVisible();
@@ -255,7 +257,7 @@ test.each([
 ])('shows %s research warning', async (status, message) => {
   renderRow(
     row({
-      evidence: { status: 'ai_estimate', research_status: status },
+      nutrient_provenance: { status: 'ai_estimate', research_status: status },
       source_kind: 'ai_estimate',
     }),
   );
@@ -270,7 +272,9 @@ test('renders unknown legacy classification safely', async () => {
 });
 
 test('does not present an unrecorded legacy official claim as verified', async () => {
-  renderRow(row({ evidence: { status: 'legacy_unverified', research_status: 'not_recorded' } }));
+  renderRow(
+    row({ nutrient_provenance: { status: 'legacy_unverified', research_status: 'not_recorded' } }),
+  );
   await details('Costco Pizza');
   expect(screen.getByText('Legacy official; evidence unrecorded')).toBeVisible();
   expect(screen.queryByText('Official / Verified')).not.toBeInTheDocument();
@@ -280,10 +284,13 @@ test('identifies a manually entered zero without claiming AI or official verific
   renderRow(
     row({
       source_kind: 'user_entered',
-      provenance: 'user_entered',
+      holistic_provenance: 'user_entered',
       nutrients: { calories: '710', sugar: '0' },
       confidence_score: null,
-      evidence: { status: 'unverified', nutrients: { sugar: { status: 'user_entered' } } },
+      nutrient_provenance: {
+        status: 'unverified',
+        nutrients: { sugar: { status: 'user_entered' } },
+      },
     }),
   );
   await details('Costco Pizza');
@@ -293,15 +300,19 @@ test('identifies a manually entered zero without claiming AI or official verific
 
 test('clears prior model and combined confidence after editing nutrition', async () => {
   const item = row({
-    evidence: {
+    nutrient_provenance: {
       status: 'official_verified',
-      confidence: { model: 0.98, evidence: null, combined: 0.5 },
+      confidence: { model: 0.98, nutrient_provenance: null, combined: 0.5 },
     },
   });
   const edited = changeMealItemNutrient([item], item.key, 'calories', '600')[0];
   renderRow(edited);
   await details('Costco Pizza');
-  expect(edited.evidence.confidence).toEqual({ model: null, evidence: null, combined: null });
+  expect(edited.nutrient_provenance.confidence).toEqual({
+    model: null,
+    evidence: null,
+    combined: null,
+  });
   expect(screen.queryByText(/Combined confidence: 50%/)).not.toBeInTheDocument();
   const source = within(screen.getByLabelText('Costco Pizza source details'));
   expect(source.getByText('Not scored')).toBeVisible();
@@ -366,7 +377,7 @@ test.each([
   [
     'Recipe',
     {
-      components: [
+      ingredients: [
         row({ nutrients: { calories: '100', protein: '3', carbohydrates: '4', fat: '1' } }),
       ],
     },
@@ -394,7 +405,7 @@ test.each([
     expect(energy).toHaveValue(calories / 2);
     await details(name);
     expect(screen.getByRole('region', { name: name + ' estimate details' })).toBeVisible();
-    if (food.components) {
+    if (food.ingredients) {
       expect(
         screen.queryByRole('spinbutton', { name: 'Protein for ' + name }),
       ).not.toBeInTheDocument();

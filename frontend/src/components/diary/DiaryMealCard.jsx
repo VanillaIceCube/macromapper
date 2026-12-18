@@ -50,7 +50,7 @@ function MealActions({ meal, onEdit, onDelete }) {
   return (
     <>
       <ButtonBase
-        aria-label={`More actions for ${meal.name}`}
+        aria-label={`More actions for ${meal.title}`}
         aria-haspopup="menu"
         aria-expanded={Boolean(anchor)}
         aria-controls={anchor ? menuId : undefined}
@@ -75,7 +75,7 @@ function MealActions({ meal, onEdit, onDelete }) {
           },
           list: {
             id: menuId,
-            'aria-label': `Actions for ${meal.name}`,
+            'aria-label': `Actions for ${meal.title}`,
             dense: true,
             sx: { p: 0.5 },
           },
@@ -120,7 +120,7 @@ export default function DiaryMealCard({
 }) {
   const [expanded, setExpanded] = useState(false);
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
-  const view = useMealItems(meal.items, nutrients.calories, savedItemContributions);
+  const view = useMealItems(meal.meal_items, nutrients.calories, savedItemContributions);
   const [openRows, setOpenRows] = useState(() => new Set());
   const rowKey = (item) => JSON.stringify([...view.path, item.key]);
   const visibleKeys = view.rows.map(({ item }) => rowKey(item));
@@ -149,7 +149,7 @@ export default function DiaryMealCard({
 
   const showDetails = !compact || expanded;
   const detailsId = `meal-details-${meal.id}`;
-  const foodCount = `${meal.items.length} ${meal.items.length === 1 ? 'food' : 'foods'}`;
+  const foodCount = `${meal.meal_items.length} ${meal.meal_items.length === 1 ? 'food' : 'foods'}`;
   const calorieSummary =
     nutrients.calories == null
       ? 'Calories unavailable'
@@ -158,8 +158,8 @@ export default function DiaryMealCard({
   const mealConfidence = formatConfidenceScore(meal.confidence_score);
   const nutritionSummary = (
     <>
-      <MacroBalance values={nutrients} hideTitle={compact} label={`${meal.name} Macro Balance`} />
-      <NutrientFooter values={nutrients} label={`Additional nutrients for ${meal.name}`} />
+      <MacroBalance values={nutrients} hideTitle={compact} label={`${meal.title} Macro Balance`} />
+      <NutrientFooter values={nutrients} label={`Additional nutrients for ${meal.title}`} />
     </>
   );
 
@@ -220,8 +220,8 @@ export default function DiaryMealCard({
                 <ButtonBase
                   aria-label={
                     compact
-                      ? `Details for ${meal.name}, ${calorieSummary}, ${foodCount}`
-                      : `${allOpen ? 'Collapse' : 'Expand'} all meal items for ${meal.name}`
+                      ? `Details for ${meal.title}, ${calorieSummary}, ${foodCount}`
+                      : `${allOpen ? 'Collapse' : 'Expand'} all meal items for ${meal.title}`
                   }
                   aria-controls={compact ? detailsId : listId}
                   aria-expanded={compact ? expanded : allOpen}
@@ -259,7 +259,7 @@ export default function DiaryMealCard({
                 }),
             }}
           >
-            {meal.name}
+            {meal.title}
           </Typography>
           <Stack
             direction="row"
@@ -375,8 +375,8 @@ function MealNutritionBreakdown({ meal, mealTotals, view, listId, rowDetails, ch
       >
         <Box sx={{ minWidth: 0 }}>
           <MealItemsView
-            label={`Meal items for ${meal.name}`}
-            listLabel={`${meal.name} food breakdown`}
+            label={`Meal items for ${meal.title}`}
+            listLabel={`${meal.title} food breakdown`}
             view={view}
             listId={listId}
             renderFood={(food, rowProps) => {
@@ -391,8 +391,8 @@ function MealNutritionBreakdown({ meal, mealTotals, view, listId, rowDetails, ch
                 >
                   <NutritionSourceDetails
                     label={`${item.name} source details`}
-                    provenance={foodEvidenceLabel(item)}
-                    provider={item.producer}
+                    provenanceLabel={foodEvidenceLabel(item)}
+                    producer={item.producer}
                     confidence={item.confidence_score}
                     sources={item.sources}
                   />

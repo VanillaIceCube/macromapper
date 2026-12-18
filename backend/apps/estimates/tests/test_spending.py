@@ -16,7 +16,7 @@ from ..provider import (
     get_estimation_provider,
 )
 from ..spending import USD, SpendingLimit, settle, start_request
-from .helpers import ProposalFixtures, shared_food
+from .helpers import ProposalFixtures, public_food
 
 
 def request():
@@ -236,7 +236,7 @@ class SpendingTests(ProposalFixtures, TestCase):
             AIUsage.objects.filter(pk=entry.pk).update(cost_nusd=5 * USD)
             blocked = self.client.post(
                 "/api/meal-proposals/",
-                {"description": "unknown recipe", "entry_date": "2028-02-29"},
+                {"original_description": "unknown recipe", "entry_date": "2028-02-29"},
                 format="json",
             )
         self.assertEqual(blocked.status_code, 429)
@@ -275,10 +275,12 @@ class SpendingTests(ProposalFixtures, TestCase):
         url = "/api/meal-proposals/"
         data = {
             "entry_date": "2026-12-12",
-            "description": "unknown food",
+            "original_description": "unknown food",
             "model": "other",
             "user": self.other_user.pk,
         }
+        self.assertEqual(self.client.post(url, data, format="json").status_code, 400)
+        del data["model"], data["user"]
         blocked = self.client.post(url, data, format="json")
         self.assertEqual(blocked.status_code, 429)
         self.assertEqual(
@@ -290,19 +292,19 @@ class SpendingTests(ProposalFixtures, TestCase):
                 )
             },
         )
-        shared_food(name="Burger")
+        public_food(name="Burger")
         draft = self.client.post(
             url,
-            {"entry_date": data["entry_date"], "description": "Burger"},
+            {"entry_date": data["entry_date"], "original_description": "Burger"},
             format="json",
         )
         self.assertEqual(draft.status_code, 201)
         follow = self.client.post(
             f"{url}{draft.data['id']}/follow-up/",
             {
-                "name": draft.data["name"],
-                "items": draft.data["items"],
-                "follow_up": "add milk",
+                "title": draft.data["title"],
+                "meal_items": draft.data["meal_items"],
+                "change_request": "add milk",
             },
             format="json",
         )
@@ -310,18 +312,18 @@ class SpendingTests(ProposalFixtures, TestCase):
         adjust = self.client.post(
             url + "adjustments/",
             {
-                "adjustment": "add milk",
+                "change_request": "add milk",
                 "entry_date": data["entry_date"],
-                "name": "",
+                "title": "",
                 "notes": "",
-                "items": [],
+                "meal_items": [],
             },
             format="json",
         )
         self.assertEqual(adjust.status_code, 429)
         self.assertEqual(follow.json(), blocked.json())
         self.assertEqual(adjust.json(), blocked.json())
-        self.assertEqual(MealProposal.objects.get().title, draft.data["name"])
+        self.assertEqual(MealProposal.objects.get().title, draft.data["title"])
         sdk.return_value.responses.parse.assert_not_called()
         self.assertTrue(start_request(self.other_user, request()).uses_shared_budget)
 

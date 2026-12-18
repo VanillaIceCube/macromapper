@@ -57,9 +57,9 @@ import { mealNutrientValues, NUTRIENT_FIELDS } from '../../domain/nutrition';
 import { formatWholeNutritionAmount } from '../../utils/nutritionFormatting';
 import styles from './MealEditorDialog.module.css';
 
-const mealDraftFingerprint = ({ name, notes, entryDate, items }) =>
+const mealDraftFingerprint = ({ title, notes, entryDate, items }) =>
   JSON.stringify({
-    name,
+    title,
     notes,
     entryDate,
     items,
@@ -79,7 +79,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
   const [estimateDescription, setEstimateDescription] = useState('');
   const [estimatePlaceholder, setEstimatePlaceholder] = useState(randomMealEstimateExample);
   const [estimating, setEstimating] = useState(false);
-  const [name, setName] = useState('');
+  const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
   const [entryDate, setEntryDate] = useState(date);
   const [draftItems, setDraftItems] = useState([]);
@@ -105,16 +105,16 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
   useEffect(() => {
     hideSnackbar();
     if (!open) return;
-    const initialName = meal?.name ?? '';
+    const initialTitle = meal?.title ?? '';
     const initialNotes = meal?.notes ?? '';
     const initialDate = meal?.entry_date ?? date;
-    const initialItems = meal ? meal.items.map(savedMealItemToEditableMealItem) : [];
+    const initialItems = meal ? meal.meal_items.map(savedMealItemToEditableMealItem) : [];
     setPane(meal ? 'draft' : 'catalog');
     setDateNotesOpen(false);
     setAiOpen(false);
     setEstimateDescription('');
     setEstimating(false);
-    setName(initialName);
+    setTitle(initialTitle);
     setNotes(initialNotes);
     setEntryDate(initialDate);
     setDraftItems(initialItems);
@@ -127,7 +127,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
     setAdjustmentFeedback(null);
     setBaselineFingerprint(
       mealDraftFingerprint({
-        name: initialName,
+        title: initialTitle,
         notes: initialNotes,
         entryDate: initialDate,
         items: initialItems,
@@ -156,13 +156,16 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
     setEstimating(true);
     setError('');
     try {
-      const proposal = await createMealProposal({ description: request, entry_date: date });
+      const proposal = await createMealProposal({
+        original_description: request,
+        entry_date: date,
+      });
       if (!isCurrentSession()) return;
-      const proposalName = proposal.name ?? '';
+      const proposalTitle = proposal.title ?? '';
       const proposalNotes = proposal.notes ?? '';
       const proposalDate = proposal.entry_date ?? date;
-      const proposalItems = proposal.items?.map(proposalItemToMealItem) ?? [];
-      setName(proposalName);
+      const proposalItems = proposal.meal_items?.map(proposalItemToMealItem) ?? [];
+      setTitle(proposalTitle);
       setNotes(proposalNotes);
       setEntryDate(proposalDate);
       setDraftItems(proposalItems);
@@ -170,13 +173,13 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
       setPane('draft');
       setProposalId(proposal.id);
       setProposalContext({
-        provider_name: proposal.provider_name,
-        generator: proposal.generator,
+        estimation_provider: proposal.estimation_provider,
+        estimation_method: proposal.estimation_method,
         confidence_score: proposal.confidence_score,
       });
       setBaselineFingerprint(
         mealDraftFingerprint({
-          name: proposalName,
+          title: proposalTitle,
           notes: proposalNotes,
           entryDate: proposalDate,
           items: proposalItems,
@@ -202,8 +205,8 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
     setPortionPreview(commit ? null : edit);
   };
 
-  const changePortion = (key, selectedPortionKey) => {
-    setDraftItems((current) => changeMealItemPortion(current, key, selectedPortionKey));
+  const changePortion = (key, portionKey) => {
+    setDraftItems((current) => changeMealItemPortion(current, key, portionKey));
   };
 
   const removeItem = (item) => {
@@ -264,17 +267,17 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
     try {
       const draft = {
         entry_date: entryDate,
-        name: name.trim(),
+        title: title.trim(),
         notes: notes.trim(),
-        items: items.map(mealItemToProposalItem),
+        meal_items: items.map(mealItemToProposalItem),
       };
       let result;
       if (meal) {
-        result = await adjustMeal(meal.id, { adjustment: request, ...draft });
+        result = await adjustMeal(meal.id, { change_request: request, ...draft });
       } else if (proposalId) {
-        result = await followUpMealProposal(proposalId, { follow_up: request, ...draft });
+        result = await followUpMealProposal(proposalId, { change_request: request, ...draft });
       } else {
-        result = await createDraftAdjustment({ adjustment: request, ...draft });
+        result = await createDraftAdjustment({ change_request: request, ...draft });
       }
       if (!isCurrentSession()) return;
       const updatedProposal = result.proposal;
@@ -283,20 +286,20 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
       }
       if (result.applied) {
         hideSnackbar();
-        setName(updatedProposal.name);
+        setTitle(updatedProposal.title);
         if (updatedProposal.notes !== undefined) setNotes(updatedProposal.notes || '');
         if (updatedProposal.entry_date) setEntryDate(updatedProposal.entry_date);
-        setDraftItems(updatedProposal.items.map(proposalItemToMealItem));
+        setDraftItems(updatedProposal.meal_items.map(proposalItemToMealItem));
         setLastRemoval(null);
         setProposalContext({
-          provider_name: updatedProposal.provider_name,
-          generator: updatedProposal.generator,
+          estimation_provider: updatedProposal.estimation_provider,
+          estimation_method: updatedProposal.estimation_method,
           confidence_score: updatedProposal.confidence_score,
         });
         setAdjustment('');
-        setAdjustmentFeedback({ severity: 'success', message: result.message });
+        setAdjustmentFeedback({ severity: 'success', message: result.change_summary });
       } else {
-        setAdjustmentFeedback({ severity: 'warning', message: result.message });
+        setAdjustmentFeedback({ severity: 'warning', message: result.change_summary });
       }
     } catch (error) {
       setAdjustmentFeedback({ severity: 'error', message: error.message });
@@ -306,7 +309,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
   };
 
   const currentFingerprint = mealDraftFingerprint({
-    name,
+    title,
     notes,
     entryDate,
     items,
@@ -330,8 +333,8 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
       setError('Choose a date and add at least one food.');
       return;
     }
-    if ((meal || proposalId) && !name.trim()) {
-      setError('Enter a meal name before saving.');
+    if ((meal || proposalId) && !title.trim()) {
+      setError('Enter a meal title before saving.');
       return;
     }
     if (
@@ -345,10 +348,10 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
     try {
       if (proposalId) {
         await updateMealProposal(proposalId, {
-          name: name.trim(),
+          title: title.trim(),
           notes: notes.trim(),
           entry_date: entryDate,
-          items: items.map(mealItemToProposalItem),
+          meal_items: items.map(mealItemToProposalItem),
         });
         if (!isCurrentSession()) return;
         await acceptMealProposal(proposalId);
@@ -357,9 +360,9 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
       }
       const payload = {
         entry_date: entryDate,
-        name: name.trim(),
+        title: title.trim(),
         notes: notes.trim(),
-        items: items.map(mealItemToProposalItem),
+        meal_items: items.map(mealItemToProposalItem),
       };
       if (meal) await updateMealFromDraft(meal.id, payload);
       else await createMealFromDraft(payload);
@@ -485,11 +488,11 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
                     <Chip size="small" label={foodCount} className={styles.mealEditorCount} />
                   </div>
                   <TextField
-                    label="Meal name"
+                    label="Meal title"
                     size="small"
-                    value={name}
+                    value={title}
                     fullWidth
-                    onChange={(event) => setName(event.target.value)}
+                    onChange={(event) => setTitle(event.target.value)}
                     required={Boolean(meal || proposalId)}
                     placeholder={meal || proposalId ? undefined : 'Optional · named automatically'}
                     slotProps={{ inputLabel: { shrink: true } }}
@@ -497,8 +500,8 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
                   {(meal || proposalContext) && (
                     <NutritionSourceDetails
                       label="Meal source details"
-                      provenance={mealProvenanceLabel(estimate)}
-                      provider={estimate?.provider_name}
+                      provenanceLabel={mealProvenanceLabel(estimate)}
+                      estimationProvider={estimate?.estimation_provider}
                       confidence={
                         proposalContext ? proposalContext.confidence_score : meal.confidence_score
                       }

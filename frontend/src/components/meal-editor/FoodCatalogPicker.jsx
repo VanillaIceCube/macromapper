@@ -32,7 +32,7 @@ const catalogFilterDefaults = {
   visibility: 'all',
   origin: 'all',
   producer: '',
-  provenance: 'all',
+  holistic_provenance: 'all',
 };
 const defaultCatalogFilters = { ...catalogFilterDefaults, query: '', sort: 'recommended' };
 const newestFoodsFirst = '-created_at,-id';
@@ -60,7 +60,7 @@ const catalogSortOptions = [
   { value: 'name', label: 'Alphabetically' },
 ];
 
-function hasCatalogFilters({ visibility, origin, producer, provenance }) {
+function hasCatalogFilters({ visibility, origin, producer, holistic_provenance: provenance }) {
   return (
     visibility !== 'all' || origin !== 'all' || Boolean(producer.trim()) || provenance !== 'all'
   );
@@ -104,7 +104,7 @@ export default function FoodCatalogPicker({
     [mealItems],
   );
   const filtersInUse = appliedFilters ?? defaultCatalogFilters;
-  const { origin, producer, provenance } = filtersInUse;
+  const { origin, producer, holistic_provenance: provenance } = filtersInUse;
   const activeFilters = [];
   if (origin !== 'all') {
     const option = catalogOriginOptions.find((option) => option.value === origin);
@@ -114,7 +114,7 @@ export default function FoodCatalogPicker({
     activeFilters.push({ key: 'producer', label: `Producer: ${producer.trim()}` });
   if (provenance !== 'all') {
     activeFilters.push({
-      key: 'provenance',
+      key: 'holistic_provenance',
       label: foodProvenanceLabels[provenance] ?? provenance,
     });
   }
@@ -158,7 +158,8 @@ export default function FoodCatalogPicker({
       if (filters.visibility !== 'all') options.visibility = filters.visibility;
       if (filters.origin !== 'all') options.origin = filters.origin;
       if (producer) options.producer = producer;
-      if (filters.provenance !== 'all') options.provenance = filters.provenance;
+      if (filters.holistic_provenance !== 'all')
+        options.holistic_provenance = filters.holistic_provenance;
 
       try {
         const results = await searchFoods(query, options);
@@ -393,8 +394,8 @@ export default function FoodCatalogPicker({
                 select
                 size="small"
                 label="Provenance"
-                value={draftFilters.provenance}
-                onChange={(event) => updateDraftFilter('provenance', event.target.value)}
+                value={draftFilters.holistic_provenance}
+                onChange={(event) => updateDraftFilter('holistic_provenance', event.target.value)}
               >
                 <MenuItem value="all">Any provenance</MenuItem>
                 {Object.entries(foodProvenanceLabels).map(([value, label]) => (

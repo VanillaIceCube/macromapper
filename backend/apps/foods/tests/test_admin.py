@@ -11,9 +11,9 @@ from ..admin import (
     FoodItemAdmin,
     FoodItemVersionAdmin,
     FoodVersionEvidenceAdmin,
+    FoodVersionEvidenceInline,
     NutritionSourceAdmin,
     NutritionSourceInline,
-    ObservationInline,
 )
 from ..models import (
     FoodIngredient,
@@ -37,6 +37,7 @@ class FoodAdminTests(TestCase):
         food_admin = FoodItemAdmin(FoodItem, self.site)
         existing_food = FoodItem(
             name="Private food",
+            origin="homemade",
             visibility=FoodItem.Visibility.PRIVATE,
             owner_id=1,
         )
@@ -75,7 +76,7 @@ class FoodAdminTests(TestCase):
     def test_version_related_inlines_are_immutable_in_admin(self):
         inline_classes = (
             (NutritionSourceInline, FoodVersionEvidence),
-            (ObservationInline, FoodItemVersion),
+            (FoodVersionEvidenceInline, FoodItemVersion),
             (FoodIngredientInline, FoodItemVersion),
         )
 
@@ -95,7 +96,7 @@ class FoodAdminTests(TestCase):
         food = create_food_item(
             name="Chocolate Shake",
             visibility=FoodItem.Visibility.PRIVATE,
-            origin=FoodItem.Origin.RESTAURANT,
+            origin="homemade",
             producer="In-N-Out",
             owner=owner,
             definition={
@@ -128,7 +129,7 @@ class FoodAdminTests(TestCase):
         food = create_food_item(
             name="Toast",
             visibility=FoodItem.Visibility.PRIVATE,
-            origin=FoodItem.Origin.HOMEMADE,
+            origin="homemade",
             producer="",
             owner=admin_user,
             definition={
@@ -137,7 +138,7 @@ class FoodAdminTests(TestCase):
                     {
                         "url": "https://example.com/toast",
                         "title": "Toast label",
-                        "evidence": {
+                        "retrieved_facts": {
                             "retrieved": True,
                             "nutrients": {"calories": "85"},
                         },
@@ -147,15 +148,15 @@ class FoodAdminTests(TestCase):
             created_by=admin_user,
         )
         version = food.current_version
-        observation = version.preferred_evidence
-        url = f"/admin/foods/foodversionevidence/{observation.pk}/change/"
+        evidence_record = version.preferred_evidence
+        url = f"/admin/foods/foodversionevidence/{evidence_record.pk}/change/"
         detail = self.client.get(f"/admin/foods/fooditemversion/{version.pk}/change/")
         self.assertContains(detail, url)
         self.assertNotContains(detail, 'name="_save"')
         evidence = self.client.get(url)
         self.assertContains(evidence, "Toast label")
         self.assertNotContains(evidence, 'name="_save"')
-        source = observation.sources.get()
+        source = evidence_record.sources.get()
         citation = self.client.get(f"/admin/foods/nutritionsource/{source.pk}/change/")
         self.assertContains(citation, url)
         self.assertContains(citation, source.url)

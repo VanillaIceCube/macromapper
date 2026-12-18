@@ -26,14 +26,14 @@ from apps.meals.models import MealItem
 
 from .evidence import (
     nutrient_provenance,
-    source_fields,
+    source_signature_fields,
     unverified_nutrients,
     usable_nutrition,
 )
 from .identity import (
     definition_signature,
+    evidence_signature,
     food_signature,
-    observation_signature,
 )
 from .models import (
     FoodIngredient,
@@ -45,26 +45,26 @@ from .models import (
 from .nutrients import NUTRIENT_FIELDS
 
 
-def build_component_map(root_version_ids):
-    component_map = defaultdict(list)
+def build_ingredient_map(root_version_ids):
+    ingredient_map = defaultdict(list)
     pending_version_ids = {vid for vid in root_version_ids if vid}
     visited_version_ids = set()
     while pending_version_ids:
         pending_version_ids -= visited_version_ids
         if not pending_version_ids:
             break
-        components = list(
+        ingredients = list(
             FoodIngredient.objects.filter(recipe_id__in=pending_version_ids)
             .select_related("ingredient__food_item")
             .prefetch_related("ingredient__evidence_records__sources")
         )
         visited_version_ids.update(pending_version_ids)
         pending_version_ids = set()
-        for component in components:
-            component_map[component.recipe_id].append(component)
-            if component.ingredient_id not in visited_version_ids:
-                pending_version_ids.add(component.ingredient_id)
-    return component_map
+        for ingredient in ingredients:
+            ingredient_map[ingredient.recipe_id].append(ingredient)
+            if ingredient.ingredient_id not in visited_version_ids:
+                pending_version_ids.add(ingredient.ingredient_id)
+    return ingredient_map
 
 
 def _version_has_nutrition(version, visited=None):
@@ -76,8 +76,8 @@ def _version_has_nutrition(version, visited=None):
     if usable_nutrition({field: getattr(version, field) for field in NUTRIENT_FIELDS}):
         return True
     return any(
-        _version_has_nutrition(component.ingredient, visited | {version.pk})
-        for component in version.ingredients.select_related("ingredient")
+        _version_has_nutrition(ingredient.ingredient, visited | {version.pk})
+        for ingredient in version.ingredients.select_related("ingredient")
     )
 
 
@@ -113,20 +113,20 @@ def create_food_item(
     return food_item
 
 
-def _pin_component(parent, item):
+def _pin_ingredient(parent, item):
     child = item["food_item"]
     version = item.get("food_version") or child.current_version
     if child.pk == parent.pk:
         raise ValidationError(
-            {"components": "A food cannot include itself as a component."}
+            {"ingredients": "A food cannot include itself as an ingredient."}
         )
     if version is None:
         raise ValidationError(
-            {"components": f"{child.name} has no current definition."}
+            {"ingredients": f"{child.name} has no current definition."}
         )
     if version.food_item_id != child.pk:
         raise ValidationError(
-            {"components": "A pinned component version must belong to its food."}
+            {"ingredients": "A pinned ingredient version must belong to its food."}
         )
     return {**item, "food_version": version}
 
@@ -139,7 +139,7 @@ def create_food_version(*, food_item, definition, created_by):
 
 @transaction.atomic
 def _record_definition(*, food_item, definition, created_by):
-    """Save the definition and return the exact observation that supported it."""
+    """Save the definition and return the exact evidence record that supported it."""
     locked_item = FoodItem.objects.select_for_update().get(pk=food_item.pk)
     next_version = (
         locked_item.versions.aggregate(highest=Max("version_number"))["highest"] or 0
@@ -148,36 +148,36 @@ def _record_definition(*, food_item, definition, created_by):
     fields = definition.copy()
     nutrients = fields.pop("nutrients", {})
     sources = fields.pop("sources", [])
-    components = [
-        _pin_component(locked_item, item) for item in fields.pop("components", [])
+    ingredients = [
+        _pin_ingredient(locked_item, item) for item in fields.pop("ingredients", [])
     ]
     public = locked_item.visibility == FoodItem.Visibility.PUBLIC
     if public:
-        if components:
+        if ingredients:
             usable = all(
-                _version_has_nutrition(item["food_version"]) for item in components
+                _version_has_nutrition(item["food_version"]) for item in ingredients
             )
         else:
             usable = usable_nutrition(nutrients)
         if not usable:
             raise ValidationError(
                 {
-                    "nutrients": "Shared foods require usable nutrition; no food was published."
+                    "nutrients": "Public foods require usable nutrition. No food was published."
                 }
             )
 
-    observation = FoodVersionEvidence(
-        holistic_provenance=fields.pop("provenance", ""),
+    evidence_record = FoodVersionEvidence(
+        holistic_provenance=fields.pop("holistic_provenance", ""),
         confidence_score=fields.pop("confidence_score", None),
         estimation_provider=fields.pop("estimation_provider", ""),
         estimation_model=fields.pop("estimation_model", ""),
         estimation_response_id=fields.pop("estimation_response_id", ""),
     )
-    evidence = fields.pop("evidence", {})
-    observation.nutrient_provenance = (
-        nutrient_provenance(evidence, observation.confidence_score)
+    evidence = fields.pop("nutrient_provenance", {})
+    evidence_record.nutrient_provenance = (
+        nutrient_provenance(evidence, evidence_record.confidence_score)
         if evidence
-        else unverified_nutrients(nutrients, observation.holistic_provenance)
+        else unverified_nutrients(nutrients, evidence_record.holistic_provenance)
     )
     # Validate a candidate even when an equivalent version already exists.
     candidate = FoodItemVersion(
@@ -188,7 +188,9 @@ def _record_definition(*, food_item, definition, created_by):
         **fields,
     )
     candidate.full_clean()
-    candidate.signature = definition_signature({**definition, "components": components})
+    candidate.signature = definition_signature(
+        {**definition, "ingredients": ingredients}
+    )
     reusable = public and bool(locked_item.signature)
     existing = None
     if reusable:
@@ -206,18 +208,18 @@ def _record_definition(*, food_item, definition, created_by):
     if is_new:
         version.save()
 
-    for item in components:
-        component = FoodIngredient(
+    for item in ingredients:
+        ingredient = FoodIngredient(
             recipe=version,
             ingredient=item["food_version"],
             servings=item["servings"],
-            position=item.get("order", 0),
+            position=item.get("position", 0),
         )
-        component.full_clean(validate_unique=is_new, validate_constraints=is_new)
+        ingredient.full_clean(validate_unique=is_new, validate_constraints=is_new)
         if is_new:
-            component.save()
+            ingredient.save()
 
-    recorded = _record_observation(version, observation, sources, evidence, is_new)
+    recorded = _record_evidence(version, evidence_record, sources, evidence, is_new)
     locked_item.current_version = (
         _best_public_version(locked_item) if reusable else version
     )
@@ -228,18 +230,18 @@ def _record_definition(*, food_item, definition, created_by):
     return recorded
 
 
-def _record_observation(version, observation, sources, evidence, is_new):
-    observation.food_version = version
-    observation.is_original = is_new
-    observation.full_clean(exclude=["signature"])
+def _record_evidence(version, evidence_record, sources, evidence, is_new):
+    evidence_record.food_version = version
+    evidence_record.is_original = is_new
+    evidence_record.full_clean(exclude=["signature"])
     citations = [
         NutritionSource(
             title=data.get("title", ""),
-            publisher=data.get("provider", ""),
+            publisher=data.get("publisher", ""),
             url=data.get("url", ""),
             accessed_on=data.get("accessed_on"),
             is_official=data.get("is_official"),
-            retrieved_facts=data.get("evidence", {}),
+            retrieved_facts=data.get("retrieved_facts", {}),
         )
         for data in sources
     ]
@@ -248,39 +250,39 @@ def _record_observation(version, observation, sources, evidence, is_new):
     if len({citation.url for citation in citations}) != len(citations):
         raise ValidationError({"sources": "Each source URL may appear only once."})
 
-    observation.signature = observation_signature(
-        observation,
-        [source_fields(source) for source in citations],
-        provenance=observation.holistic_provenance,
+    evidence_record.signature = evidence_signature(
+        evidence_record,
+        [source_signature_fields(source) for source in citations],
+        provenance=evidence_record.holistic_provenance,
         evidence=evidence,
     )
     if not is_new:
         existing = version.evidence_records.filter(
-            signature=observation.signature
+            signature=evidence_record.signature
         ).first()
         if existing:
             return existing
 
-    # The food row is locked for this transaction. Preserve the first observation
+    # The food row is locked for this transaction. Preserve the first evidence record
     # permanently, even if stronger evidence becomes available later.
     if is_new:
-        observation.is_preferred = True
+        evidence_record.is_preferred = True
     else:
         preferred = version.evidence_records.get(is_preferred=True)
-        if observation.quality(len(citations)) > preferred.quality(
+        if evidence_record.quality(len(citations)) > preferred.quality(
             preferred.sources.count()
         ):
             version.evidence_records.filter(pk=preferred.pk).update(is_preferred=False)
-            observation.is_preferred = True
-    observation.save()
+            evidence_record.is_preferred = True
+    evidence_record.save()
     for citation in citations:
-        citation.food_version_evidence = observation
+        citation.food_version_evidence = evidence_record
     NutritionSource.objects.bulk_create(citations)
-    return observation
+    return evidence_record
 
 
 def _best_public_version(food):
-    """Compare the strongest observation per version, preferring earlier ties."""
+    """Compare the strongest evidence record per version, preferring earlier ties."""
 
     candidates = (
         FoodVersionEvidence.objects.filter(
@@ -300,15 +302,15 @@ def _best_public_version(food):
     return best.food_version
 
 
-def publish_shared_food(*, item, definition, created_by=None):
-    food, observation = publish_shared_observation(
+def publish_public_food(*, item, definition, created_by=None):
+    food, evidence_record = publish_public_evidence(
         item=item, definition=definition, created_by=created_by
     )
-    return food, observation.food_version
+    return food, evidence_record.food_version
 
 
 @transaction.atomic
-def publish_shared_observation(*, item, definition, created_by=None):
+def publish_public_evidence(*, item, definition, created_by=None):
     """The caller must validate all public item/source fields before publication."""
     from django.db import IntegrityError
 
@@ -359,10 +361,10 @@ def publish_shared_observation(*, item, definition, created_by=None):
             food = FoodItem.objects.select_for_update().get(signature=identity)
     if food.archived_at or food.merged_into_id:
         raise ValidationError({"name": "This food is no longer available."})
-    observation = _record_definition(
+    evidence_record = _record_definition(
         food_item=food, definition=definition, created_by=created_by
     )
-    return food, observation
+    return food, evidence_record
 
 
 def foods_for(actor, query=None, *, retrieve=False):
@@ -413,6 +415,19 @@ def foods_for(actor, query=None, *, retrieve=False):
         )
     else:
         queryset = queryset.annotate(relevance=Value(0, output_field=IntegerField()))
+    allowed = {
+        "search",
+        "limit",
+        "offset",
+        "ordering",
+        "visibility",
+        "producer",
+        "origin",
+        "holistic_provenance",
+        "format",
+    }
+    if unsupported := query.keys() - allowed:
+        raise APIValidationError({key: "Unsupported filter." for key in unsupported})
     visibility = query.get("visibility", "").strip()
     if visibility:
         if visibility not in FoodItem.Visibility.values:
@@ -423,12 +438,14 @@ def foods_for(actor, query=None, *, retrieve=False):
     if producer:
         queryset = queryset.filter(producer__icontains=producer)
 
-    provenance = query.get("provenance", "").strip()
+    provenance = query.get("holistic_provenance", "").strip()
     if provenance:
         requested = {value.strip() for value in provenance.split(",") if value.strip()}
         invalid = requested - set(FoodVersionEvidence.Provenance.values)
         if invalid:
-            raise APIValidationError({"provenance": "Choose a valid provenance."})
+            raise APIValidationError(
+                {"holistic_provenance": "Choose a valid provenance."}
+            )
         queryset = queryset.filter(
             current_version__evidence_records__is_preferred=True,
             current_version__evidence_records__holistic_provenance__in=requested,
@@ -442,7 +459,7 @@ def foods_for(actor, query=None, *, retrieve=False):
     return filter_foods(queryset, query)
 
 
-def require_personal_owner(actor, food):
+def require_private_owner(actor, food):
     if food.visibility != FoodItem.Visibility.PRIVATE or food.owner_id != actor.pk:
         raise PermissionDenied("You do not have permission to perform this action.")
     if food.archived_at is not None:
@@ -460,11 +477,10 @@ def _validation_details(error):
 def create_manual_food(actor, data):
     data = validate_food_data(actor, dict(data))
     definition = data.pop("definition")
-    # Only an explicit public submission can leave a private catalog.
-    visibility = data.pop("visibility", FoodItem.Visibility.PRIVATE)
+    visibility = data.pop("visibility")
     try:
         if visibility == FoodItem.Visibility.PUBLIC:
-            food, _ = publish_shared_food(
+            food, _ = publish_public_food(
                 item=data, definition=definition, created_by=actor
             )
             return food
@@ -480,9 +496,9 @@ def create_manual_food(actor, data):
 
 
 @transaction.atomic
-def update_personal_food(actor, food, data):
+def update_private_food(actor, food, data):
     food = FoodItem.objects.select_for_update().get(pk=food.pk)
-    require_personal_owner(actor, food)
+    require_private_owner(actor, food)
     data = validate_food_data(actor, dict(data), food)
     definition = data.pop("definition", None)
     try:
@@ -498,15 +514,17 @@ def update_personal_food(actor, food, data):
 
 
 @transaction.atomic
-def archive_personal_food(actor, food):
+def archive_private_food(actor, food):
     food = FoodItem.objects.select_for_update().get(pk=food.pk)
-    require_personal_owner(actor, food)
+    require_private_owner(actor, food)
     food.archived_at = timezone.now()
     food.save(update_fields=["archived_at", "updated_at"])
 
 
 def validate_food_data(actor, attrs, instance=None):
     visibility = attrs.get("visibility")
+    if instance is None and visibility is None:
+        raise APIValidationError({"visibility": "Choose private or public."})
     if visibility is not None:
         if instance is not None:
             raise APIValidationError(
@@ -521,8 +539,8 @@ def validate_food_data(actor, attrs, instance=None):
             raise APIValidationError(
                 {"visibility": "Only homemade foods can be marked Private."}
             )
-    for component in (attrs.get("definition") or {}).get("components", []):
-        food = component["food_item"]
+    for ingredient in (attrs.get("definition") or {}).get("ingredients", []):
+        food = ingredient["food_item"]
         if (
             not FoodItem.objects.active()
             .visible_to(actor)
@@ -530,7 +548,7 @@ def validate_food_data(actor, attrs, instance=None):
             .exists()
         ):
             raise APIValidationError(
-                {"definition": {"components": "This food is not available."}}
+                {"definition": {"ingredients": "This food is not available."}}
             )
         if (
             visibility == FoodItem.Visibility.PUBLIC
@@ -539,7 +557,7 @@ def validate_food_data(actor, attrs, instance=None):
             raise APIValidationError(
                 {
                     "definition": {
-                        "components": "Replace private ingredients with public foods or keep this recipe private."
+                        "ingredients": "Replace private ingredients with public foods or keep this recipe private."
                     }
                 }
             )
@@ -551,7 +569,7 @@ def validate_food_data(actor, attrs, instance=None):
         public = visibility == FoodItem.Visibility.PUBLIC
         attrs["definition"] = {
             **definition,
-            "provenance": FoodVersionEvidence.Provenance.COMMUNITY_ESTIMATE
+            "holistic_provenance": FoodVersionEvidence.Provenance.COMMUNITY_ESTIMATE
             if public
             else FoodVersionEvidence.Provenance.USER_ENTERED,
             "confidence_score": 0 if public else definition.get("confidence_score"),
@@ -559,10 +577,10 @@ def validate_food_data(actor, attrs, instance=None):
     if instance is not None and definition:
         if any(
             item["food_item"].pk == instance.pk
-            for item in definition.get("components", [])
+            for item in definition.get("ingredients", [])
         ):
             raise APIValidationError(
-                {"definition": {"components": "A food cannot include itself."}}
+                {"definition": {"ingredients": "A food cannot include itself."}}
             )
 
     name = attrs.get("name", getattr(instance, "name", "")).strip()
@@ -579,6 +597,12 @@ def validate_food_data(actor, attrs, instance=None):
         "origin",
         getattr(instance, "origin", FoodItem.Origin.GENERIC),
     )
+    if (
+        instance is not None
+        and origin != instance.origin
+        and origin != FoodItem.Origin.HOMEMADE
+    ):
+        raise APIValidationError({"origin": "Only homemade foods can be private."})
     if (
         origin
         in {
@@ -632,6 +656,8 @@ def filter_foods(rows, query):
     ordering = [
         field.strip()
         for field in query.get("ordering", "name,id").split(",")
-        if field.strip().lstrip("-") in allowed
+        if field.strip()
     ]
+    if any(field.removeprefix("-") not in allowed for field in ordering):
+        raise APIValidationError({"ordering": "Unsupported ordering field."})
     return rows.order_by(*(ordering or ["name", "id"]))

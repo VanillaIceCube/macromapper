@@ -12,7 +12,7 @@ from rest_framework.exceptions import ValidationError as APIValidationError
 from apps.foods.models import FoodItem, FoodItemVersion
 from apps.foods.nutrients import NUTRIENT_FIELDS, NUTRIENT_METADATA
 from apps.foods.portions import portion_options_for_version
-from apps.foods.services import build_component_map
+from apps.foods.services import build_ingredient_map
 
 from .ingredients import ingredient_nutrients, serving_nutrients
 from .models import MealEntry, MealIngredient, MealItem
@@ -34,13 +34,13 @@ def default_meal_title(meal):
 
 
 def _effective_nutrients(
-    version, visited=None, *, component_map=None, nutrient_cache=None
+    version, visited=None, *, ingredient_map=None, nutrient_cache=None
 ):
     visited = set(visited or ())
     if version.pk in visited:
         return {field: None for field in NUTRIENT_FIELDS}
-    if component_map is None:
-        component_map = build_component_map([version.pk])
+    if ingredient_map is None:
+        ingredient_map = build_ingredient_map([version.pk])
     if nutrient_cache is None:
         nutrient_cache = {}
     cache_key = (version.pk, frozenset(visited))
@@ -50,15 +50,15 @@ def _effective_nutrients(
 
     children = [
         (
-            component.servings,
+            ingredient.servings,
             _effective_nutrients(
-                component.ingredient,
+                ingredient.ingredient,
                 path,
-                component_map=component_map,
+                ingredient_map=ingredient_map,
                 nutrient_cache=nutrient_cache,
             ),
         )
-        for component in component_map.get(version.pk, ())
+        for ingredient in ingredient_map.get(version.pk, ())
     ]
     result = serving_nutrients(
         version, version.preferred_evidence if children else None, children
@@ -70,7 +70,7 @@ def _effective_nutrients(
 def _prepare_ingredients(
     item,
     version,
-    component_map,
+    ingredient_map,
     levels,
     *,
     selection,
@@ -80,51 +80,61 @@ def _prepare_ingredients(
 ):
     """Build the reviewed tree, or the pinned recipe when no adjustment was made."""
     if version.pk in path:
-        raise APIValidationError({"items": "Ingredients cannot form a cycle."})
-    selections = selection.get("components", [])
-    components = (
-        adjustment["components"]
+        raise APIValidationError({"meal_items": "Ingredients cannot form a cycle."})
+    selections = selection.get("ingredients", [])
+    ingredients = (
+        adjustment["ingredients"]
         if adjustment is not None
-        else component_map.get(version.pk, ())
+        else ingredient_map.get(version.pk, ())
     )
     portions = []
-    for position, component in enumerate(components):
-        child = component["version"] if adjustment is not None else component.ingredient
+    for position, ingredient in enumerate(ingredients):
+        child = (
+            ingredient["version"] if adjustment is not None else ingredient.ingredient
+        )
         selected = selections[position] if position < len(selections) else {}
-        key = selected.get("selected_portion_key", "base")
+        key = selected.get("portion_key", "base")
         if key != "base" and key not in {
             option["key"] for option in portion_options_for_version(child)
         }:
-            raise APIValidationError({"items": "Choose a valid ingredient portion."})
+            raise APIValidationError(
+                {"meal_items": "Choose a valid ingredient portion."}
+            )
         food = child.food_item
         if (
             food.visibility == FoodItem.Visibility.PRIVATE
             and food.owner_id != item.meal_entry.owner_id
         ):
-            raise APIValidationError({"items": "This ingredient is not available."})
+            raise APIValidationError(
+                {"meal_items": "This ingredient is not available."}
+            )
         row = MealIngredient(
             meal_item=item,
-            food_version_evidence=child.evidence_for(selected.get("evidence")),
+            food_version_evidence=child.evidence_for(
+                selected.get("nutrient_provenance")
+            ),
             parent=parent,
             position=position,
             portion_key=key,
-            servings=component["servings"]
+            servings=ingredient["servings"]
             if adjustment is not None
-            else component.servings,
-            is_user_modified=component["modified"] if adjustment is not None else False,
+            else ingredient.servings,
+            is_user_modified=ingredient["modified"]
+            if adjustment is not None
+            else False,
         )
         levels[len(path)].append(row)
         children = _prepare_ingredients(
             item,
             child,
-            component_map,
+            ingredient_map,
             levels,
             selection=selected,
-            adjustment=component if adjustment is not None else None,
+            adjustment=ingredient if adjustment is not None else None,
             parent=row,
             path=(*path, version.pk),
         )
-        requested = component["nutrients"] if row.is_user_modified else None
+        requested = ingredient["nutrients"] if row.is_user_modified else None
         portions.append(ingredient_nutrients(row, children, requested))
     return portions
 
@@ -132,7 +142,7 @@ def _prepare_ingredients(
 @transaction.atomic
 def replace_meal_items(*, meal_entry, item_inputs):
     requested_version_ids = [
-        item["food_version"] for item in item_inputs if "food_version" in item
+        item["food_version_id"] for item in item_inputs if "food_version_id" in item
     ]
     pinned_versions = {
         version.pk: version
@@ -152,9 +162,9 @@ def replace_meal_items(*, meal_entry, item_inputs):
     # A quantity-only PATCH references a saved version and omits the full draft.
     # Preserve that portion's adjustments and the evidence originally used.
     retained = {
-        (item["order"], item["food_version"])
+        (item["position"], item["food_version_id"])
         for item in item_inputs
-        if "food_version" in item and "portion_selections" not in item
+        if "food_version_id" in item and "portion_selections" not in item
     }
     previous = {}
     if retained:
@@ -164,7 +174,7 @@ def replace_meal_items(*, meal_entry, item_inputs):
             if (row.position, row.food_version_id) in retained
         }
     meal_entry.meal_items.exclude(pk__in=[row.pk for row in previous.values()]).delete()
-    component_map = build_component_map(
+    ingredient_map = build_ingredient_map(
         [
             version.pk
             for version in [*pinned_versions.values(), *current_versions.values()]
@@ -174,12 +184,12 @@ def replace_meal_items(*, meal_entry, item_inputs):
 
     for item_input in item_inputs:
         food_item = item_input["food_item"]
-        version_id = item_input.get("food_version")
+        version_id = item_input.get("food_version_id")
         version = pinned_versions.get(version_id) or current_versions[food_item.pk]
         servings = item_input["servings"]
         selections = item_input.get("portion_selections", {})
         adjustment = item_input.get("adjustment")
-        prior = previous.get((item_input["order"], version_id))
+        prior = previous.get((item_input["position"], version_id))
         if prior:
             for field in NUTRIENT_FIELDS:
                 amount = getattr(prior, field)
@@ -189,19 +199,19 @@ def replace_meal_items(*, meal_entry, item_inputs):
             prior.save(update_fields=["servings", *NUTRIENT_FIELDS])
             continue
 
-        evidence = version.evidence_for(selections.get("evidence"))
+        evidence = version.evidence_for(selections.get("nutrient_provenance"))
         item = MealItem(
             meal_entry=meal_entry,
             is_user_modified=adjustment is not None,
             food_version_evidence=evidence,
             servings=servings,
-            position=item_input["order"],
-            portion_key=item_input.get("selected_portion_key", "base"),
+            position=item_input["position"],
+            portion_key=item_input.get("portion_key", "base"),
         )
         portions = _prepare_ingredients(
             item,
             version,
-            component_map,
+            ingredient_map,
             levels,
             selection=selections,
             adjustment=adjustment,
@@ -271,12 +281,17 @@ def meals_for(actor, query=None):
         )
         .select_related("owner", "accepted_proposal")
     )
-    requested_date = query.get("date")
+    if unsupported := query.keys() - {"entry_date", "format"}:
+        raise APIValidationError({key: "Unsupported filter." for key in unsupported})
+    requested_date = query.get("entry_date")
     if requested_date is not None:
-        parsed_date = parse_date(requested_date)
+        try:
+            parsed_date = parse_date(requested_date)
+        except ValueError:
+            parsed_date = None
         if parsed_date is None:
             raise APIValidationError(
-                {"date": "Supply a valid date in YYYY-MM-DD format."}
+                {"entry_date": "Supply a valid date in YYYY-MM-DD format."}
             )
         queryset = queryset.filter(entry_date=parsed_date)
     return queryset
@@ -323,16 +338,16 @@ def delete_meal(actor, meal):
 def validate_meal_data(actor, attrs, instance=None, *, partial=True):
     title = attrs.get("title", getattr(instance, "title", "")).strip()
     if not title and instance is not None:
-        raise APIValidationError({"name": "This field may not be blank."})
+        raise APIValidationError({"title": "This field may not be blank."})
     attrs["title"] = title
 
     item_inputs = attrs.get("meal_items")
     if item_inputs is None:
         if instance is None or not partial:
-            raise APIValidationError({"item_inputs": "Meal items are required."})
+            raise APIValidationError({"meal_items": "Meal items are required."})
         return attrs
     if not item_inputs:
-        raise APIValidationError({"item_inputs": "Add at least one food to the meal."})
+        raise APIValidationError({"meal_items": "Add at least one food to the meal."})
     existing_versions = set()
     if instance is not None:
         existing_versions = set(
@@ -355,29 +370,27 @@ def validate_meal_data(actor, attrs, instance=None, *, partial=True):
         )
     if any(
         item["food_item"].pk not in available_food_ids
-        and (item["food_item"].pk, item.get("food_version")) not in existing_versions
+        and (item["food_item"].pk, item.get("food_version_id")) not in existing_versions
         for item in item_inputs
     ):
-        raise APIValidationError({"item_inputs": "This food is not available."})
-    orders = [item["order"] for item in item_inputs]
-    if len(orders) != len(set(orders)):
+        raise APIValidationError({"meal_items": "This food is not available."})
+    positions = [item["position"] for item in item_inputs]
+    if len(positions) != len(set(positions)):
         raise APIValidationError(
-            {"item_inputs": "Each meal item order must be unique."}
+            {"meal_items": "Each meal item position must be unique."}
         )
     supplied_versions = [
-        (item["food_item"].pk, item["food_version"])
+        (item["food_item"].pk, item["food_version_id"])
         for item in item_inputs
-        if "food_version" in item
+        if "food_version_id" in item
     ]
     if instance is None and supplied_versions:
         raise APIValidationError(
-            {"item_inputs": "New meals always use each food's current definition."}
+            {"meal_items": "New meals always use each food's current definition."}
         )
     if instance is not None:
         if any(pair not in existing_versions for pair in supplied_versions):
             raise APIValidationError(
-                {
-                    "item_inputs": "A saved food version must already belong to this meal."
-                }
+                {"meal_items": "A saved food version must already belong to this meal."}
             )
     return attrs

@@ -22,15 +22,22 @@ async function requestMeal(path, options, failureMessage, networkMessage = failu
   return response;
 }
 
+const isMeal = (meal) => typeof meal?.title === 'string' && Array.isArray(meal.meal_items);
+
 export async function fetchDailyDiary(date, signal) {
   const response = await requestMeal(
-    `/api/meals/daily/?date=${encodeURIComponent(date)}`,
+    `/api/meal-entries/daily/?entry_date=${encodeURIComponent(date)}`,
     { signal },
     'Could not load this day.',
     'Could not load this day. Please try again.',
   );
   const result = await safeReadJson(response);
-  if (!Array.isArray(result?.meals) || !Array.isArray(result?.totals)) {
+  if (
+    result?.entry_date !== date ||
+    !Array.isArray(result.meal_entries) ||
+    !result.meal_entries.every(isMeal) ||
+    !Array.isArray(result.totals)
+  ) {
     throw new Error('Could not read this day. Please try again.');
   }
   return result;
@@ -40,24 +47,28 @@ const saveNetworkMessage = 'Could not save this meal. Your draft is still here. 
 
 export async function createMealFromDraft(payload) {
   await requestMeal(
-    '/api/meals/drafts/',
+    '/api/meal-entries/drafts/',
     jsonRequest('POST', payload),
     'Could not save this meal.',
     saveNetworkMessage,
   );
 }
 
-export async function updateMealFromDraft(mealId, payload) {
+export async function updateMealFromDraft(mealEntryId, payload) {
   await requestMeal(
-    `/api/meals/${mealId}/draft/`,
+    `/api/meal-entries/${mealEntryId}/draft/`,
     jsonRequest('PUT', payload),
     'Could not save this meal.',
     saveNetworkMessage,
   );
 }
 
-export async function deleteMeal(mealId) {
-  await requestMeal(`/api/meals/${mealId}/`, { method: 'DELETE' }, 'Could not delete this meal.');
+export async function deleteMeal(mealEntryId) {
+  await requestMeal(
+    `/api/meal-entries/${mealEntryId}/`,
+    { method: 'DELETE' },
+    'Could not delete this meal.',
+  );
 }
 
 export async function createMealProposal(payload) {
@@ -68,7 +79,7 @@ export async function createMealProposal(payload) {
     'Could not reach the server. Your meal description is still here. Please try again.',
   );
   const proposal = await safeReadJson(response);
-  if (!proposal) throw new Error('Could not parse estimation response.');
+  if (!isMeal(proposal)) throw new Error('Could not parse estimation response.');
   return proposal;
 }
 
@@ -98,12 +109,17 @@ async function requestAdjustment(path, payload) {
     'Could not reach AI. Your current meal and adjustment are still here.',
   );
   const result = await safeReadJson(response);
-  if (!result) throw new Error('Could not parse adjustment response.');
+  if (
+    !isMeal(result?.proposal) ||
+    typeof result.change_summary !== 'string' ||
+    typeof result.applied !== 'boolean'
+  )
+    throw new Error('Could not parse adjustment response.');
   return result;
 }
 
-export const adjustMeal = (mealId, payload) =>
-  requestAdjustment(`/api/meals/${mealId}/adjustments/`, payload);
+export const adjustMeal = (mealEntryId, payload) =>
+  requestAdjustment(`/api/meal-entries/${mealEntryId}/adjustments/`, payload);
 
 export const createDraftAdjustment = (payload) =>
   requestAdjustment('/api/meal-proposals/adjustments/', payload);
@@ -112,6 +128,18 @@ export const followUpMealProposal = (proposalId, payload) =>
   requestAdjustment(`/api/meal-proposals/${proposalId}/follow-up/`, payload);
 
 export const searchFoods = async (query, options = {}) => {
+  const supported = [
+    'ordering',
+    'limit',
+    'offset',
+    'visibility',
+    'producer',
+    'holistic_provenance',
+    'origin',
+  ];
+  if (Object.keys(options).some((key) => !supported.includes(key))) {
+    throw new Error('Unsupported catalog filter.');
+  }
   const params = new URLSearchParams({ search: query });
   if (options.ordering) params.set('ordering', options.ordering);
   if (options.limit) params.set('limit', String(options.limit));
@@ -119,14 +147,14 @@ export const searchFoods = async (query, options = {}) => {
   if (options.visibility && options.visibility !== 'all')
     params.set('visibility', options.visibility);
   if (options.producer) params.set('producer', options.producer);
-  if (options.provenance && options.provenance !== 'all') {
-    params.set('provenance', options.provenance);
+  if (options.holistic_provenance && options.holistic_provenance !== 'all') {
+    params.set('holistic_provenance', options.holistic_provenance);
   }
   if (options.origin && options.origin !== 'all') {
     params.set('origin', options.origin);
   }
-  const response = await requestMeal(`/api/foods/?${params.toString()}`, undefined, '');
-  const results = (await safeReadJson(response)) || [];
+  const response = await requestMeal(`/api/food-items/?${params.toString()}`, undefined, '');
+  const results = await safeReadJson(response);
   if (!Array.isArray(results)) throw new Error();
   return results;
 };

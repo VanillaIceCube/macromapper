@@ -36,7 +36,7 @@ class MealAdminTests(TestCase):
                 "serving_quantity": Decimal("15"),
                 "serving_unit": FoodItemVersion.ServingUnit.FLUID_OUNCE,
                 "serving_label": "15 fl oz shake",
-                "provenance": FoodVersionEvidence.Provenance.OFFICIAL,
+                "holistic_provenance": FoodVersionEvidence.Provenance.OFFICIAL,
                 "confidence_score": Decimal("0.990"),
                 "nutrients": {
                     "calories": Decimal("610"),

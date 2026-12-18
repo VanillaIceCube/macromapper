@@ -28,17 +28,17 @@ class MCPMealDraftTests(MealToolFixtures, TestCase):
                 meal = self.make_meal() if action != "meal.draft_create" else None
                 if action == "meal.update":
                     payload = self.meal_payload()
-                    payload["item_inputs"] = [
-                        {"food_item_id": food.pk, "servings": "1", "order": index}
+                    payload["meal_items"] = [
+                        {"food_item_id": food.pk, "servings": "1", "position": index}
                         for index in range(5)
                     ]
                 else:
                     payload = self.draft_payload([food] * 5)
                     # The meal editor sends the reviewed values, not read-only evidence.
-                    for item in payload["items"]:
-                        item.pop("evidence")
-                        for ingredient in item["components"]:
-                            ingredient.pop("evidence")
+                    for item in payload["meal_items"]:
+                        item.pop("nutrient_provenance")
+                        for ingredient in item["ingredients"]:
+                            ingredient.pop("nutrient_provenance")
                 results.json_value(payload)  # Existing 32-KiB / 2,000-node limit.
                 pending = self.request(action, meal.pk if meal else None, payload)
                 before = MealEntry.objects.count()
@@ -62,14 +62,14 @@ class MCPMealDraftTests(MealToolFixtures, TestCase):
         manual = {
             "key": "manual-bar",
             "name": "Synthetic ice cream bar",
-            "provenance": "user_entered",
+            "holistic_provenance": "user_entered",
             "source_kind": "user_entered",
             "nutrients": {"calories": "180", "fiber": None},
             "sources": [{"title": "Retailer", "url": "https://example.com/bar"}],
         }
-        for items in ([manual], payload["items"] + [manual]):
+        for items in ([manual], payload["meal_items"] + [manual]):
             with self.subTest(mixed=len(items) > 1):
-                payload["items"] = items
+                payload["meal_items"] = items
                 with self.assertRaisesMessage(ValidationError, "food.create"):
                     self.execute(self.request("meal.draft_create", payload=payload))
                 self.assertFalse(Execution.objects.exists())
@@ -86,7 +86,8 @@ class MCPMealDraftTests(MealToolFixtures, TestCase):
                     "food.create",
                     payload={
                         "name": "Synthetic manual bar",
-                        "origin": "generic",
+                        "origin": "homemade",
+                        "visibility": "private",
                         "producer": "",
                         "definition": definition("180"),
                     },
@@ -95,7 +96,7 @@ class MCPMealDraftTests(MealToolFixtures, TestCase):
             food = FoodItem.objects.get(pk=personal["result"]["data"]["id"])
             self.assertEqual(food.owner, self.user)
             payload = self.draft_payload([self.food, food])
-            payload["items"][0]["servings"] = "0.5"
+            payload["meal_items"][0]["servings"] = "0.5"
             pending = self.request("meal.draft_create", payload=payload)
             self.assertFalse(MealEntry.objects.exists())
             outcome = self.execute(pending)
@@ -116,7 +117,7 @@ class MCPMealDraftTests(MealToolFixtures, TestCase):
                 outcome = self.execute(self.request(action, meal.pk, payload))
                 self.assertFalse(outcome["result"]["truncated"])
                 self.assertEqual(outcome["result"]["data"]["id"], meal.pk)
-                self.assertEqual(len(outcome["result"]["data"]["items"]), 1)
+                self.assertEqual(len(outcome["result"]["data"]["meal_items"]), 1)
 
     def test_byte_budget_success_receipt_does_not_mask_business_failure(self):
         meal = self.make_meal()
@@ -146,8 +147,8 @@ class MCPMealDraftTests(MealToolFixtures, TestCase):
             "meal.update",
             meal.pk,
             {
-                "name": "Must roll back",
-                "item_inputs": self.meal_payload()["item_inputs"],
+                "title": "Must roll back",
+                "meal_items": self.meal_payload()["meal_items"],
             },
         )
 
@@ -168,9 +169,9 @@ class MCPMealDraftTests(MealToolFixtures, TestCase):
             Execution.State.APPROVED,
         )
 
-    def test_draft_business_failure_rolls_back_new_personal_food_and_receipt(self):
+    def test_draft_business_failure_rolls_back_new_private_food_and_receipt(self):
         payload = self.draft_payload([self.food])
-        payload["items"][0]["nutrients"]["calories"] = "250"
+        payload["meal_items"][0]["nutrients"]["calories"] = "250"
         pending = self.request("meal.draft_create", payload=payload)
         before = FoodItem.objects.count()
         with patch(
@@ -189,7 +190,7 @@ class MCPMealDraftTests(MealToolFixtures, TestCase):
 
     def test_manual_draft_is_validated_before_receipt_or_business_writes(self):
         payload = self.draft_payload([self.food])
-        payload["items"][0].update(food_item_id=None, food_version_id=None)
+        payload["meal_items"][0].update(food_item_id=None, food_version_id=None)
         request = self.request("meal.draft_create", payload=payload)
         with self.assertRaisesMessage(ValidationError, "food.create"):
             self.execute(request)
@@ -214,13 +215,13 @@ class MCPMealDraftTests(MealToolFixtures, TestCase):
         meal.refresh_from_db()
         self.assertEqual(meal.notes, "Website changed")
 
-    def test_foreign_food_and_changed_components_fail_draft_execution_without_writes(
+    def test_foreign_food_and_changed_ingredients_fail_draft_execution_without_writes(
         self,
     ):
         foreign = create_food_item(
             name="Private food",
             visibility="private",
-            origin="generic",
+            origin="homemade",
             producer="",
             owner=self.other,
             definition=definition(),
@@ -232,31 +233,31 @@ class MCPMealDraftTests(MealToolFixtures, TestCase):
             )
         food = self.composite()
         payload = self.draft_payload([food])
-        payload["items"][0]["components"][0]["food_version_id"] = (
+        payload["meal_items"][0]["ingredients"][0]["food_version_id"] = (
             self.food.current_version_id
         )
-        with self.assertRaisesMessage(ValidationError, "matching components"):
+        with self.assertRaisesMessage(ValidationError, "matching ingredients"):
             self.execute(self.request("meal.draft_create", payload=payload))
         self.assertFalse(MealEntry.objects.exists())
         self.assertFalse(Execution.objects.exists())
 
     def test_changed_meal_ingredient_cancels_approved_update(self):
         payload = self.meal_payload()
-        payload["item_inputs"][0]["food_item_id"] = self.composite().pk
+        payload["meal_items"][0]["food_item_id"] = self.composite().pk
         result = self.execute(self.request(payload=payload))
         meal = MealEntry.objects.get(pk=result["result"]["data"]["id"])
         snapshot = queries.snapshot(
             "meal.update", meal, meal.owner, {}, [], details=True
         )
         self.assertEqual(
-            snapshot["ingredients"][0]["ingredient_id"],
+            snapshot["ingredients"][0]["food_version_evidence_id"],
             meal.meal_items.get()
             .ingredients.order_by("pk")
             .first()
             .food_version_evidence_id,
         )
-        self.assertNotIn("food_version_evidence_id", snapshot["ingredients"][0])
-        request = self.request("meal.update", meal.pk, {"name": "Approved title"})
+        self.assertNotIn("ingredient_id", snapshot["ingredients"][0])
+        request = self.request("meal.update", meal.pk, {"title": "Approved title"})
         arguments = self.prepare_approved(request)
         meal.meal_items.get().ingredients.filter(position=0).update(servings=2)
         self.assertEqual(

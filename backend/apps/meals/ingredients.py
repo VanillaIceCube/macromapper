@@ -8,11 +8,11 @@ from apps.foods.nutrients import NUTRIENT_FIELDS, NUTRIENT_METADATA
 from apps.foods.portions import portion_options_for_version
 
 
-def serving_nutrients(version, observation, children):
+def serving_nutrients(version, evidence_record, children):
     """Containers roll up known child amounts unless a verified total takes priority."""
     if not children:
         return {key: getattr(version, key) for key in NUTRIENT_FIELDS}
-    coverage = observation.nutrient_provenance.get("nutrients", {})
+    coverage = evidence_record.nutrient_provenance.get("nutrients", {})
     result = {}
     for key in NUTRIENT_FIELDS:
         direct = getattr(version, key)
@@ -46,42 +46,42 @@ def ingredient_nutrients(row, children, requested=None):
     return row.servings, amounts
 
 
-def ingredient_snapshot(rows, *, include_observation_id=False):
+def ingredient_snapshot(rows, *, include_food_version_evidence_id=False):
     by_parent = defaultdict(list)
     for row in rows:
         by_parent[row.parent_id].append(row)
 
     def build(parent_id):
-        components = []
+        ingredients = []
         portions = []
         for row in by_parent[parent_id]:
             children, child_portions = build(row.pk)
             serving = ingredient_nutrients(row, child_portions)
             portions.append(serving)
-            component = _component(row, serving[1], children)
-            if include_observation_id:
-                component["evidence"] = {
-                    **component["evidence"],
-                    "observation_id": row.food_version_evidence.pk,
+            ingredient = _ingredient(row, serving[1], children)
+            if include_food_version_evidence_id:
+                ingredient["nutrient_provenance"] = {
+                    **ingredient["nutrient_provenance"],
+                    "food_version_evidence_id": row.food_version_evidence.pk,
                 }
-            components.append(component)
-        return components, portions
+            ingredients.append(ingredient)
+        return ingredients, portions
 
     return build(None)[0]
 
 
-def _component(row, child_nutrients, children):
-    observation = row.food_version_evidence
-    child = observation.food_version
+def _ingredient(row, child_nutrients, children):
+    evidence_record = row.food_version_evidence
+    child = evidence_record.food_version
     modified = row.is_user_modified
     return {
         "food_item_id": child.food_item_id,
         "food_version_id": child.id,
-        "food_name": child.food_item.name,
+        "name": child.food_item.name,
         "producer": child.food_item.producer,
         "origin": child.food_item.origin,
         "servings": str(row.servings),
-        "selected_portion_key": row.portion_key,
+        "portion_key": row.portion_key,
         "serving_quantity": str(child.serving_quantity),
         "serving_unit": child.serving_unit,
         "serving_label": child.serving_label,
@@ -96,15 +96,15 @@ def _component(row, child_nutrients, children):
             else None
         ),
         "portion_options": portion_options_for_version(child),
-        "provenance": "user_modified_estimate"
+        "holistic_provenance": "user_modified_estimate"
         if modified
-        else observation.holistic_provenance,
-        "evidence": adjusted_evidence(display_evidence(observation))
+        else evidence_record.holistic_provenance,
+        "nutrient_provenance": adjusted_evidence(display_evidence(evidence_record))
         if modified
-        else display_evidence(observation),
+        else display_evidence(evidence_record),
         "confidence_score": (
-            str(observation.confidence_score)
-            if not modified and observation.confidence_score is not None
+            str(evidence_record.confidence_score)
+            if not modified and evidence_record.confidence_score is not None
             else None
         ),
         "nutrients": [
@@ -117,6 +117,6 @@ def _component(row, child_nutrients, children):
             for key, amount in child_nutrients.items()
             if amount is not None
         ],
-        "sources": [source_data(source) for source in observation.sources.all()],
-        "components": children,
+        "sources": [source_data(source) for source in evidence_record.sources.all()],
+        "ingredients": children,
     }

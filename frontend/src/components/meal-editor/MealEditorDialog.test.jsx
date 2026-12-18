@@ -38,7 +38,7 @@ test('keeps a manual draft after a failed save and reports success when retried'
 
   const dialog = within(await screen.findByRole('dialog', { name: /Map Your Meal/ }));
   await user.click(await dialog.findByRole('button', { name: 'Add Apple to meal' }));
-  const mealName = dialog.getByRole('textbox', { name: 'Meal name' });
+  const mealName = dialog.getByRole('textbox', { name: 'Meal title' });
   await user.type(mealName, 'Afternoon snack');
   const saveMeal = dialog.getByRole('button', { name: 'Save meal' });
   await user.click(saveMeal);
@@ -52,9 +52,9 @@ test('keeps a manual draft after a failed save and reports success when retried'
 
   expect(createMealFromDraft).toHaveBeenLastCalledWith(
     expect.objectContaining({
-      name: 'Afternoon snack',
+      title: 'Afternoon snack',
       entry_date: '2026-11-23',
-      items: [expect.objectContaining({ food_item_id: 7, food_version_id: 9 })],
+      meal_items: [expect.objectContaining({ food_item_id: 7, food_version_id: 9 })],
     }),
   );
   expect(onSaved).toHaveBeenCalledExactlyOnceWith('Meal added.');
@@ -105,7 +105,7 @@ test('preserves the open meal draft when the access token rotates', async () => 
 
   const dialog = within(await screen.findByRole('dialog', { name: /Map Your Meal/ }));
   await user.click(await dialog.findByRole('button', { name: 'Add Apple to meal' }));
-  const mealName = dialog.getByRole('textbox', { name: 'Meal name' });
+  const mealName = dialog.getByRole('textbox', { name: 'Meal title' });
   await user.type(mealName, 'Afternoon snack');
 
   await act(async () => {
@@ -153,7 +153,7 @@ test('reviews the same draft across phone tabs and saves the adjusted portion', 
   const search = dialog.getByRole('textbox', { name: 'Search catalog' });
   await user.type(search, 'apple{Enter}');
   await user.click(await dialog.findByRole('button', { name: 'Add Apple to meal' }));
-  expect(dialog.queryByRole('textbox', { name: 'Meal name' })).not.toBeInTheDocument();
+  expect(dialog.queryByRole('textbox', { name: 'Meal title' })).not.toBeInTheDocument();
   await user.click(dialog.getByRole('button', { name: 'Review meal' }));
   const draftTab = dialog.getByRole('tab', { name: 'Your meal (1)' });
   expect(draftTab).toHaveAttribute('aria-selected', 'true');
@@ -196,7 +196,7 @@ test('reviews the same draft across phone tabs and saves the adjusted portion', 
   await user.click(dialog.getByRole('button', { name: 'Save meal' }));
   expect(createMealFromDraft).toHaveBeenCalledWith(
     expect.objectContaining({
-      items: [expect.objectContaining({ food_item_id: 7, servings: '1.5' })],
+      meal_items: [expect.objectContaining({ food_item_id: 7, servings: '1.5' })],
     }),
   );
 });

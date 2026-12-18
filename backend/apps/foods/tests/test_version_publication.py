@@ -7,7 +7,7 @@ from django.core.exceptions import ValidationError
 from django.test import TestCase
 
 from apps.estimates.services import (
-    _shared_estimate_items,
+    _public_estimate_items,
 )
 
 from ..models import (
@@ -17,7 +17,7 @@ from ..models import (
 from ..services import (
     create_food_version,
     foods_for,
-    publish_shared_food,
+    publish_public_food,
 )
 from .helpers import (
     CanonicalIdentityFixtures,
@@ -39,7 +39,7 @@ class FoodVersionPublicationTests(CanonicalIdentityFixtures, TestCase):
             {"retrieved": True, "nutrients": []},
         ):
             with self.subTest(facts=facts), self.assertRaises(ValidationError) as error:
-                self.publish(sources=[{**source(), "evidence": facts}])
+                self.publish(sources=[{**source(), "retrieved_facts": facts}])
             self.assertIn("retrieved_facts", error.exception.message_dict)
         self.assertEqual(food.versions.count(), 1)
         self.assertEqual(version.evidence_records.count(), 1)
@@ -49,23 +49,23 @@ class FoodVersionPublicationTests(CanonicalIdentityFixtures, TestCase):
         from apps.estimates.tests.helpers import simple_ai_estimate
 
         estimate = simple_ai_estimate()
-        estimate["items"][0]["sources"] = [
-            {**source("https://example.com/missing"), "evidence": {}},
+        estimate["meal_items"][0]["sources"] = [
+            {**source("https://example.com/missing"), "retrieved_facts": {}},
             {
                 **source("https://example.com/unread"),
-                "evidence": {"retrieved": False, "nutrients": {"protein": 10}},
+                "retrieved_facts": {"retrieved": False, "nutrients": {"protein": 10}},
             },
             {
                 **source("https://example.com/label"),
-                "evidence": {"retrieved": True, "nutrients": {"protein": 0}},
+                "retrieved_facts": {"retrieved": True, "nutrients": {"protein": 0}},
             },
         ]
-        item = _shared_estimate_items(estimate)[0]
+        item = _public_estimate_items(estimate)[0]
         version = FoodItemVersion.objects.get(pk=item["food_version_id"])
         saved = version.original_evidence.sources.get()
         self.assertEqual(saved.url, "https://example.com/label")
         self.assertEqual(Decimal(saved.retrieved_facts["nutrients"]["protein"]), 0)
-        self.assertEqual(item["evidence"]["status"], "ai_estimate")
+        self.assertEqual(item["nutrient_provenance"]["status"], "ai_estimate")
 
     def test_replaying_citations_in_another_order_is_the_same_observation(self):
         sources = [source(), source("https://example.com/other")]
@@ -97,7 +97,7 @@ class FoodVersionPublicationTests(CanonicalIdentityFixtures, TestCase):
         later.update(
             estimation_model="later-model", estimation_response_id="later-response"
         )
-        _, repeat = publish_shared_food(item=self.item, definition=later)
+        _, repeat = publish_public_food(item=self.item, definition=later)
         self.assertEqual(original.pk, repeat.pk)
         self.publish(confidence="0.5")
         self.publish(item={**self.item, "name": "Another food"})
@@ -116,11 +116,11 @@ class FoodVersionPublicationTests(CanonicalIdentityFixtures, TestCase):
 
     def test_incomplete_ingredient_does_not_create_a_version(self):
         recipe = FoodItem.objects.create(
-            name="Recipe", owner=self.user, visibility="private"
+            name="Recipe", owner=self.user, origin="homemade", visibility="private"
         )
         ingredient = FoodItem.objects.create(name="Flour", visibility="public")
         data = definition()
-        data["components"] = [{"food_item": ingredient, "servings": 1}]
+        data["ingredients"] = [{"food_item": ingredient, "servings": 1}]
         with self.assertRaisesMessage(
             ValidationError, "Flour has no current definition"
         ):
@@ -131,7 +131,7 @@ class FoodVersionPublicationTests(CanonicalIdentityFixtures, TestCase):
         _, original = self.publish()
         invalid = {**definition(), "estimation_model": "x" * 121}
         with self.assertRaises(ValidationError) as error:
-            publish_shared_food(item=self.item, definition=invalid)
+            publish_public_food(item=self.item, definition=invalid)
         self.assertIn("estimation_model", error.exception.message_dict)
         self.assertEqual(original.evidence_records.count(), 1)
 
@@ -139,29 +139,29 @@ class FoodVersionPublicationTests(CanonicalIdentityFixtures, TestCase):
         from apps.estimates.tests.helpers import simple_ai_estimate
 
         estimate = simple_ai_estimate(name="Synthetic fruit")
-        item = estimate["items"][0]
+        item = estimate["meal_items"][0]
         item["region"] = "US"
         item["sources"] = [
             {
                 "title": "Ordinary citation",
-                "provider": "Example",
+                "publisher": "Example",
                 "url": "https://example.com/nutrition-one",
                 "is_official": False,
-                "evidence": {"retrieved": True, "nutrients": {"protein": 0}},
+                "retrieved_facts": {"retrieved": True, "nutrients": {"protein": 0}},
             }
         ]
-        original_item = _shared_estimate_items(estimate)[0]
+        original_item = _public_estimate_items(estimate)[0]
         item["sources"].append(
             {
                 "title": "Another citation",
-                "provider": "Example",
+                "publisher": "Example",
                 "url": "https://example.com/nutrition-two",
                 "is_official": False,
-                "evidence": {"retrieved": True, "nutrients": {"protein": 0}},
+                "retrieved_facts": {"retrieved": True, "nutrients": {"protein": 0}},
             }
         )
 
-        repeated_item = _shared_estimate_items(estimate)[0]
+        repeated_item = _public_estimate_items(estimate)[0]
 
         self.assertEqual(repeated_item["food_item_id"], original_item["food_item_id"])
         self.assertEqual(
@@ -186,14 +186,16 @@ class FoodVersionPublicationTests(CanonicalIdentityFixtures, TestCase):
         # A first-party flag is retained as new immutable source content, but a
         # bare flag still cannot establish verified nutrient coverage.
         item["sources"][0]["is_official"] = True
-        first_party_item = _shared_estimate_items(estimate)[0]
+        first_party_item = _public_estimate_items(estimate)[0]
         self.assertEqual(
             first_party_item["food_item_id"], original_item["food_item_id"]
         )
         self.assertEqual(
             first_party_item["food_version_id"], original_item["food_version_id"]
         )
-        self.assertEqual(first_party_item["evidence"]["status"], "ai_estimate")
+        self.assertEqual(
+            first_party_item["nutrient_provenance"]["status"], "ai_estimate"
+        )
         self.assertIs(
             version.original_evidence.sources.get(
                 url=item["sources"][0]["url"]
@@ -201,7 +203,7 @@ class FoodVersionPublicationTests(CanonicalIdentityFixtures, TestCase):
             False,
         )
 
-        item["sources"][0]["evidence"] = {
+        item["sources"][0]["retrieved_facts"] = {
             "retrieved": True,
             "retrieval_response_id": "retrieved-fruit",
             "product_name": item["name"],
@@ -213,16 +215,18 @@ class FoodVersionPublicationTests(CanonicalIdentityFixtures, TestCase):
             "serving_weight_grams": item["serving_weight_grams"],
             "nutrients": {"calories": item["nutrients"]["calories"]},
         }
-        verified_item = _shared_estimate_items(estimate)[0]
+        verified_item = _public_estimate_items(estimate)[0]
         self.assertEqual(verified_item["food_item_id"], original_item["food_item_id"])
         self.assertEqual(
             verified_item["food_version_id"], first_party_item["food_version_id"]
         )
-        self.assertEqual(verified_item["evidence"]["status"], "official_verified")
+        self.assertEqual(
+            verified_item["nutrient_provenance"]["status"], "official_verified"
+        )
 
     def test_official_evidence_wins_over_more_recent_high_confidence_ai(self):
         food, official = self.publish(
-            provenance="official", confidence="0.8", sources=[source()]
+            holistic_provenance="official", confidence="0.8", sources=[source()]
         )
         _, ai = self.publish(calories="142", confidence="1", sources=[source()])
         food.refresh_from_db()
@@ -231,14 +235,14 @@ class FoodVersionPublicationTests(CanonicalIdentityFixtures, TestCase):
 
     def test_verified_evidence_reuses_version_and_preserves_both_retrievals(self):
         original_definition = definition(
-            provenance="official", confidence="1", sources=[source()]
+            holistic_provenance="official", confidence="1", sources=[source()]
         )
-        food, original = publish_shared_food(
+        food, original = publish_public_food(
             item=self.item, definition=original_definition
         )
         verified_definition = deepcopy(original_definition)
         verified_definition["confidence_score"] = Decimal("0.5")
-        verified_definition["evidence"] = {
+        verified_definition["nutrient_provenance"] = {
             "status": "official_verified",
             "research_status": "found",
             "region": "US",
@@ -252,7 +256,7 @@ class FoodVersionPublicationTests(CanonicalIdentityFixtures, TestCase):
         }
         verified_definition["sources"][0].update(
             is_official=True,
-            evidence={
+            retrieved_facts={
                 "retrieved": True,
                 "retrieval_response_id": "retrieval-first",
                 "product_name": "Hash Browns",
@@ -266,7 +270,7 @@ class FoodVersionPublicationTests(CanonicalIdentityFixtures, TestCase):
             },
         )
 
-        same_food, verified = publish_shared_food(
+        same_food, verified = publish_public_food(
             item=self.item, definition=verified_definition
         )
 
@@ -280,10 +284,10 @@ class FoodVersionPublicationTests(CanonicalIdentityFixtures, TestCase):
         )
         self.assertIsNone(original.original_evidence.sources.get().is_official)
         repeated_definition = deepcopy(verified_definition)
-        repeated_definition["evidence"]["confidence"]["model"] = 0.8
-        repeated_definition["sources"][0]["evidence"]["retrieval_response_id"] = (
-            "retrieval-second"
-        )
+        repeated_definition["nutrient_provenance"]["confidence"]["model"] = 0.8
+        repeated_definition["sources"][0]["retrieved_facts"][
+            "retrieval_response_id"
+        ] = "retrieval-second"
         repeated = create_food_version(
             food_item=food, definition=repeated_definition, created_by=None
         )

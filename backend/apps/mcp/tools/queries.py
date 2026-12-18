@@ -15,7 +15,7 @@ from rest_framework.exceptions import ValidationError
 from apps.estimates import services as proposal_services
 from apps.estimates import spending
 from apps.estimates.models import AIBudget, MealProposal
-from apps.estimates.serializers import MealProposalSerializer, proposal_generator
+from apps.estimates.serializers import MealProposalSerializer
 from apps.foods import services as food_services
 from apps.foods.models import (
     FoodIngredient,
@@ -24,7 +24,6 @@ from apps.foods.models import (
     FoodVersionEvidence,
     NutritionSource,
 )
-from apps.foods.nutrients import NUTRIENT_FIELDS
 from apps.foods.serializers import FoodItemSerializer
 from apps.meals import services as meal_services
 from apps.meals.models import MealEntry, MealIngredient, MealItem
@@ -60,7 +59,7 @@ def budget_summary(policy, now, *, show_amounts):
     data = {
         "budget_type": "shared" if policy.user_id is None else "personal",
         "model": policy.effective_model,
-        "reasoning": policy.reasoning_effort or "model_default",
+        "reasoning_effort": policy.reasoning_effort or "model_default",
         "available_for_estimate": balance.status == "Active",
         "resets_at": spending.month_range(now)[1].isoformat(),
     }
@@ -84,7 +83,7 @@ def usage_summary(usage, when):
     totals = {
         "requests": Count("pk"),
         "unconfirmed_requests": Count("pk", filter=Q(cost_nusd=None)),
-        "web_searches": Sum("web_search_count", default=0),
+        "web_search_count": Sum("web_search_count", default=0),
         "spent": Sum("cost_nusd", default=0),
     }
     summary = usage.aggregate(**totals)
@@ -178,7 +177,7 @@ def target_for(operation, actor, target_id):
     obj = get_object_or_404(records_for(operation.kind, actor), pk=target_id)
     obj = type(obj).objects.select_for_update().get(pk=obj.pk)
     if operation.kind == "foods":
-        food_services.require_personal_owner(actor, obj)
+        food_services.require_private_owner(actor, obj)
     return obj
 
 
@@ -209,13 +208,10 @@ def catalog_state(food_ids, version_ids, owner):
         visited |= pending
         if len(visited) > 100:
             raise ValidationError("Food definition too complex.")
-        # Keep approval snapshot keys stable across database field renames.
         children = list(
             rows(FoodIngredient)
             .filter(recipe_id__in=pending)
-            .values(
-                "id", "ingredient_id", "position", "servings", food_id=F("recipe_id")
-            )[:101]
+            .values("id", "ingredient_id", "position", "servings", "recipe_id")[:101]
         )
         edges += children
         if len(edges) > 100:
@@ -225,7 +221,7 @@ def catalog_state(food_ids, version_ids, owner):
         raise ValidationError("Food definition too deep.")
     adjacency = {}
     for edge in edges:
-        adjacency.setdefault(edge["food_id"], []).append(edge["ingredient_id"])
+        adjacency.setdefault(edge["recipe_id"], []).append(edge["ingredient_id"])
 
     expanded = 0
 
@@ -243,8 +239,8 @@ def catalog_state(food_ids, version_ids, owner):
         rows(FoodItemVersion).filter(pk__in=visited).order_by("pk").values()
     )
     # Bind approval to the displayed evidence and the original attribution.
-    # Adding an unrelated observation must not invalidate an outstanding action.
-    observations = list(
+    # Adding an unrelated evidence record must not invalidate an outstanding action.
+    evidence_records = list(
         rows(FoodVersionEvidence)
         .filter(food_version_id__in=visited)
         .filter(Q(is_preferred=True) | Q(is_original=True))
@@ -258,9 +254,9 @@ def catalog_state(food_ids, version_ids, owner):
             "estimation_provider",
             "estimation_model",
             "estimation_response_id",
-            provenance=F("holistic_provenance"),
-            is_current=F("is_preferred"),
-            nutrition_evidence=F("nutrient_provenance"),
+            "holistic_provenance",
+            "is_preferred",
+            "nutrient_provenance",
         )
     )
     related = list(
@@ -298,9 +294,9 @@ def catalog_state(food_ids, version_ids, owner):
             "url",
             "is_official",
             "accessed_on",
-            observation_id=F("food_version_evidence_id"),
-            provider=F("publisher"),
-            evidence=F("retrieved_facts"),
+            "food_version_evidence_id",
+            "publisher",
+            "retrieved_facts",
         )[:101]
     )
     if len(sources) > 100:
@@ -309,7 +305,7 @@ def catalog_state(food_ids, version_ids, owner):
         "foods": list(FoodItem.objects.filter(pk__in=food_ids).order_by("pk").values()),
         "related": related,
         "versions": versions,
-        "observations": observations,
+        "evidence_records": evidence_records,
         "edges": sorted(edges, key=lambda edge: edge["id"]),
         "sources": sources,
     }
@@ -361,7 +357,7 @@ def list_records(raw, kind, query, limit, offset):
 def meal_summary(meal):
     return {
         "id": meal.pk,
-        "name": meal.title[:120],
+        "title": meal.title[:120],
         "entry_date": meal.entry_date,
         "updated_at": meal.updated_at,
         "item_count": MealItem.objects.filter(meal_entry=meal).count(),
@@ -463,7 +459,7 @@ def get_meal(raw, target_id, item_limit=20, item_offset=0):
         meal_services.meals_for(token.user).prefetch_related(None), pk=target_id
     )
     serializer = MealEntrySerializer(meal, context={"actor": token.user})
-    serializer.fields.pop("items")
+    serializer.fields.pop("meal_items")
     output = dict(serializer.data)
     items_query = meal_services.diary_items().filter(meal_entry=meal)
     total = items_query.count()
@@ -485,7 +481,7 @@ def get_meal(raw, target_id, item_limit=20, item_offset=0):
             ) | {"truncated": True}
         try:
             catalog_state([], {item.food_version_id for item in items}, token.user)
-            output["items"] = MealItemSerializer(
+            output["meal_items"] = MealItemSerializer(
                 items, many=True, context={"actor": token.user}
             ).data
             page = result(
@@ -518,12 +514,12 @@ def get_meal(raw, target_id, item_limit=20, item_offset=0):
 def proposal_summary(proposal):
     return {
         "id": proposal.pk,
-        "name": proposal.title,
+        "title": proposal.title,
         "entry_date": proposal.entry_date,
         "status": proposal.status,
-        "generator": proposal_generator(proposal),
+        "estimation_method": proposal.estimation_method,
         "item_count": len(proposal.meal_items),
-        "accepted_meal_id": proposal.meal_entry_id,
+        "meal_entry_id": proposal.meal_entry_id,
         "updated_at": proposal.updated_at,
         "detail": "Read current review items with get_proposal; an estimate is not a diary meal.",
     }
@@ -553,7 +549,7 @@ def get_proposal(raw, target_id, item_limit=20, item_offset=0):
     )
     items = proposal.meal_items[item_offset : item_offset + item_limit]
     while True:
-        output["items"] = items
+        output["meal_items"] = items
         next_offset = item_offset + len(items)
         has_more = next_offset < len(proposal.meal_items)
         try:
@@ -621,35 +617,15 @@ def snapshot(action, target, user, payload, selected_ids, *, details=False):
             items = list(
                 target.meal_items.select_for_update()
                 .order_by("pk")
-                # Preserve the approved item shape while reading its pinned serving.
-                .values(
-                    "id",
-                    "meal_entry_id",
-                    "servings",
-                    "is_user_modified",
-                    *NUTRIENT_FIELDS,
-                    food_version_id=F("food_version_evidence__food_version_id"),
-                    order=F("position"),
-                    recorded_evidence_id=F("food_version_evidence_id"),
-                    selected_portion_key=F("portion_key"),
-                    food_name=F("food_version_evidence__food_version__food_item__name"),
-                    producer=F(
-                        "food_version_evidence__food_version__food_item__producer"
-                    ),
-                    serving_quantity=F(
-                        "food_version_evidence__food_version__serving_quantity"
-                    ),
-                    serving_unit=F("food_version_evidence__food_version__serving_unit"),
-                    serving_label=F(
-                        "food_version_evidence__food_version__serving_label"
-                    ),
-                )[:21]
+                .values(food_version_id=F("food_version_evidence__food_version_id"))[
+                    :21
+                ]
             )
             if len(items) > 20:
                 raise ValidationError(
                     "Use the website for meals with more than twenty items."
                 )
-            state["items"] = items
+            state["meal_items"] = items
             # Approval covers the exact ingredient tree, including moved ingredients
             # that aren't in the catalog recipe and per-meal nutrient overrides.
             ingredients = list(
@@ -660,14 +636,10 @@ def snapshot(action, target, user, payload, selected_ids, *, details=False):
                 .values()
             )
             if ingredients:
-                # Preserve the approved snapshot keys across field renames.
-                for row in ingredients:
-                    row["ingredient_id"] = row.pop("food_version_evidence_id")
                 state["ingredients"] = ingredients
                 versions |= {row["food_version_id"] for row in ingredients}
             versions |= {item["food_version_id"] for item in items}
         if isinstance(target, MealProposal):
-            state["target"]["description"] = state["target"].pop("original_description")
             state["revisions"] = list(target.revisions.order_by("pk").values()[:101])
             if len(state["revisions"]) > 100:
                 raise ValidationError("Too many proposal revisions for MCP editing.")
@@ -682,9 +654,9 @@ def snapshot(action, target, user, payload, selected_ids, *, details=False):
     def collect(value):
         if isinstance(value, dict):
             for key, item in value.items():
-                if key in {"food_item", "food_item_id"} and type(item) is int:
+                if key == "food_item_id" and type(item) is int:
                     food_ids.add(item)
-                elif key in {"food_version", "food_version_id"} and type(item) is int:
+                elif key == "food_version_id" and type(item) is int:
                     versions.add(item)
                 else:
                     collect(item)

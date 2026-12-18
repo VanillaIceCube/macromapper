@@ -1,11 +1,11 @@
-"""Additive evidence metadata; legacy provenance remains readable and immutable."""
+"""Per-nutrient verification, attribution and citation data."""
 
 import re
 from decimal import Decimal, InvalidOperation
 
 from .nutrients import NUTRIENT_FIELDS
 
-VERIFIED_TOTALS = {"official_verified", "source_backed_ai_components"}
+VERIFIED_TOTALS = {"official_verified", "source_backed_ai_ingredients"}
 
 
 def normalized(value):
@@ -36,7 +36,7 @@ def has_retrieved_nutrition(facts):
 
 
 def source_matches(item, source):
-    evidence = source.get("evidence") or {}
+    evidence = source.get("retrieved_facts") or {}
     return bool(
         has_retrieved_nutrition(evidence)
         and normalized(evidence.get("product_name")) == normalized(item.get("name"))
@@ -65,7 +65,7 @@ def verification_status(coverage, inferred_ingredients=False):
     if verified < len(coverage):
         return "partially_source_backed"
     if inferred_ingredients:
-        return "source_backed_ai_components"
+        return "source_backed_ai_ingredients"
     return "official_verified"
 
 
@@ -81,7 +81,7 @@ def estimate_evidence(item, *, research_status="not_attempted"):
                 item, source
             ):
                 continue
-            source_value = source["evidence"].get("nutrients", {}).get(field)
+            source_value = source["retrieved_facts"].get("nutrients", {}).get(field)
             if source_value is not None and Decimal(str(value)) == Decimal(
                 str(source_value)
             ):
@@ -90,14 +90,14 @@ def estimate_evidence(item, *, research_status="not_attempted"):
             "status": "official_verified" if urls else "ai_estimate",
             "source_urls": urls,
         }
-    children = item.get("components", [])
+    children = item.get("ingredients", [])
     inferred_ingredients = any(
-        child.get("evidence", {}).get("status") != "official_verified"
+        child.get("nutrient_provenance", {}).get("status") != "official_verified"
         for child in children
     )
     model_confidence = item.get("confidence_score")
     dependencies = [model_confidence] + [
-        child.get("evidence", {})
+        child.get("nutrient_provenance", {})
         .get("confidence", {})
         .get("combined", child.get("confidence_score"))
         for child in children
@@ -142,19 +142,19 @@ def nutrient_provenance(evidence, confidence_score):
         return evidence
     facts = evidence.copy()
     facts["inferred_ingredients"] = (
-        facts.pop("status", None) == "source_backed_ai_components"
+        facts.pop("status", None) == "source_backed_ai_ingredients"
     )
     confidence = facts.pop("confidence")
     if confidence.get("combined") != confidence.get("model"):
         facts["combined_confidence"] = confidence.get("combined")
     # Earlier or external evidence records can include independent confidence
     # values. Keep them intact when we cannot reconstruct them exactly.
-    if observation_evidence(facts, confidence_score) != evidence:
+    if expand_nutrient_provenance(facts, confidence_score) != evidence:
         return evidence
     return facts
 
 
-def observation_evidence(facts, confidence_score):
+def expand_nutrient_provenance(facts, confidence_score):
     """Rebuild the public evidence format without changing stored facts."""
     if "inferred_ingredients" not in facts:
         return facts
@@ -171,9 +171,9 @@ def observation_evidence(facts, confidence_score):
     return result
 
 
-def display_evidence(observation):
-    return observation_evidence(
-        observation.nutrient_provenance, observation.confidence_score
+def display_evidence(evidence_record):
+    return expand_nutrient_provenance(
+        evidence_record.nutrient_provenance, evidence_record.confidence_score
     )
 
 
@@ -187,17 +187,21 @@ def adjusted_evidence(evidence):
     }
 
 
-def source_fields(source):
+def source_data(source):
     return {
         "title": source.title,
-        "provider": source.publisher,
+        "publisher": source.publisher,
         "url": source.url,
         "accessed_on": source.accessed_on.isoformat() if source.accessed_on else None,
-        "is_official": source.is_official,
-        "evidence": source.retrieved_facts,
+        "is_official": source.is_official is True,
+        "retrieved_facts": source.retrieved_facts,
     }
 
 
-def source_data(source):
-    # Signatures preserve unknown classification. Drafts only flag explicit first-party sources.
-    return {**source_fields(source), "is_official": source.is_official is True}
+def source_signature_fields(source):
+    """The original digest format distinguishes unknown from explicitly unofficial."""
+    fields = source_data(source)
+    fields["is_official"] = source.is_official
+    fields["provider"] = fields.pop("publisher")
+    fields["evidence"] = fields.pop("retrieved_facts")
+    return fields

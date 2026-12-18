@@ -28,18 +28,23 @@ export const foodProvenanceLabels = {
 };
 
 const mixedEvidenceLabels = {
-  source_backed_ai_components: 'Official parent; AI components',
+  source_backed_ai_ingredients: 'Official parent; AI ingredients',
   partially_source_backed: 'Partially source-backed estimate',
 };
 
-function evidenceLabel({ evidence, provenance, source_kind }) {
+function evidenceLabel({
+  nutrient_provenance: evidence,
+  holistic_provenance: provenance,
+  source_kind,
+}) {
   const status = evidence?.status;
   if (provenance === 'ai_estimate') {
     if (status === 'official_verified') return 'AI Estimate · Verified nutrients';
-    if (status === 'source_backed_ai_components') return 'AI Estimate · Verified totals';
+    if (status === 'source_backed_ai_ingredients') return 'AI Estimate · Verified totals';
     if (status === 'partially_source_backed') return 'AI Estimate · Partially verified';
   }
   const official = provenance === 'official' || source_kind === 'official_verified';
+  if (status === 'unverified' && official) return 'Official source · Unverified nutrients';
   if (status === 'legacy_unverified' && official) return 'Legacy official; evidence unrecorded';
   return mixedEvidenceLabels[status];
 }
@@ -47,7 +52,9 @@ function evidenceLabel({ evidence, provenance, source_kind }) {
 export const foodEvidenceLabel = (item) =>
   evidenceLabel(item) ||
   foodProvenanceLabels[
-    item.evidence?.status === 'user_modified_estimate' ? 'user_modified_estimate' : item.provenance
+    item.nutrient_provenance?.status === 'user_modified_estimate'
+      ? 'user_modified_estimate'
+      : item.holistic_provenance
   ] ||
   'Unknown';
 
@@ -66,7 +73,7 @@ export const draftFoodSourceLabel = (item) =>
 export function mealProvenanceLabel(estimateSource) {
   if (estimateSource === undefined) return 'Not recorded';
   if (estimateSource === null) return 'Direct entry';
-  if (estimateSource.generator === 'openai') return draftSourceLabels.ai_estimate;
-  if (estimateSource.generator === 'catalog') return draftSourceLabels.catalog_estimate;
+  if (estimateSource.estimation_method === 'ai') return draftSourceLabels.ai_estimate;
+  if (estimateSource.estimation_method === 'catalog') return draftSourceLabels.catalog_estimate;
   return 'Meal estimate';
 }

@@ -7,13 +7,13 @@ test('distinguishes an unscored meal from a zero-confidence food and links its r
     <>
       <NutritionSourceDetails
         label="Meal source details"
-        provenance="Direct entry"
+        provenanceLabel="Direct entry"
         confidence={null}
       />
       <NutritionSourceDetails
         label="Yogurt source details"
-        provenance="User Entered"
-        provider="Dairy kitchen"
+        provenanceLabel="User Entered"
+        producer="Dairy kitchen"
         confidence="0"
         sources={[
           { title: 'Product label', url: 'https://example.com/label', is_official: true },
@@ -27,6 +27,7 @@ test('distinguishes an unscored meal from a zero-confidence food and links its r
   expect(meal.queryByRole('link')).not.toBeInTheDocument();
   const food = within(screen.getByLabelText('Yogurt source details'));
   expect(food.getByText('0%')).toBeVisible();
+  expect(food.getByText('Producer')).toBeVisible();
   expect(food.getByText('Dairy kitchen')).toBeVisible();
   expect(food.getByRole('link', { name: 'Product label' })).toHaveAttribute(
     'href',

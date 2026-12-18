@@ -20,7 +20,7 @@ from ..models import (
 )
 from ..services import (
     create_food_version,
-    publish_shared_food,
+    publish_public_food,
 )
 from .helpers import (
     CanonicalIdentityFixtures,
@@ -100,31 +100,31 @@ class CanonicalIdentityTests(CanonicalIdentityFixtures, TestCase):
         }
         us_recipe_definition = {
             **definition(),
-            "components": [
+            "ingredients": [
                 {
                     "food_item": us_child,
                     "food_version": us_version,
                     "servings": Decimal("1"),
-                    "order": 0,
+                    "position": 0,
                 }
             ],
         }
         uk_recipe_definition = {
             **definition(),
-            "components": [
+            "ingredients": [
                 {
                     "food_item": uk_child,
                     "food_version": uk_version,
                     "servings": Decimal("1"),
-                    "order": 0,
+                    "position": 0,
                 }
             ],
         }
 
-        recipe, us_recipe = publish_shared_food(
+        recipe, us_recipe = publish_public_food(
             item=recipe_item, definition=us_recipe_definition
         )
-        same_recipe, uk_recipe = publish_shared_food(
+        same_recipe, uk_recipe = publish_public_food(
             item=recipe_item, definition=uk_recipe_definition
         )
         repeated = create_food_version(
@@ -177,9 +177,9 @@ class CanonicalIdentityTests(CanonicalIdentityFixtures, TestCase):
             owner=self.user,
             meal=None,
             entry_date=date(2026, 11, 11),
-            name="Two portions",
+            title="Two portions",
             notes="",
-            items=[base, changed],
+            meal_items=[base, changed],
         )
         standard, edited = meal.meal_items.all()
         self.assertEqual(standard.food_version_id, original.pk)
@@ -192,20 +192,22 @@ class CanonicalIdentityTests(CanonicalIdentityFixtures, TestCase):
         self.assertEqual(food.versions.count(), 1)
         self.assertEqual(original.evidence_records.count(), 1)
 
-    def test_normalized_serving_definitions_reuse_the_same_shared_version(self):
+    def test_normalized_serving_definitions_reuse_the_same_public_version(self):
         from ..serializers import FoodDefinitionInputSerializer
 
         original = definition()
         original["natural_servings"] = [
             {"key": "small", "label": "Small", "weight_grams": "40"}
         ]
-        food, first = publish_shared_food(item=self.item, definition=original)
+        food, first = publish_public_food(item=self.item, definition=original)
         incoming = deepcopy(original)
         incoming["natural_servings"] = [
             {"key": "small", "label": "  Small  ", "weight_grams": 40.0}
         ]
-        # Exercise the API normalization boundary before the shared version service.
-        serializer = FoodDefinitionInputSerializer(data=incoming)
+        # Exercise the API normalization boundary before the public version service.
+        serializer = FoodDefinitionInputSerializer(
+            data={k: v for k, v in incoming.items() if not k.startswith("estimation_")}
+        )
         serializer.is_valid(raise_exception=True)
 
         repeated = create_food_version(
@@ -224,9 +226,9 @@ class CanonicalIdentityTests(CanonicalIdentityFixtures, TestCase):
             owner=self.user,
             meal=None,
             entry_date=date(2026, 11, 11),
-            name="Adjusted meal",
+            title="Adjusted meal",
             notes="",
-            items=[item],
+            meal_items=[item],
         )
         for user in (
             self.user,

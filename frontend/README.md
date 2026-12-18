@@ -79,7 +79,7 @@ nutrition estimates only for foods still missing. Product-defining terms keep
 partial matches from selecting a different menu item.
 During review, an **Adjust with AI** field can add a forgotten food or apply a
 clear top-level removal or serving correction without discarding current edits.
-New follow-up foods also search the catalog before a shared estimate is created.
+New follow-up foods also search the catalog before a public estimate is created.
 Ambiguous quantities and targets receive a disclosed best-effort assumption at
 lower confidence; failed requests keep the draft and input available for retry.
 Users must review the persisted draft before saving: they can rename the meal,
@@ -103,7 +103,7 @@ not rewrite recipe ingredients or separately added foods. AI hierarchy correctio
 replace the displayed tree with the validated response, keeping ingredient
 identifiers and quantities rather than adding a second copy at meal level.
 The same Map Your Meal editor and full set of nutrition, portion, catalog, and
-nested-component controls are used for AI-reviewed meals, manual mapping, and
+nested ingredient controls are used for AI-reviewed meals, manual mapping, and
 editing existing diary entries. Existing meals save back to the same entry
 rather than creating a duplicate.
 The desktop editor shows the catalog beside the draft. On phones, **Find food**
@@ -113,9 +113,9 @@ sources, or use the plus or check to add or remove it. Portion edits update the
 chart and totals. Each saved meal shows its provenance and confidence.
 Official/verified, catalog-estimate, AI-estimate, and **AI estimate — adjusted
 by you** labels always accompany their sources and confidence rather than
-relying on color alone. Initial AI definitions are reusable shared catalog
-foods; substantive review edits are saved as private versions derived from the
-shared base.
+relying on color alone. AI estimates create public catalog definitions. Edits to consumed nutrition and ingredients stay private on the meal and its ingredient rows.
+
+The [meal client](src/services/meals/mealApiClient.js) uses `/api/food-items/`, `/api/meal-entries/` and `/api/meal-proposals/`. Daily results contain `entry_date`, `meal_entries` and `totals`. Meals use `title` and `meal_items`. Each food has a `name`. The [editor adapters](src/domain/meal-item/adapters.js) read `ingredient_snapshot` from a saved portion and `ingredients` from recipes and drafts, keeping `food_version_id`, `portion_key`, `holistic_provenance` and `nutrient_provenance`. Sources use `publisher` and `retrieved_facts`. Estimate requests use `original_description`. Adjustments use `change_request` and return `change_summary`. [Complete API](../backend/README.md#meal-diary-api)
 
 <a id="-product-intent"></a>
 
@@ -188,7 +188,7 @@ screen so keyboard navigation follows the layout.
 
 Use sentence case and factual `within target`, `above target`, and `below target`
 labels. Source badges combine icon and text; unknown values display `Unavailable`.
-Keep editorial mapping language around Describe → Review components → Save to diary;
+Keep editorial mapping language around Describe → Review ingredients → Save to diary;
 use ordinary language for settings. Compass/route/pin motifs orient and explain
 provenance; decorative coordinates must never imply a user's real location.
 Desktop rails and optional detail inspectors retain list context. Mobile actions

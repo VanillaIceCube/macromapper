@@ -68,7 +68,7 @@ function PortionNumber({
     const raw = input.value;
     if (input.validity.badInput || raw === originalRef.current) return null;
     if (raw === '') {
-      return isQuantity || item.components?.length ? null : { item, field, value: '' };
+      return isQuantity || item.ingredients?.length ? null : { item, field, value: '' };
     }
     const amount = input.valueAsNumber;
     if (
@@ -142,7 +142,7 @@ function MealPortionFields({ food, onEditPortion, onPortionChange, onRemove }) {
   const options = displayedPortionOptions(item);
   const activePortion = selectedPortion(item);
   const cannotScale =
-    Boolean(item.components?.length) && !(mealNutrientTotal(item.components, 'calories') > 0);
+    Boolean(item.ingredients?.length) && !(mealNutrientTotal(item.ingredients, 'calories') > 0);
   return (
     <div
       className={editorStyles.mealPortionLine}
@@ -230,8 +230,8 @@ function MealItemEditorRow({
   ...actions
 }) {
   const { item } = food;
-  const editableGrams = !item.components?.length && parentServings > 0 && servingsValue(item) > 0;
-  const evidence = item.evidence;
+  const editableGrams = !item.ingredients?.length && parentServings > 0 && servingsValue(item) > 0;
+  const evidence = item.nutrient_provenance;
   const combinedConfidence = formatConfidenceScore(evidence?.confidence?.combined);
   return (
     <MealFoodRow
@@ -278,14 +278,14 @@ function MealItemEditorRow({
         </Typography>
         <NutritionSourceDetails
           label={item.name + ' source details'}
-          provenance={draftFoodSourceLabel(item)}
-          provider={item.producer}
+          provenanceLabel={draftFoodSourceLabel(item)}
+          producer={item.producer}
           confidence={item.confidence_score}
           sources={item.sources}
         />
-        {evidence?.status === 'source_backed_ai_components' && (
+        {evidence?.status === 'source_backed_ai_ingredients' && (
           <Typography variant="caption">
-            Official source for parent; components estimated by AI.
+            Official source for parent; ingredients estimated by AI.
           </Typography>
         )}
         {researchLabels[evidence?.research_status] && (

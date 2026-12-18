@@ -8,7 +8,7 @@ from apps.foods.evidence import adjusted_evidence, display_evidence, source_data
 from apps.foods.models import FoodVersionEvidence
 from apps.foods.nutrients import NUTRIENT_METADATA
 from apps.foods.portions import portion_options_for_version
-from apps.foods.serializers import FoodItemReferenceSerializer
+from apps.foods.serializers import FoodItemReferenceSerializer, StrictInputMixin
 
 from .models import MealEntry, MealItem
 from .services import (
@@ -24,13 +24,13 @@ def _actor(context):
 
 
 class MealItemSerializer(serializers.ModelSerializer):
-    evidence = serializers.SerializerMethodField()
+    nutrient_provenance = serializers.SerializerMethodField()
 
-    def get_evidence(self, instance):
+    def get_nutrient_provenance(self, instance):
         evidence = display_evidence(instance.food_version_evidence)
         return adjusted_evidence(evidence) if instance.is_user_modified else evidence
 
-    def get_provenance(self, instance):
+    def get_holistic_provenance(self, instance):
         if instance.is_user_modified:
             return FoodVersionEvidence.Provenance.USER_MODIFIED_ESTIMATE
         return instance.food_version_evidence.holistic_provenance
@@ -41,11 +41,7 @@ class MealItemSerializer(serializers.ModelSerializer):
             return None
         return f"{score:.3f}"
 
-    order = serializers.IntegerField(source="position", read_only=True)
-    selected_portion_key = serializers.CharField(source="portion_key", read_only=True)
-    food_name = serializers.CharField(
-        source="food_version.food_item.name", read_only=True
-    )
+    name = serializers.CharField(source="food_version.food_item.name", read_only=True)
     producer = serializers.CharField(
         source="food_version.food_item.producer", read_only=True
     )
@@ -63,10 +59,10 @@ class MealItemSerializer(serializers.ModelSerializer):
     )
     food_item_id = serializers.IntegerField(source="food_version.food_item_id")
     food_version_id = serializers.IntegerField(read_only=True)
-    provenance = serializers.SerializerMethodField()
+    holistic_provenance = serializers.SerializerMethodField()
     confidence_score = serializers.SerializerMethodField()
     nutrients = serializers.SerializerMethodField()
-    component_snapshot = serializers.ReadOnlyField(source="ingredient_snapshot")
+    ingredient_snapshot = serializers.ReadOnlyField()
     portion_options = serializers.SerializerMethodField()
     origin = serializers.CharField(source="food_version.food_item.origin")
     serving_weight_grams = serializers.DecimalField(
@@ -89,22 +85,22 @@ class MealItemSerializer(serializers.ModelSerializer):
             "id",
             "food_item_id",
             "food_version_id",
-            "food_name",
+            "name",
             "producer",
             "origin",
             "servings",
-            "order",
+            "position",
             "serving_quantity",
             "serving_unit",
             "serving_label",
-            "selected_portion_key",
+            "portion_key",
             "serving_weight_grams",
             "serving_volume_ml",
             "portion_options",
-            "provenance",
-            "evidence",
+            "holistic_provenance",
+            "nutrient_provenance",
             "confidence_score",
-            "component_snapshot",
+            "ingredient_snapshot",
             "nutrients",
             "sources",
         )
@@ -132,19 +128,20 @@ class MealItemSerializer(serializers.ModelSerializer):
 
 
 class MealItemInputSerializer(FoodItemReferenceSerializer):
-    food_version = serializers.IntegerField(required=False, min_value=1)
+    food_version_id = serializers.IntegerField(required=False, min_value=1)
     servings = serializers.DecimalField(
         max_digits=10,
         decimal_places=4,
         min_value=Decimal("0.0001"),
     )
-    order = serializers.IntegerField(min_value=0, max_value=32767)
+    position = serializers.IntegerField(min_value=0, max_value=32767)
+
+    def to_representation(self, instance):
+        return MealItemSerializer(instance, context=self.context).data
 
 
-class MealEntrySerializer(serializers.ModelSerializer):
-    name = serializers.CharField(
-        source="title", max_length=120, allow_blank=True, required=False
-    )
+class MealEntrySerializer(StrictInputMixin, serializers.ModelSerializer):
+    title = serializers.CharField(max_length=120, allow_blank=True, required=False)
     estimate_source = MealEstimateSourceSerializer(
         source="accepted_proposal", read_only=True, allow_null=True
     )
@@ -156,22 +153,18 @@ class MealEntrySerializer(serializers.ModelSerializer):
         allow_null=True,
         default=None,
     )
-    items = MealItemSerializer(many=True, read_only=True, source="meal_items")
-    item_inputs = MealItemInputSerializer(
-        many=True, write_only=True, source="meal_items"
-    )
+    meal_items = MealItemInputSerializer(many=True, required=False)
 
     class Meta:
         model = MealEntry
         fields = (
             "id",
             "entry_date",
-            "name",
+            "title",
             "notes",
             "estimate_source",
             "confidence_score",
-            "items",
-            "item_inputs",
+            "meal_items",
             "created_at",
             "updated_at",
         )
@@ -179,7 +172,7 @@ class MealEntrySerializer(serializers.ModelSerializer):
 
     def to_representation(self, instance):
         # Freshly written meals do not pass through the diary list queryset.
-        if "items" in self.fields:
+        if "meal_items" in self.fields:
             prefetch_related_objects(
                 [instance], Prefetch("meal_items", queryset=diary_items())
             )
