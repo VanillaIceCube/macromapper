@@ -8,7 +8,7 @@ dependencies = [
     "djangorestframework==3.18.3",
     "djangorestframework-simplejwt==5.5.1",
     "python-dotenv==1.2.4",
-    "openai==3.68.0",
+    "openai==3.69.1",
     "pydantic==2.14.4",
     "whitenoise==6.12.0",
     "django-oauth-toolkit==3.4.2",
