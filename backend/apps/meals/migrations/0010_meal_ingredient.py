@@ -35,38 +35,63 @@ def historical_snapshot(parts):
     return parts
 
 
-def matches(row, component, modified):
+def match_evidence(row, component, modified):
+    """Return meal-only differences for a match, or None for a mismatch."""
     from apps.foods.evidence import adjusted_evidence, display_evidence, source_data
 
+    overrides = {}
     version = row.food_version
     if component.get("food_item_id", version.food_item_id) != version.food_item_id:
-        return False
+        return None
     evidence = dict(component.get("evidence") or {})
     if evidence.pop("observation_id", row.pk) != row.pk:
-        return False
+        return None
     recorded = historical_evidence(display_evidence(row))
     if modified:
-        recorded = adjusted_evidence(recorded)
+        # Early adjustments changed the portion but kept the unverified label.
+        if (
+            evidence
+            == recorded
+            == {
+                "status": "legacy_unverified",
+                "research_status": "not_recorded",
+                "nutrients": {},
+            }
+        ):
+            overrides["nutrient_provenance"] = evidence
+        else:
+            recorded = adjusted_evidence(recorded)
     else:
         if (
             component.get("provenance", row.holistic_provenance)
             != row.holistic_provenance
         ):
-            return False
+            return None
         score = component.get("confidence_score", row.confidence_score)
         if score is not None:
             score = Decimal(str(score))
         if score != row.confidence_score:
-            return False
+            return None
     if evidence and evidence != recorded:
-        return False
+        return None
     if "sources" in component:
-        citations = [
-            historical_source(source_data(source)) for source in row.sources.all()
-        ]
-        if component["sources"] != citations:
-            return False
-    return True
+        sources = list(row.sources.all())
+        if len(sources) != len(component["sources"]):
+            return None
+        for source, snapshot in zip(sources, component["sources"], strict=True):
+            saved = {"evidence": {}, **snapshot}
+            citation = historical_source(source_data(source))
+            # Unknown catalog classification cannot verify a shared source.
+            if (
+                source.is_official is None
+                and saved.get("is_official") is True
+                and saved["evidence"] == {}
+            ):
+                overrides.setdefault("official_source_ids", []).append(source.pk)
+                citation["is_official"] = True
+            if saved != citation:
+                return None
+    return overrides
 
 
 def saved_amounts(component):
@@ -122,16 +147,16 @@ def save_ingredients(apps, schema_editor):
                 if version_id in path:
                     raise ValueError("cyclic recipe")
                 modified = component.get("provenance") == "user_modified_estimate"
-                candidates = [
-                    row
-                    for row in observations[version_id]
-                    if matches(row, component, modified)
-                ]
+                candidates = []
+                for row in observations[version_id]:
+                    overrides = match_evidence(row, component, modified)
+                    if overrides is not None:
+                        candidates.append((row, overrides))
                 if len(candidates) != 1:
                     raise ValueError(
                         f"cannot identify unique evidence for version {version_id}"
                     )
-                observation = candidates[0]
+                observation, overrides = candidates[0]
                 food = observation.food_version.food_item
                 if (
                     food.visibility != "public"
@@ -165,6 +190,7 @@ def save_ingredients(apps, schema_editor):
                     selected_portion_key=component.get("selected_portion_key", "base"),
                     servings=servings,
                     is_user_modified=modified,
+                    evidence_overrides=overrides or None,
                 )
                 # The calculation reads the evidence under its name from 0013.
                 row.food_version_evidence = observation
@@ -265,6 +291,7 @@ class Migration(migrations.Migration):
                     models.BooleanField(default=False, editable=False),
                 ),
                 ("nutrient_overrides", models.JSONField(blank=True, default=dict)),
+                ("evidence_overrides", models.JSONField(null=True, editable=False)),
                 (
                     "ingredient",
                     models.ForeignKey(

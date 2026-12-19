@@ -150,6 +150,120 @@ class MealItemMigrationTests(TransactionTestCase):
         self.assertEqual(restored.serving_label, "Half pizza")
         self.assertEqual(restored.calories, 540)
 
+    def test_existing_ingredient_table_gets_the_evidence_column(self):
+        latest = MigrationExecutor(connection).loader.graph.leaf_nodes()
+        self.addCleanup(self.migrate, latest)
+        old = self.migrate([("meals", "0016_day_completion")])
+        ingredient = old.get_model("meals", "MealIngredient")
+        # Reproduce the table created by the first release of 0010.
+        with connection.schema_editor() as editor:
+            editor.remove_field(
+                ingredient, ingredient._meta.get_field("evidence_overrides")
+            )
+        upgraded = self.migrate(latest).get_model("meals", "MealIngredient")
+        self.assertFalse(
+            upgraded.objects.filter(evidence_overrides__isnull=False).exists()
+        )
+
+    def test_legacy_citations_and_adjustments_stay_with_the_ingredient(self):
+        before = [
+            ("meals", "0009_meal_item_position"),
+            ("foods", "0015_nutrition_source_and_recipe"),
+        ]
+        latest = MigrationExecutor(connection).loader.graph.leaf_nodes()
+        self.addCleanup(self.migrate, latest)
+        old = self.migrate(before)
+        owner = old.get_model("authentication", "User").objects.create(
+            username="legacy", email="legacy@example.test"
+        )
+        meal = old.get_model("meals", "MealEntry").objects.create(
+            owner=owner, entry_date="2026-12-01", name="Soup"
+        )
+        legacy = {
+            "status": "legacy_unverified",
+            "research_status": "not_recorded",
+            "nutrients": {},
+        }
+
+        def create_evidence(name):
+            food = old.get_model("foods", "FoodItem").objects.create(
+                name=name, visibility="public"
+            )
+            version = old.get_model("foods", "FoodItemVersion").objects.create(
+                food_item=food,
+                version_number=1,
+                serving_quantity=1,
+                serving_unit="item",
+                calories=50,
+            )
+            return old.get_model("foods", "FoodVersionEvidence").objects.create(
+                food_version=version,
+                signature="a" * 64,
+                holistic_provenance="ai_estimate",
+                nutrient_provenance=legacy,
+                is_original=True,
+                is_current=True,
+            )
+
+        soup = create_evidence("Soup")
+        stock = create_evidence("Stock")
+        source = old.get_model("foods", "NutritionSource").objects.create(
+            food_version_evidence=stock,
+            url="https://example.test/stock",
+            title="Stock",
+            publisher="Example",
+            is_official=None,
+            retrieved_facts={},
+        )
+        citation = {
+            "title": source.title,
+            "url": source.url,
+            "provider": source.publisher,
+            "accessed_on": None,
+            "is_official": True,
+        }
+        part = {"food_version_id": stock.food_version_id, "servings": "0.5"}
+        item = old.get_model("meals", "MealItem").objects.create(
+            meal_entry=meal,
+            recorded_evidence=soup,
+            servings=1,
+            component_snapshot=[
+                {**part, "sources": [citation]},
+                {**part, "sources": [{**citation, "is_official": False}]},
+                {**part, "provenance": "user_modified_estimate", "evidence": legacy},
+            ],
+        )
+        # Only an unknown classification and empty facts permit the old format.
+        for official, facts in [(False, {}), (None, {"retrieved": True})]:
+            with self.subTest(official=official, facts=facts):
+                source.is_official, source.retrieved_facts = official, facts
+                source.save()
+                with self.assertRaisesMessage(
+                    ValueError, "cannot identify unique evidence"
+                ):
+                    self.migrate([("meals", "0010_meal_ingredient"), before[1]])
+        source.is_official, source.retrieved_facts = None, {}
+        source.save()
+        self.migrate(latest)
+        from apps.foods.models import NutritionSource
+        from apps.meals.models import MealItem
+
+        first, second, modified = MealItem.objects.get(pk=item.pk).ingredient_snapshot
+        self.assertTrue(first["sources"][0]["is_official"])
+        self.assertFalse(second["sources"][0]["is_official"])
+        self.assertIsNone(NutritionSource.objects.get(pk=source.pk).is_official)
+        self.assertEqual(modified["holistic_provenance"], "user_modified_estimate")
+        self.assertEqual(modified["nutrient_provenance"], legacy)
+        self.assertIsNone(modified["confidence_score"])
+        restored = (
+            self.migrate(before).get_model("meals", "MealItem").objects.get(pk=item.pk)
+        )
+        self.assertTrue(restored.component_snapshot[0]["sources"][0]["is_official"])
+        self.assertEqual(
+            restored.component_snapshot[2]["evidence"]["status"], "legacy_unverified"
+        )
+        self.migrate(latest)
+
     def test_pinned_ingredients_and_adjustments_round_trip_or_fail_closed(self):
         before = [
             ("meals", "0009_meal_item_position"),
