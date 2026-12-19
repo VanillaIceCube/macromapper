@@ -71,10 +71,8 @@ const draftSourceLabels = {
 export const draftFoodSourceLabel = (item) =>
   evidenceLabel(item) ?? draftSourceLabels[item.source_kind] ?? foodEvidenceLabel(item);
 
-export function mealProvenanceLabel(estimateSource) {
-  if (estimateSource === undefined) return 'Not recorded';
-  if (estimateSource === null) return 'Direct entry';
-  if (estimateSource.estimation_method === 'ai') return draftSourceLabels.internal_ai_estimate;
-  if (estimateSource.estimation_method === 'catalog') return draftSourceLabels.catalog_estimate;
+export function proposalProvenanceLabel(method) {
+  if (method === 'ai') return draftSourceLabels.internal_ai_estimate;
+  if (method === 'catalog') return draftSourceLabels.catalog_estimate;
   return 'Meal estimate';
 }

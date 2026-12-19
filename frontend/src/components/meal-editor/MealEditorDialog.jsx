@@ -52,7 +52,7 @@ import MealItemEditorList from './MealItemEditorList';
 import MacroBalance from '../nutrition/MacroBalance';
 import NutrientFooter from '../nutrition/NutrientFooter';
 import NutritionSourceDetails from '../nutrition/NutritionSourceDetails';
-import { mealProvenanceLabel } from '../nutrition/nutritionPresentation';
+import { proposalProvenanceLabel } from '../nutrition/nutritionPresentation';
 import FoodCatalogPicker from './FoodCatalogPicker';
 import { mealNutrientValues, NUTRIENT_FIELDS } from '../../domain/nutrition';
 import { formatWholeNutritionAmount } from '../../utils/nutritionFormatting';
@@ -349,11 +349,13 @@ export default function MealEditorDialog({
         if (updatedProposal.category) setCategory(updatedProposal.category);
         setDraftItems(updatedProposal.meal_items.map(proposalItemToMealItem));
         setLastRemoval(null);
-        setProposalContext({
-          estimation_provider: updatedProposal.estimation_provider,
-          estimation_method: updatedProposal.estimation_method,
-          confidence_score: updatedProposal.confidence_score,
-        });
+        if (!meal) {
+          setProposalContext({
+            estimation_provider: updatedProposal.estimation_provider,
+            estimation_method: updatedProposal.estimation_method,
+            confidence_score: updatedProposal.confidence_score,
+          });
+        }
         setAdjustment('');
         setAdjustmentFeedback({ severity: 'success', message: result.change_summary });
       } else {
@@ -458,7 +460,6 @@ export default function MealEditorDialog({
       : 'Map Your Meal';
   const HeaderIcon =
     isEstimateStep || proposalContext ? AutoAwesomeIcon : RestaurantMenuOutlinedIcon;
-  const estimate = proposalContext ?? meal?.estimate_source;
   const busy = estimating || saving || adjustmentBusy || foodMode === 'saving';
   const reviewing = narrow && pane === 'catalog' && !isEstimateStep;
   const foodCount = `${items.length} ${items.length === 1 ? 'food' : 'foods'}`;
@@ -609,14 +610,12 @@ export default function MealEditorDialog({
                       These foods will join the day's Snacks entry.
                     </Typography>
                   )}
-                  {(meal || proposalContext) && (
+                  {proposalContext && (
                     <NutritionSourceDetails
-                      label="Meal source details"
-                      provenanceLabel={mealProvenanceLabel(estimate)}
-                      estimationProvider={estimate?.estimation_provider}
-                      confidence={
-                        proposalContext ? proposalContext.confidence_score : meal.confidence_score
-                      }
+                      label="Estimate source details"
+                      provenanceLabel={proposalProvenanceLabel(proposalContext.estimation_method)}
+                      estimationProvider={proposalContext.estimation_provider}
+                      confidence={proposalContext.confidence_score}
                     />
                   )}
                 </section>

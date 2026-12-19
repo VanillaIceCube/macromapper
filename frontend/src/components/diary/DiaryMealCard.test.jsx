@@ -7,7 +7,6 @@ const meal = {
   id: 9,
   title: 'Morning oats',
   notes: 'Estimated from: breakfast at home',
-  confidence_score: null,
   meal_items: [
     {
       id: 4,

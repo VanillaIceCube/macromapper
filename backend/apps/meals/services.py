@@ -293,7 +293,6 @@ def meals_for(actor, query=None):
             )
         )
         .select_related("owner")
-        .prefetch_related("accepted_proposals")
     )
     if unsupported := query.keys() - {"entry_date", "format"}:
         raise APIValidationError({key: "Unsupported filter." for key in unsupported})

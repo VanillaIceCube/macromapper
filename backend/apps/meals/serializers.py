@@ -3,7 +3,6 @@ from decimal import Decimal
 from django.db.models import Prefetch, prefetch_related_objects
 from rest_framework import serializers
 
-from apps.estimates.serializers import MealEstimateSourceSerializer
 from apps.foods.evidence import adjusted_evidence, display_evidence, source_data
 from apps.foods.models import FoodVersionEvidence
 from apps.foods.nutrients import NUTRIENT_METADATA
@@ -142,17 +141,6 @@ class MealItemInputSerializer(FoodItemReferenceSerializer):
 
 class MealEntrySerializer(StrictInputMixin, serializers.ModelSerializer):
     title = serializers.CharField(max_length=120, allow_blank=True, required=False)
-    estimate_source = MealEstimateSourceSerializer(
-        source="single_estimate", read_only=True, allow_null=True
-    )
-    confidence_score = serializers.DecimalField(
-        source="single_estimate.confidence_score",
-        max_digits=4,
-        decimal_places=3,
-        read_only=True,
-        allow_null=True,
-        default=None,
-    )
     meal_items = MealItemInputSerializer(
         many=True, required=False, max_length=MAX_MEAL_ITEMS
     )
@@ -165,8 +153,6 @@ class MealEntrySerializer(StrictInputMixin, serializers.ModelSerializer):
             "category",
             "title",
             "notes",
-            "estimate_source",
-            "confidence_score",
             "meal_items",
             "created_at",
             "updated_at",

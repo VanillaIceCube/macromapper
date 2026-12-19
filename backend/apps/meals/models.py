@@ -5,7 +5,6 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import F, Q
-from django.utils.functional import cached_property
 
 from apps.foods.nutrients import NUTRIENT_FIELDS, nutrient_amount
 
@@ -52,11 +51,6 @@ class MealEntry(models.Model):
         ]
         indexes = [models.Index(fields=["owner", "entry_date"])]
         verbose_name_plural = "meal entries"
-
-    @cached_property
-    def single_estimate(self):
-        proposals = list(self.accepted_proposals.all()[:2])
-        return proposals[0] if len(proposals) == 1 else None
 
     def __str__(self):
         return f"{self.entry_date}: {self.title}"

@@ -480,13 +480,6 @@ class MealProposalRevisionSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class MealEstimateSourceSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = MealProposal
-        fields = ("estimation_method", "estimation_provider")
-        read_only_fields = fields
-
-
 class MealProposalSerializer(StrictInputMixin, serializers.ModelSerializer):
     estimate_fields = frozenset({"original_description", "entry_date"})
     review_fields = frozenset(

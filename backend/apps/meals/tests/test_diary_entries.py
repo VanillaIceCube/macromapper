@@ -204,8 +204,8 @@ class DiaryEntryTests(MealEntryFixtures, APITestCase):
         response = self.create_meal()
 
         self.assertEqual(response.data["title"], "Breakfast")
-        self.assertIsNone(response.data["estimate_source"])
-        self.assertIsNone(response.data["confidence_score"])
+        self.assertNotIn("estimate_source", response.data)
+        self.assertNotIn("confidence_score", response.data)
         self.assertEqual(len(response.data["meal_items"]), 2)
         apple = response.data["meal_items"][0]
         self.assertEqual(apple["name"], "Apple")
@@ -300,8 +300,7 @@ class DiaryEntryTests(MealEntryFixtures, APITestCase):
                 {"food_item_id": self.toast.pk, "servings": "2", "position": 2},
             ]
         )
-        # Accepted proposals are fetched once for the whole diary.
-        with self.assertNumQueries(5):
+        with self.assertNumQueries(4):
             meals = MealEntrySerializer(meals_for(self.owner), many=True).data
         self.assertEqual([item["position"] for item in meals[1]["meal_items"]], [2, 5])
         self.assertEqual(meals[1]["meal_items"][0]["producer"], "Example Bakery")

@@ -228,7 +228,6 @@ const meal = {
   entry_date: '2026-08-16',
   title: 'Breakfast',
   notes: 'Early meal',
-  confidence_score: '0.800',
   meal_items: [
     {
       id: 21,
@@ -333,7 +332,7 @@ describe('DiaryPage', () => {
     expect(within(sugar).getByText('Unavailable')).toBeInTheDocument();
     expect(cholesterol).toHaveTextContent('12 mg');
     expect(within(dailySummary).queryByRole('group', { name: /daily total/i })).toBeNull();
-    expect(screen.getByText('80% Confidence')).toBeInTheDocument();
+    expect(screen.queryByText(/% Confidence$/)).not.toBeInTheDocument();
     expect(screen.getByText('Apple')).toBeInTheDocument();
     expect(screen.getByLabelText('Apple calories')).toHaveTextContent('95 kcal');
 
@@ -408,6 +407,7 @@ describe('DiaryPage', () => {
     const editor = within(await screen.findByRole('dialog', { name: 'Edit snacks' }));
     expect(editor.getByLabelText('Calories for Apple')).toBeVisible();
     expect(editor.getByLabelText('Calories for Pear')).toBeVisible();
+    expect(editor.queryByLabelText(/^(Meal|Estimate) source details$/)).toBeNull();
   });
 
   test('moves an existing snack to meals and hides the snacks section after the last snack moves', async () => {
@@ -1478,6 +1478,10 @@ describe('DiaryPage', () => {
     const dialog = await screen.findByRole('dialog', { name: /Map Your Meal/ });
     expect(screen.getAllByRole('dialog')).toHaveLength(1);
     expect(await within(dialog).findByLabelText('Calories for Carne Asada Taco')).toBeVisible();
+    const source = within(within(dialog).getByLabelText('Estimate source details'));
+    expect(source.getByText('Internal AI Estimate')).toBeVisible();
+    expect(source.getByText('OpenAI')).toBeVisible();
+    expect(source.getByText('84%')).toBeVisible();
     expect(within(dialog).getByRole('button', { name: 'Adjust with AI' })).toBeVisible();
     await user.click(within(dialog).getByRole('button', { name: 'Details for Carne Asada Taco' }));
     expect(
@@ -1882,7 +1886,6 @@ describe('DiaryPage', () => {
     const user = userEvent.setup();
     const saved = {
       ...meal,
-      estimate_source: { estimation_method: 'catalog', estimation_provider: 'MacroMapper catalog' },
       meal_items: [
         {
           ...meal.meal_items[0],
@@ -1925,10 +1928,7 @@ describe('DiaryPage', () => {
 
     await chooseMealAction(user, 'Breakfast', 'Edit meal');
     const dialog = await screen.findByRole('dialog', { name: /Edit meal/ });
-    const source = within(within(dialog).getByLabelText('Meal source details'));
-    expect(source.getByText('Catalog Estimate')).toBeVisible();
-    expect(source.getByText('MacroMapper catalog')).toBeVisible();
-    expect(source.getByText('80%')).toBeVisible();
+    expect(within(dialog).queryByLabelText(/^(Meal|Estimate) source details$/)).toBeNull();
     await user.click(
       within(dialog).getByRole('button', { name: 'Show macro breakdown for Apple' }),
     );
@@ -1949,9 +1949,7 @@ describe('DiaryPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Apply adjustment' }));
 
     expect(await within(dialog).findByLabelText('Calories for Carne Asada Taco')).toBeVisible();
-    expect(source.getByText('Internal AI Estimate')).toBeVisible();
-    expect(source.getByText('OpenAI')).toBeVisible();
-    expect(source.getByText('84%')).toBeVisible();
+    expect(within(dialog).queryByLabelText(/^(Meal|Estimate) source details$/)).toBeNull();
     expect(adjustMeal).toHaveBeenCalledWith(
       11,
       expect.objectContaining({

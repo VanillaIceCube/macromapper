@@ -23,7 +23,6 @@ import {
 } from '../../domain/meal-item';
 import { percentageOf, savedItemContributions } from '../../domain/nutrition';
 import {
-  formatConfidenceScore,
   formatNutritionAmount as formatAmount,
   formatNutritionShare,
   formatWholeNutritionAmount as formatWholeAmount,
@@ -157,7 +156,6 @@ export default function DiaryMealCard({
       ? 'Calories unavailable'
       : `${formatWholeAmount(nutrients.calories)} kcal`;
   const dailyShare = percentageOf(nutrients.calories, dailyCalories);
-  const mealConfidence = formatConfidenceScore(meal.confidence_score);
   const nutritionSummary = (
     <>
       <MacroBalance values={nutrients} hideTitle={compact} label={`${meal.title} Macro Balance`} />
@@ -296,16 +294,6 @@ export default function DiaryMealCard({
                 sx={{
                   bgcolor: 'var(--atlas-persimmon-soft)',
                   color: 'var(--atlas-persimmon-dark)',
-                }}
-              />
-            )}
-            {mealConfidence && (
-              <Chip
-                size="small"
-                label={`${mealConfidence} Confidence`}
-                sx={{
-                  bgcolor: 'var(--atlas-forest-soft)',
-                  color: 'var(--atlas-forest-dark)',
                 }}
               />
             )}

@@ -118,8 +118,8 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
         entry = MealEntry.objects.get(owner=self.user)
         self.assertEqual(entry.meal_items.count(), 2)
         self.assertEqual(entry.accepted_proposals.count(), 2)
-        self.assertIsNone(accepted.data["estimate_source"])
-        self.assertIsNone(accepted.data["confidence_score"])
+        self.assertNotIn("estimate_source", accepted.data)
+        self.assertNotIn("confidence_score", accepted.data)
         self.assertEqual(self.client.post(f"{detail}accept/").status_code, 400)
         self.assertEqual(entry.meal_items.count(), 2)
 
@@ -257,11 +257,9 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
 
         self.assertEqual(accepted.status_code, 201)
         proposal = MealProposal.objects.get(pk=proposal_id)
-        self.assertEqual(accepted.data["confidence_score"], "0.800")
-        self.assertEqual(
-            accepted.data["estimate_source"],
-            {"estimation_method": "ai", "estimation_provider": "OpenAI"},
-        )
+        self.assertNotIn("estimate_source", accepted.data)
+        self.assertNotIn("confidence_score", accepted.data)
+        self.assertEqual(proposal.confidence_score, Decimal("0.800"))
         self.assertEqual(proposal.estimation_method, MealProposal.EstimationMethod.AI)
         self.assertEqual(proposal.estimation_provider, "OpenAI")
         self.assertEqual(proposal.estimation_model, "gpt-test")

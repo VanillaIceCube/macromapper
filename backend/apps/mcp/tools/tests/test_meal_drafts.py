@@ -37,6 +37,11 @@ class MCPMealDraftTests(MealToolFixtures, TestCase):
         self.assertEqual(snack["category"], "snack")
         read = queries.get_meal(self.raw, snack["id"])["data"]
         self.assertEqual(read["category"], "snack")
+        for entry in (snack, read):
+            self.assertNotIn("estimate_source", entry)
+            self.assertNotIn("confidence_score", entry)
+            self.assertIn("holistic_provenance", entry["meal_items"][0])
+            self.assertIn("confidence_score", entry["meal_items"][0])
         moved = self.execute(
             self.request("meal.update", snack["id"], {"category": "meal"})
         )

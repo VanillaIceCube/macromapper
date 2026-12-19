@@ -163,7 +163,7 @@ Send the original `updated_at` as `expected_updated_at` when updating a draft. W
 
 If the title is omitted or blank on REST creation, snacks default to `Snacks`. Meals get a title such as `Meal-00`. Numbering starts at the owner's meal count for that date and skips titles in use. Saving an entry never calls AI to generate its title.
 
-Each saved item includes consumed nutrient amounts and its `ingredient_snapshot`. The read-only `estimate_source` exposes `estimation_method` and `estimation_provider` when exactly one proposal links to the entry. With multiple accepted proposals, the entry-level source and confidence are null. Each proposal keeps its own history and each food retains its recorded evidence.
+Each saved item includes consumed nutrient amounts and its `ingredient_snapshot`. Saved meals and Snacks report provenance and confidence on individual foods only. Accepted proposals retain their estimation method, provider, confidence and revision history.
 
 <a id="-meal-proposal-api"></a>
 

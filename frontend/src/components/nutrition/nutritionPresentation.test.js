@@ -1,9 +1,18 @@
 import {
   draftFoodSourceLabel,
+  proposalProvenanceLabel,
   foodEvidenceLabel,
   macroCalorieSegments,
   NUTRIENT_FIELDS,
 } from './nutritionPresentation';
+
+test.each([
+  ['ai', 'Internal AI Estimate'],
+  ['catalog', 'Catalog Estimate'],
+  [undefined, 'Meal estimate'],
+])('labels the %s proposal during review', (method, label) => {
+  expect(proposalProvenanceLabel(method)).toBe(label);
+});
 
 describe('nutrition presentation', () => {
   test('retains nutrient labels and semantic colors on calculated macro segments', () => {
