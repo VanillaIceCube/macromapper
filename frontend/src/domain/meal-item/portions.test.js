@@ -11,7 +11,7 @@ import {
 const measuredItem = {
   servings: '2.5',
   serving_unit: 'g',
-  selected_portion_key: 'base',
+  portion_key: 'base',
   portion_options: [
     { key: 'base', label: 'one serving', serving_multiplier: '1' },
     { key: 'g', label: 'Grams', serving_multiplier: '0.01' },
@@ -21,7 +21,7 @@ const measuredItem = {
 describe('meal item portions', () => {
   test('supplies safe fallbacks for absent portion data', () => {
     expect(portionOptions(null)).toEqual([
-      { key: 'base', label: '— serving', unit_label: 'serving', serving_multiplier: '1' },
+      { key: 'base', label: '- serving', unit_label: 'serving', serving_multiplier: '1' },
     ]);
     expect(selectedPortion(undefined).key).toBe('base');
     expect(nativeMeasurementPortion(null)).toBeNull();

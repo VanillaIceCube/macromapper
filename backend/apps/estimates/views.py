@@ -10,6 +10,7 @@ from apps.meals.serializers import MealEntrySerializer
 from .provider import EstimationProviderError, get_estimation_provider
 from .serializers import (
     MapYourMealAdjustmentSerializer,
+    MealProposalAcceptanceSerializer,
     MealProposalFollowUpSerializer,
     MealProposalOutcomeSerializer,
     MealProposalSerializer,
@@ -36,6 +37,8 @@ class MealProposalViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
     def get_queryset(self):
+        if unknown := self.request.query_params.keys() - {"format"}:
+            raise ValidationError({key: "Unsupported filter." for key in unknown})
         return proposals_for(self.request.user)
 
     def create(self, request, *args, **kwargs):
@@ -67,8 +70,12 @@ class MealProposalViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"])
     def accept(self, request, pk=None):
         proposal = self.get_object()
+        serializer = MealProposalAcceptanceSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
         try:
-            meal = accept_reviewed_proposal(request.user, proposal)
+            meal = accept_reviewed_proposal(
+                request.user, proposal, **serializer.validated_data
+            )
         except DjangoValidationError as error:
             raise ValidationError(error.messages) from error
         return Response(

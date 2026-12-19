@@ -20,7 +20,7 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from apps.estimates.models import AIBudget, MealProposal
-from apps.estimates.services import _catalog_food, create_proposal
+from apps.estimates.services import _catalog_food, create_proposal, start_proposal
 from apps.estimates.spending import SpendingLimit
 from apps.estimates.tests.helpers import ai_estimate
 from apps.foods.models import FoodItem
@@ -37,10 +37,13 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
     @override_settings(OPENAI_API_KEY="test")
     def test_paused_individual_limit_stops_mcp_before_inference(self):
         AIBudget.objects.get_or_create(user=None)
-        AIBudget.objects.create(user=self.user, monthly_usd=0)
+        AIBudget.objects.create(user=self.user, monthly_limit_usd=0)
         request = self.request(
             "proposal.estimate",
-            payload={"description": "unfamiliar recipe", "entry_date": "2026-10-30"},
+            payload={
+                "original_description": "unfamiliar recipe",
+                "entry_date": "2026-10-30",
+            },
         )
         with patch("apps.estimates.provider.OpenAI") as sdk:
             with self.assertRaisesRegex(SpendingLimit, "paused for your account"):
@@ -50,12 +53,12 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
 
     def test_oversized_paid_estimate_returns_receipt_for_committed_proposal(self):
         estimate = deepcopy(ai_estimate())
-        estimate["items"] = []
+        estimate["meal_items"] = []
         for index in range(20):
-            item = deepcopy(ai_estimate()["items"][0])
+            item = deepcopy(ai_estimate()["meal_items"][0])
             item.update(key=f"ai-{index}", name=f"Different restaurant food {index}")
-            item["components"][0]["key"] = f"ai-{index}.0"
-            estimate["items"].append(item)
+            item["ingredients"][0]["key"] = f"ai-{index}.0"
+            estimate["meal_items"].append(item)
         provider = self.provider()
         provider.estimate.side_effect = None
         provider.estimate.return_value = estimate
@@ -66,7 +69,7 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
                 self.request(
                     "proposal.estimate",
                     payload={
-                        "description": "A varied unknown buffet",
+                        "original_description": "A varied unknown buffet",
                         "entry_date": "2026-10-30",
                     },
                 )
@@ -75,8 +78,11 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
         self.assertTrue(result["result"]["truncated"])
         receipt = result["result"]["data"]
         proposal = MealProposal.objects.get(pk=receipt["proposal_id"])
+        self.assertEqual(
+            proposal.meal_items[0]["holistic_provenance"], "internal_ai_estimate"
+        )
         self.assertTrue(receipt["proposal_retained"])
-        self.assertEqual(receipt["item_count"], len(proposal.items))
+        self.assertEqual(receipt["item_count"], len(proposal.meal_items))
         self.assertFalse(receipt["diary_mutated"])
         self.assertLess(len(json.dumps(receipt).encode()), 65536)
         self.assertFalse(MealEntry.objects.exists())
@@ -90,55 +96,55 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
         while True:
             self.assertFalse(detail["truncated"])
             self.assertNotIn("revisions", detail["data"])
-            reviewed.extend(detail["data"]["items"])
+            reviewed.extend(detail["data"]["meal_items"])
             self.assertLess(len(json.dumps(detail).encode()), 65536)
             if not detail["has_more"]:
                 break
             detail = queries.get_proposal(
                 self.raw, proposal.pk, 20, detail["next_offset"]
             )
-        self.assertEqual(reviewed, proposal.items)
+        self.assertEqual(reviewed, proposal.meal_items)
         self.assertEqual(provider.estimate.call_count, 1)
         with self.assertRaises(Http404):
             queries.get_proposal(self.raw, proposal.pk + 1000)
         for limit, offset in [(True, 0), (1, -1), (21, 0), (1, True)]:
             with self.assertRaises(ValidationError):
                 queries.get_proposal(self.raw, proposal.pk, limit, offset)
-        # A single large component tree must produce an honest summary, not
+        # A single large ingredient tree must produce an honest summary, not
         # partial editable items or a new opaque failure.
-        item = deepcopy(proposal.items[0])
-        child = deepcopy(item["components"][0])
-        child["components"] = [deepcopy(child) for _ in range(20)]
-        item["components"] = [deepcopy(child) for _ in range(20)]
-        proposal.items = [item]
-        proposal.save(update_fields=["items"])
+        item = deepcopy(proposal.meal_items[0])
+        child = deepcopy(item["ingredients"][0])
+        child["ingredients"] = [deepcopy(child) for _ in range(20)]
+        item["ingredients"] = [deepcopy(child) for _ in range(20)]
+        proposal.current_revision.meal_items = [item]
+        proposal.current_revision.save(update_fields=["meal_items"])
         oversized = queries.get_proposal(self.raw, proposal.pk, 1, 0)
         self.assertTrue(oversized["truncated"])
         self.assertEqual(oversized["data"]["id"], proposal.pk)
-        self.assertNotIn("items", oversized["data"])
+        self.assertNotIn("meal_items", oversized["data"])
         self.assertIn("MacroMapper", oversized["data"]["detail"])
         for partial_item in [
             deepcopy(reviewed[0])
             | {
-                "components": [
-                    deepcopy(reviewed[0]["components"][0]) for _ in range(21)
+                "ingredients": [
+                    deepcopy(reviewed[0]["ingredients"][0]) for _ in range(21)
                 ]
             },
-            deepcopy(proposal.items[0]) | {"name": "x" * 2001, "components": []},
+            deepcopy(proposal.meal_items[0]) | {"name": "x" * 2001, "ingredients": []},
         ]:
-            proposal.items = [partial_item]
-            proposal.save(update_fields=["items"])
+            proposal.current_revision.meal_items = [partial_item]
+            proposal.current_revision.save(update_fields=["meal_items"])
             partial = queries.get_proposal(self.raw, proposal.pk)
             self.assertTrue(partial["truncated"])
-            self.assertNotIn("items", partial["data"])
+            self.assertNotIn("meal_items", partial["data"])
             self.assertIn("review/edit/accept", partial["data"]["detail"])
-        other_proposal = MealProposal.objects.create(
+        other_proposal = start_proposal(
             owner=self.other,
-            description="Other private meal",
+            original_description="Other private meal",
             entry_date=date(2026, 10, 31),
-            name="Private",
-            generator="catalog",
-            items=[],
+            title="Private",
+            estimation_method="catalog",
+            meal_items=[],
         )
         with self.assertRaises(Http404):
             queries.get_proposal(self.raw, other_proposal.pk)
@@ -146,16 +152,16 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
 
     def test_paid_estimate_review_portion_accept_and_replay_log_exactly_once(self):
         estimate = deepcopy(ai_estimate())
-        dessert = deepcopy(estimate["items"][0])
-        dessert.update(key="dessert", name="Full dessert", components=[])
-        estimate["items"].append(dessert)
+        dessert = deepcopy(estimate["meal_items"][0])
+        dessert.update(key="dessert", name="Full dessert", ingredients=[])
+        estimate["meal_items"].append(dessert)
         provider = self.provider()
         provider.estimate.side_effect = None
         provider.estimate.return_value = estimate
         pending = self.request(
             "proposal.estimate",
             payload={
-                "description": "Unknown recipe plus dessert",
+                "original_description": "Unknown recipe plus dessert",
                 "entry_date": "2026-10-31",
             },
         )
@@ -171,13 +177,13 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
         self.assertFalse(
             queries.list_records(self.raw, "proposals", {}, 10, 0)["has_more"]
         )
-        review["items"][0]["servings"] = "0.7"
-        review["items"][1]["servings"] = "1"
+        review["meal_items"][0]["servings"] = "0.7"
+        review["meal_items"][1]["servings"] = "1"
         self.execute(
             self.request(
                 "proposal.update",
                 proposal_id,
-                {"name": "Reviewed breakfast", "items": review["items"]},
+                {"title": "Reviewed breakfast", "meal_items": review["meal_items"]},
             )
         )
         acceptance = self.request("proposal.accept", proposal_id, {})
@@ -186,11 +192,11 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
         meal = MealEntry.objects.get(pk=saved["result"]["data"]["id"])
         self.assertEqual(MealEntry.objects.count(), 1)
         self.assertEqual(
-            [str(item.servings) for item in meal.items.order_by("order")],
+            [str(item.servings) for item in meal.meal_items.all()],
             ["0.7000", "1.0000"],
         )
         self.assertEqual(
-            MealProposal.objects.get(pk=proposal_id).accepted_meal_id, meal.pk
+            MealProposal.objects.get(pk=proposal_id).meal_entry_id, meal.pk
         )
         self.assertEqual(provider.estimate.call_count, 1)
 
@@ -202,10 +208,10 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
             meal.pk,
             {
                 "entry_date": "2026-10-30",
-                "name": "Adjusted",
+                "title": "Adjusted",
                 "notes": "",
-                "items": [_catalog_food(self.food.current_version)],
-                "adjustment": "Smaller",
+                "meal_items": [_catalog_food(self.food.current_version)],
+                "change_request": "Smaller",
             },
         )
         # Valid existing proposal data can become large through revision snapshots.
@@ -217,12 +223,15 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
         def large_representation(serializer, instance):
             output = original(serializer, instance)
             output["revisions"] = [
-                {"items": [{"notes": "x" * 2000} for _ in range(20)]} for _ in range(20)
+                {"meal_items": [{"notes": "x" * 2000} for _ in range(20)]}
+                for _ in range(20)
             ]
             return output
 
         provider = Mock(
-            follow_up=Mock(return_value={"applied": False, "message": "No change"})
+            follow_up=Mock(
+                return_value={"applied": False, "change_summary": "No change"}
+            )
         )
         with (
             patch(
@@ -235,16 +244,16 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
             result = self.execute(pending)
         self.assertTrue(result["result"]["truncated"])
         receipt = result["result"]["data"]
-        self.assertEqual(receipt["source_meal_id"], meal.pk)
+        self.assertEqual(receipt["source_meal_entry_id"], meal.pk)
         self.assertEqual(receipt["effect"], "temporary_adjustment_only")
         self.assertIsNone(receipt["proposal_id"])
         self.assertIsInstance(receipt["temporary_proposal_id"], int)
         self.assertFalse(receipt["proposal_retained"])
         self.assertFalse(receipt["diary_mutated"])
-        self.assertEqual(receipt["items"][0]["name"], self.food.name)
+        self.assertEqual(receipt["meal_items"][0]["name"], self.food.name)
         self.assertFalse(MealProposal.objects.exists())
         meal.refresh_from_db()
-        self.assertEqual(meal.name, "Lunch")
+        self.assertEqual(meal.title, "Lunch")
 
     def test_paid_wait_does_not_block_other_users_or_auth_and_cancellation_holds_slot(
         self,
@@ -267,7 +276,7 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
         pending = self.request(
             "proposal.estimate",
             payload={
-                "description": "An unknown restaurant dish",
+                "original_description": "An unknown restaurant dish",
                 "entry_date": "2026-10-30",
             },
         )
@@ -370,15 +379,17 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
             with self.assertRaises(PermissionDenied):
                 create_proposal(
                     owner=self.user,
-                    description="Apple",
+                    original_description="Apple",
                     entry_date=date.today(),
                     before_apply=denied,
                 )
             self.assertFalse(MealProposal.objects.exists())
             proposal = create_proposal(
-                owner=self.user, description="Apple", entry_date=date.today()
+                owner=self.user, original_description="Apple", entry_date=date.today()
             )
-            self.assertEqual(proposal.generator, MealProposal.Generator.CATALOG)
+            self.assertEqual(
+                proposal.estimation_method, MealProposal.EstimationMethod.CATALOG
+            )
 
     def provider(self, callback=None):
         provider = Mock()
@@ -398,7 +409,7 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
 
     def test_paid_estimate_executes_once_and_default_rest_still_works(self):
         payload = {
-            "description": "A completely unknown restaurant dish",
+            "original_description": "A completely unknown restaurant dish",
             "entry_date": "2026-10-30",
         }
         provider = self.provider()
@@ -414,7 +425,7 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
             # Existing caller omits the new optional hook and retains its behavior.
             create_proposal(
                 owner=self.user,
-                description="Another unknown dish",
+                original_description="Another unknown dish",
                 entry_date=date.today(),
             )
             self.assertEqual(MealProposal.objects.filter(owner=self.user).count(), 2)
@@ -441,7 +452,7 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
                 pending = self.request(
                     "proposal.estimate",
                     payload={
-                        "description": "An unknown dish",
+                        "original_description": "An unknown dish",
                         "entry_date": "2026-10-30",
                     },
                 )
@@ -492,10 +503,10 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
         meal = self.make_meal()
         payload = {
             "entry_date": "2026-10-30",
-            "name": "Adjusted",
+            "title": "Adjusted",
             "notes": "",
-            "items": [_catalog_food(self.food.current_version)],
-            "adjustment": "Less apple",
+            "meal_items": [_catalog_food(self.food.current_version)],
+            "change_request": "Less apple",
         }
         for stale in [False, True]:
             pending = self.request("meal.adjustment", meal.pk, payload)
@@ -509,7 +520,11 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
                     MealEntry.objects.filter(pk=meal.pk).update(
                         notes="Concurrent website edit"
                     )
-                return {"applied": False, "message": "No safe adjustment", "items": []}
+                return {
+                    "applied": False,
+                    "change_summary": "No safe adjustment",
+                    "meal_items": [],
+                }
 
             provider = Mock(follow_up=Mock(side_effect=follow_up))
             with patch(
@@ -536,14 +551,14 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
         proposal = create_builder_proposal(
             owner=self.user,
             entry_date=date(2026, 10, 30),
-            name="Review",
+            title="Review",
             notes="",
-            items=[_catalog_food(self.food.current_version)],
+            meal_items=[_catalog_food(self.food.current_version)],
         )
         payload = {
-            "name": proposal.name,
-            "items": proposal.items,
-            "follow_up": "A smaller serving",
+            "title": proposal.title,
+            "meal_items": proposal.meal_items,
+            "change_request": "A smaller serving",
         }
         for mutation in ["stale", "scope"]:
             pending = self.request("proposal.follow_up", proposal.pk, payload)
@@ -554,10 +569,14 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
                 if mutation == "scope":
                     type(self.token).objects.filter(pk=self.token.pk).update(scope=READ)
                 else:
-                    MealProposal.objects.filter(pk=proposal.pk).update(
+                    proposal.revisions.filter(pk=proposal.current_revision_id).update(
                         notes="Website edit"
                     )
-                return {"applied": False, "message": "No change", "items": []}
+                return {
+                    "applied": False,
+                    "change_summary": "No change",
+                    "meal_items": [],
+                }
 
             with patch(
                 "apps.estimates.provider.get_estimation_provider",
@@ -574,10 +593,10 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
             "proposal.adjustment",
             payload={
                 "entry_date": "2026-10-30",
-                "name": "Unpersisted builder",
+                "title": "Unpersisted builder",
                 "notes": "",
-                "items": [_catalog_food(self.food.current_version)],
-                "adjustment": "Smaller portion",
+                "meal_items": [_catalog_food(self.food.current_version)],
+                "change_request": "Smaller portion",
             },
         )
 
@@ -585,7 +604,7 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
             self.assertFalse(connection.in_atomic_block)
             self.assertFalse(MealProposal.objects.exists())
             type(self.token).objects.filter(pk=self.token.pk).delete()
-            return {"applied": False, "message": "No change", "items": []}
+            return {"applied": False, "change_summary": "No change", "meal_items": []}
 
         with patch(
             "apps.estimates.provider.get_estimation_provider",
@@ -605,7 +624,10 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
             with self.subTest(description=description):
                 request = self.request(
                     "proposal.estimate",
-                    payload={"description": description, "entry_date": "2026-10-30"},
+                    payload={
+                        "original_description": description,
+                        "entry_date": "2026-10-30",
+                    },
                 )
                 provider = self.provider()
                 before = FoodItem.objects.count()
@@ -634,7 +656,7 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
         request = self.request(
             "proposal.estimate",
             payload={
-                "description": "Unknown ambiguous dish",
+                "original_description": "Unknown ambiguous dish",
                 "entry_date": "2026-10-30",
             },
         )
@@ -658,7 +680,7 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
         request = self.request(
             "proposal.estimate",
             payload={
-                "description": "Concurrent unknown dish",
+                "original_description": "Concurrent unknown dish",
                 "entry_date": "2026-10-30",
             },
         )
@@ -711,7 +733,10 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
     ):
         request = self.request(
             "proposal.estimate",
-            payload={"description": "Unknown direct dish", "entry_date": "2026-10-30"},
+            payload={
+                "original_description": "Unknown direct dish",
+                "entry_date": "2026-10-30",
+            },
         )
 
         def inspect_reservation():
@@ -729,22 +754,22 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
         self.assertEqual(provider.estimate.call_count, 1)
         proposal = MealProposal.objects.get(pk=created["result"]["data"]["id"])
         edited = self.request(
-            "proposal.update", proposal.pk, {"items": proposal.items[:1]}
+            "proposal.update", proposal.pk, {"meal_items": proposal.meal_items[:1]}
         )
         self.assertEqual(self.direct(edited)["status"], "completed")
         meal = self.make_meal()
         payload = {
             "entry_date": "2026-10-30",
-            "name": "Direct adjustment",
+            "title": "Direct adjustment",
             "notes": "",
-            "items": [_catalog_food(self.food.current_version)],
-            "adjustment": "Smaller",
+            "meal_items": [_catalog_food(self.food.current_version)],
+            "change_request": "Smaller",
         }
 
         def follow_up(**kwargs):
             self.assertFalse(connection.in_atomic_block)
             self.assertFalse(Confirmation.objects.exists())
-            return {"applied": False, "message": "No change", "items": []}
+            return {"applied": False, "change_summary": "No change", "meal_items": []}
 
         provider = Mock(follow_up=Mock(side_effect=follow_up))
         with patch(
@@ -755,9 +780,9 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
                     "proposal.follow_up",
                     proposal.pk,
                     {
-                        "name": proposal.name,
-                        "items": proposal.items,
-                        "follow_up": "Smaller",
+                        "title": proposal.title,
+                        "meal_items": proposal.meal_items,
+                        "change_request": "Smaller",
                     },
                 ),
                 self.request("proposal.adjustment", payload=payload),
@@ -775,7 +800,7 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
                 request = self.request(
                     "proposal.estimate",
                     payload={
-                        "description": "Unknown direct " + failure,
+                        "original_description": "Unknown direct " + failure,
                         "entry_date": "2026-10-30",
                     },
                 )
@@ -819,7 +844,7 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
         request = self.request(
             "proposal.estimate",
             payload={
-                "description": "Unknown optional approval",
+                "original_description": "Unknown optional approval",
                 "entry_date": "2026-10-30",
             },
         )
@@ -836,7 +861,7 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
         next_request = self.request(
             "proposal.estimate",
             payload={
-                "description": "Unknown atomic caller",
+                "original_description": "Unknown atomic caller",
                 "entry_date": "2026-10-30",
             },
         )
@@ -852,7 +877,7 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
         request = self.request(
             "proposal.estimate",
             payload={
-                "description": "Unknown concurrent direct dish",
+                "original_description": "Unknown concurrent direct dish",
                 "entry_date": "2026-10-30",
             },
         )

@@ -193,6 +193,16 @@ flowchart TD
 
 The launcher checks the backend directly and exercises the public routes. A failed startup or exhausted readiness check takes this app offline. The gateway and other apps continue serving.
 
+### Food and diary contract changes
+
+Release the frontend, backend and MCP tools from the same reviewed revision. The gateway forwards `/api/*` without rewriting food or diary routes. Keep the verified pre-migration database backup and both matching image digests. Migrate before starting either service. `foods.0018` updates stored verification labels, `foods.0019` removes the visibility default for new records and `estimates.0013` converts nested revision data. Conflicting field values require inspection before retry.
+
+Apply `foods.0020` and `foods.0021` together. They add optional client model details and update [food provenance](../backend/README.md#nutrition-evidence) on evidence records and nested proposal revisions. Verify that the refreshed MCP `food.create` schema offers `user_entered` and `external_ai_estimate`. Only MacroMapper assigns `internal_ai_estimate`.
+
+On a disposable database, sign in with a test account. Check `/api/food-items/` and `/api/meal-entries/daily/?entry_date=YYYY-MM-DD` with a real date. Verify that the daily response contains `meal_entries` and that saving and reopening a meal retains its `title`, `meal_items` and nutrient totals. Check visibility from a second account. Refresh the MCP tool list and operation schemas. Older clients must reload or upgrade. Old pending approvals cannot execute and used request IDs remain reserved.
+
+If recovery requires the preceding contract, restore both images and their matching database backup together. Reconcile writes made since the backup before accepting new traffic. [Recovery procedure](#recovery-after-a-failed-release) · [API reference](../backend/README.md#food-catalog-api)
+
 ### GitHub Deployment records
 
 Open MacroMapper's **Deployments → production** to find the outcome and exact Actions attempt for an owner-authorized release. The Actions run includes the frontend and backend image digests when the build produced them. After verifying a manual restore, use **Record production deployment** on `main` to record the restored release. [Deployment reporting and recovery](https://github.com/VanillaIceCube/infrastructure/blob/main/deploy/README.md#github-deployment-records)

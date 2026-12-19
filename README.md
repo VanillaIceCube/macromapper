@@ -22,6 +22,7 @@ https://github.com/user-attachments/assets/1826d0be-a377-4e01-b717-4e6ab733ca91
 - Log meals by hand, edit portions, and see daily calories and macros in your private diary.
 - Describe a restaurant order, adjust the AI estimate, and check its sources and confidence before saving.
 - Build meals from reusable foods and recipes, then open a saved meal to see its ingredients.
+- New AI food estimates enter the public catalog. Your diary, proposal text and edits to logged portions stay private. Manual creation requires a visibility choice. Only homemade foods support Private. [Food and meal API](backend/README.md#food-catalog-api)
 - Manage your account, recover a password by email, and check notifications.
 - Connect an MCP client to read your diary or log meals with the permissions you grant.
 

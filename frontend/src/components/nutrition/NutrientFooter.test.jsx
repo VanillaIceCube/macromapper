@@ -20,7 +20,7 @@ test('pairs the four nutrients with their units and distinguishes zero from miss
   const [fiber, sodium, sugar, cholesterol] = footer.getAllByRole('definition');
   expect(fiber).toHaveTextContent('4.5 g');
   expect(sodium).toHaveTextContent('85 mg');
-  expect(within(sugar).getByText('—')).toHaveAttribute('aria-hidden', 'true');
+  expect(within(sugar).getByText('-')).toHaveAttribute('aria-hidden', 'true');
   expect(within(sugar).getByText('Unavailable')).toBeInTheDocument();
   expect(cholesterol).toHaveTextContent('0 mg');
 });

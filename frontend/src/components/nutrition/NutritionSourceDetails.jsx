@@ -3,8 +3,9 @@ import { formatConfidenceScore } from '../../utils/nutritionFormatting';
 
 export default function NutritionSourceDetails({
   label,
-  provenance,
-  provider,
+  provenanceLabel,
+  producer,
+  estimationProvider,
   confidence,
   sources = [],
 }) {
@@ -31,12 +32,18 @@ export default function NutritionSourceDetails({
     >
       <div>
         <dt>Provenance</dt>
-        <dd>{provenance}</dd>
+        <dd>{provenanceLabel}</dd>
       </div>
-      {provider && (
+      {producer && (
         <div>
-          <dt>Provider</dt>
-          <dd>{provider}</dd>
+          <dt>Producer</dt>
+          <dd>{producer}</dd>
+        </div>
+      )}
+      {estimationProvider && (
+        <div>
+          <dt>Estimation provider</dt>
+          <dd>{estimationProvider}</dd>
         </div>
       )}
       <div>

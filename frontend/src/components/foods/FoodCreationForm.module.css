@@ -1,0 +1,157 @@
+.workspace {
+  container: tree / inline-size;
+  display: grid;
+  grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.2fr);
+  gap: 24px;
+}
+.workspace .form {
+  gap: 12px;
+}
+.workspace .form > div > h4 {
+  font-size: 1.125rem;
+}
+.workspace .visibility {
+  padding-top: 8px;
+}
+.workspace .form :global(.MuiButton-root) {
+  overflow-wrap: anywhere;
+}
+.workspace > .form:only-child {
+  grid-column: 1/-1;
+  max-width: 660px;
+  width: 100%;
+  margin: auto;
+}
+.reviewRow {
+  display: grid;
+  gap: 10px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--atlas-border);
+}
+@container tree (max-width:740px) {
+  .workspace > * {
+    grid-column: 1/-1;
+  }
+}
+.form {
+  container: food / inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.form h4 {
+  line-height: 1.2;
+}
+.form :global(.MuiButton-root) {
+  min-height: 40px;
+  padding-inline: 12px;
+}
+.form :global(.MuiButton-sizeSmall) {
+  min-height: 32px;
+  padding-inline: 0;
+}
+.row,
+.inline,
+.audience {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.audience {
+  align-items: flex-start;
+  padding: 16px;
+  gap: 10px;
+  border-radius: var(--atlas-radius-surface);
+  background: var(--atlas-forest-soft);
+  color: var(--atlas-forest-dark);
+}
+.identity,
+.serving,
+.nutrients {
+  display: grid;
+  align-items: start;
+  gap: 16px 10px;
+  grid-template-columns: minmax(0, 1fr) minmax(140px, 35%);
+}
+.serving {
+  grid-template-columns: minmax(80px, 1fr) minmax(96px, 1fr) minmax(0, 1.6fr);
+}
+.nutrients {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.nutrients :global(.MuiInputBase-root) {
+  padding-right: 8px;
+}
+.nutrients :global(.MuiInputBase-input) {
+  font-variant-numeric: tabular-nums;
+  padding-left: 10px;
+}
+.nutrients :global(.MuiInputAdornment-root) {
+  margin-left: 3px;
+}
+.nutrients :global(.MuiInputAdornment-root) p {
+  font-size: 0.75rem;
+}
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+.visibility {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  border-top: 1px solid var(--atlas-border);
+  padding-top: 14px;
+}
+.visibility :global(.MuiToggleButton-root) {
+  padding: 6px 12px;
+  gap: 5px;
+  min-height: 38px;
+}
+.visibility :global(.MuiToggleButton-root.Mui-selected) {
+  color: var(--atlas-forest-dark);
+  background: var(--atlas-forest-soft);
+  border-color: var(--atlas-forest);
+}
+@container food (max-width:430px) {
+  .nutrients {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .form h4 {
+    font-size: 1.125rem;
+  }
+}
+@container food (max-width:360px) {
+  .identity {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .serving {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .serving > :last-child {
+    grid-column: 1/-1;
+  }
+  .form :global(.MuiButton-root) {
+    font-size: 0.8125rem;
+  }
+  .visibility :global(.MuiToggleButton-root) {
+    padding-inline: 8px;
+  }
+}
+@media (pointer: coarse) {
+  .form :global(.MuiButton-root),
+  .form :global(.MuiToggleButton-root) {
+    min-height: 44px;
+  }
+  .form :global(.MuiInputBase-input) {
+    font-size: 1rem;
+  }
+}

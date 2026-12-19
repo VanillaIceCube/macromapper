@@ -1,5 +1,6 @@
 from django.conf import settings
 from django.db import models
+from django.utils import timezone
 
 
 class Notification(models.Model):
@@ -22,6 +23,7 @@ class Notification(models.Model):
         blank=True,
         related_name="sent_notifications",
     )
+
     event_type = models.CharField(
         max_length=40,
         choices=EVENT_CHOICES,
@@ -30,15 +32,24 @@ class Notification(models.Model):
     title = models.CharField(max_length=160)
     message = models.TextField()
     target_path = models.CharField(max_length=255, blank=True)
+
     is_read = models.BooleanField(default=False)
+
     created_at = models.DateTimeField(auto_now_add=True)
     read_at = models.DateTimeField(null=True, blank=True)
-
-    def __str__(self):
-        return self.title
 
     class Meta:
         ordering = ["-created_at", "-id"]
         indexes = [
             models.Index(fields=["recipient", "is_read", "-created_at"]),
         ]
+
+    def set_read(self, is_read):
+        self.is_read = is_read
+        if not is_read:
+            self.read_at = None
+        elif self.read_at is None:
+            self.read_at = timezone.now()
+
+    def __str__(self):
+        return self.title

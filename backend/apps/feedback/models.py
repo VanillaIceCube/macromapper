@@ -26,12 +26,16 @@ class Feedback(models.Model):
 
     user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
     submission_id = models.UUIDField(editable=False)
+
     kind = models.CharField(max_length=10, choices=FeedbackKind)
     description = models.TextField(max_length=2000)
+
     page = models.CharField(max_length=12, choices=Page, default=Page.OTHER)
     app_version = models.CharField(max_length=64, blank=True)
-    created_at = models.DateTimeField(auto_now_add=True)
+
     status = models.CharField(max_length=10, choices=Status, default=Status.NEW)
+
+    created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         verbose_name_plural = "feedback"
@@ -51,15 +55,17 @@ class ReviewedHandoff(models.Model):
     feedback = models.OneToOneField(Feedback, on_delete=models.CASCADE)
     reference = models.UUIDField(default=uuid.uuid4, editable=False, unique=True)
     repository = models.CharField(max_length=160, editable=False)
-    approved_by = models.ForeignKey(
-        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, editable=False
-    )
-    approved_at = models.DateTimeField(auto_now_add=True)
+
     summary = models.CharField(max_length=160)
     area = models.CharField(max_length=120)
     impact = models.TextField(max_length=2000)
     reproduction = models.TextField(max_length=2000, blank=True)
     user_priority = models.CharField(max_length=160, blank=True)
+
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, editable=False
+    )
+    approved_at = models.DateTimeField(auto_now_add=True)
 
     @property
     def approved_text(self):

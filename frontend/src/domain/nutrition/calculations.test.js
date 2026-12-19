@@ -16,7 +16,7 @@ const leaf = (key, nutrients, servings = '1') => ({
   name: key,
   servings,
   nutrients,
-  components: [],
+  ingredients: [],
 });
 
 describe('nutrition calculations', () => {
@@ -31,19 +31,19 @@ describe('nutrition calculations', () => {
     expect(mealNutrientValues([food], fields)).toEqual({ sodium: null, sugar: null, fiber: 0 });
     expect(
       itemNutrientTotal(
-        { ...food, evidence: { nutrients: { sugar: { status: 'official_verified' } } } },
+        { ...food, nutrient_provenance: { nutrients: { sugar: { status: 'official_verified' } } } },
         'sugar',
       ),
     ).toBeNull();
   });
 
-  test('rolls recursive component nutrients into item and meal totals', () => {
+  test('rolls recursive ingredient nutrients into item and meal totals', () => {
     const composite = {
       key: 'sandwich',
       name: 'Sandwich',
       servings: '2',
       nutrients: {},
-      components: [
+      ingredients: [
         leaf('bread', { calories: '100', protein: '4' }, '2'),
         leaf('filling', { calories: '200', protein: '20' }, '0.5'),
       ],
@@ -76,13 +76,13 @@ describe('nutrition calculations', () => {
       name: 'Plate',
       servings: '2',
       nutrients: {},
-      components: [
+      ingredients: [
         leaf('protein', { calories: '150', protein: '20' }),
         leaf('side', { calories: '100', carbohydrates: '20' }),
       ],
     };
 
-    const [protein, side] = draftItemContributions(composite.components, 600, 2);
+    const [protein, side] = draftItemContributions(composite.ingredients, 600, 2);
     expect(protein).toMatchObject({
       calories: 300,
       protein: 40,

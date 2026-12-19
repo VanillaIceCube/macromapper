@@ -30,8 +30,8 @@ export default function CatalogFoodCard({
     `${formatNutritionAmount(version.serving_quantity)} ${version.serving_unit || 'serving'}`;
   const nutrients = savedNutrientValues(version.nutrients);
   const confidence = formatConfidenceScore(version.confidence_score);
-  const scope =
-    food.scope === 'personal' ? 'My Food' : food.scope === 'shared' ? 'Shared' : 'Catalog';
+  const visibility =
+    food.visibility === 'private' ? 'Private' : food.visibility === 'public' ? 'Public' : 'Catalog';
   const detailsId = `catalog-food-details-${food.id}`;
   return (
     <Box
@@ -72,31 +72,35 @@ export default function CatalogFoodCard({
               <span>{serving}</span>
               {' · '}
               <span className="numeric-data">{formatNutritionAmount(nutrients.calories)} kcal</span>
-              {food.provider_name && (
+              {food.producer && (
                 <>
                   {' '}
-                  · <span>{food.provider_name}</span>
+                  · <span>{food.producer}</span>
                 </>
               )}
             </Typography>
           </ButtonBase>
         </Typography>
-        <IconButton
-          size="small"
-          disabled={disabled}
-          aria-pressed={Boolean(selected)}
-          aria-label={selected ? `Remove ${food.name} from meal` : `Add ${food.name} to meal`}
-          onClick={() => onToggleFood(food)}
-          sx={{
-            borderRadius: 'var(--atlas-radius-surface)',
-            border: '1px solid',
-            borderColor: selected ? 'transparent' : 'var(--atlas-border-strong)',
-            color: 'var(--atlas-forest-dark)',
-            bgcolor: selected ? 'var(--atlas-forest-soft)' : 'var(--surface-background)',
-          }}
-        >
-          {selected ? <CheckIcon fontSize="small" /> : <AddIcon fontSize="small" />}
-        </IconButton>
+        {onToggleFood ? (
+          <IconButton
+            size="small"
+            disabled={disabled}
+            aria-pressed={Boolean(selected)}
+            aria-label={selected ? `Remove ${food.name} from meal` : `Add ${food.name} to meal`}
+            onClick={() => onToggleFood(food)}
+            sx={{
+              borderRadius: 'var(--atlas-radius-surface)',
+              border: '1px solid',
+              borderColor: selected ? 'transparent' : 'var(--atlas-border-strong)',
+              color: 'var(--atlas-forest-dark)',
+              bgcolor: selected ? 'var(--atlas-forest-soft)' : 'var(--surface-background)',
+            }}
+          >
+            {selected ? <CheckIcon fontSize="small" /> : <AddIcon fontSize="small" />}
+          </IconButton>
+        ) : (
+          <Chip size="small" label={visibility} variant="outlined" />
+        )}
       </Stack>
       <Box id={detailsId}>
         <Collapse in={detailsOpen} unmountOnExit>
@@ -113,10 +117,8 @@ export default function CatalogFoodCard({
           >
             <NutritionCards values={nutrients} ariaLabel={`${food.name} catalog nutrition`} />
             <Stack direction="row" spacing={0.75} useFlexGap sx={{ flexWrap: 'wrap' }}>
-              {food.provider_name && (
-                <Chip size="small" label={food.provider_name} variant="outlined" />
-              )}
-              <Chip size="small" label={scope} variant="outlined" />
+              {food.producer && <Chip size="small" label={food.producer} variant="outlined" />}
+              <Chip size="small" label={visibility} variant="outlined" />
               <Chip size="small" label={source} variant="outlined" />
               {confidence && (
                 <Chip size="small" label={`${confidence} Confidence`} variant="outlined" />

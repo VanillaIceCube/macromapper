@@ -38,7 +38,9 @@ test.each([
     key: 'parfait',
     name: 'Blueberry yogurt parfait',
     servings: '1',
-    components: [{ key: 'yogurt', name: 'Yogurt', servings: '1', nutrients: { calories: recipe } }],
+    ingredients: [
+      { key: 'yogurt', name: 'Yogurt', servings: '1', nutrients: { calories: recipe } },
+    ],
   };
   renderWithProviders(
     <MealItemsSection
@@ -53,14 +55,14 @@ test.each([
     />,
   );
   const total = screen.getByLabelText('Total meal calories');
-  expect(total.textContent).toBe(`${meal ?? '—'} kcal`);
+  expect(total.textContent).toBe(`${meal ?? '-'} kcal`);
   await user.click(
     screen.getByRole('button', { name: '1 ingredient in Blueberry yogurt parfait' }),
   );
   expect(screen.getByLabelText('Total calories for Blueberry yogurt parfait')).toBe(total);
-  expect(total.textContent).toBe(`${recipe ?? '—'} kcal`);
+  expect(total.textContent).toBe(`${recipe ?? '-'} kcal`);
   await user.click(screen.getByRole('button', { name: 'Meal items' }));
-  expect(screen.getByLabelText('Total meal calories').textContent).toBe(`${meal ?? '—'} kcal`);
+  expect(screen.getByLabelText('Total meal calories').textContent).toBe(`${meal ?? '-'} kcal`);
   expect(screen.queryByRole('img')).not.toBeInTheDocument();
 });
 
@@ -73,7 +75,7 @@ test('grows the recipe path from the same Meal items heading through all five fo
     ['Salsa', 25],
   ];
   const root = recipes.reduceRight(
-    (child, [name]) => ({ key: name, name, servings: '2', components: [child] }),
+    (child, [name]) => ({ key: name, name, servings: '2', ingredients: [child] }),
     { key: 'tomato', name: 'Tomato', servings: '1', nutrients: { calories: 12.5 } },
   );
   const side = { key: 'side', name: 'Side salad', servings: '1', nutrients: { calories: 219.25 } };

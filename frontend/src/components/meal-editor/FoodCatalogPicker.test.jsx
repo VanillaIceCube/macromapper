@@ -88,14 +88,14 @@ test('preserves catalog search, filters, and results when the access token rotat
   searchFoods
     .mockResolvedValueOnce([])
     .mockResolvedValueOnce([])
-    .mockResolvedValueOnce([{ id: 8, name: 'Orchard pear', scope: 'shared' }])
+    .mockResolvedValueOnce([{ id: 8, name: 'Orchard pear', visibility: 'public' }])
     .mockResolvedValue([]);
   renderWithProviders(<FoodCatalogPicker open mealItems={[]} onAddFood={vi.fn()} />);
 
   const catalog = within(screen.getByRole('region', { name: 'Food catalog' }));
-  const scope = catalog.getByRole('button', { name: 'Shared', exact: true });
+  const visibility = catalog.getByRole('button', { name: 'Public', exact: true });
   const search = catalog.getByRole('textbox', { name: 'Search catalog' });
-  await user.click(scope);
+  await user.click(visibility);
   await user.type(search, 'orchard{Enter}');
   expect(await catalog.findByText('Orchard pear')).toBeVisible();
   expect(searchFoods).toHaveBeenCalledTimes(3);
@@ -105,7 +105,7 @@ test('preserves catalog search, filters, and results when the access token rotat
   });
 
   expect(search).toHaveValue('orchard');
-  expect(scope).toHaveAttribute('aria-pressed', 'true');
+  expect(visibility).toHaveAttribute('aria-pressed', 'true');
   expect(catalog.getByText('Orchard pear')).toBeVisible();
   expect(searchFoods).toHaveBeenCalledTimes(3);
 });

@@ -4,9 +4,11 @@ from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import URLValidator
 from rest_framework import serializers
 
-from apps.foods.models import FoodItem, FoodItemVersion
+from apps.foods.models import FoodItem, FoodItemVersion, FoodVersionEvidence
 from apps.foods.nutrients import NUTRIENT_FIELDS
 from apps.foods.portions import clean_natural_servings, portion_options_for_serving
+from apps.foods.serializers import StrictInputMixin
+from apps.meals.models import MAX_MEAL_ITEMS, MAX_MEAL_NOTES, MealCategory
 
 from .models import MealProposal, MealProposalRevision
 from .services import secure_review_items, validate_proposal_data
@@ -14,21 +16,25 @@ from .services import secure_review_items, validate_proposal_data
 SOURCE_KINDS = {
     "official_verified",
     "catalog_estimate",
-    "ai_estimate",
+    "internal_ai_estimate",
+    "external_ai_estimate",
     "user_modified_estimate",
     "user_entered",
 }
+RETIRED_NUTRIENT_STATUSES = (
+    "source_backed_ai_components",
+    "ai_estimate",
+    "community_estimate",
+)
 ITEM_FIELDS = {
     "key",
     "natural_servings",
-    "market",
-    "product_identifier",
-    "identity_url",
+    "product_code",
     "food_item_id",
     "food_version_id",
     "name",
-    "provider_name",
-    "origin_type",
+    "producer",
+    "origin",
     "servings",
     "serving_quantity",
     "serving_unit",
@@ -36,15 +42,15 @@ ITEM_FIELDS = {
     "serving_weight_grams",
     "serving_volume_ml",
     "portion_options",
-    "selected_portion_key",
-    "provenance",
-    "evidence",
+    "portion_key",
+    "holistic_provenance",
+    "nutrient_provenance",
     "source_kind",
     "confidence_score",
     "is_user_modified",
     "nutrients",
     "sources",
-    "components",
+    "ingredients",
 }
 PORTION_OPTION_FIELDS = {"key", "label", "unit_label", "serving_multiplier"}
 
@@ -72,6 +78,17 @@ def _decimal(value, *, field, allow_null=False, positive=False):
 def _validate_source(source):
     if not isinstance(source, dict):
         raise serializers.ValidationError("Each source must be an object.")
+    if unknown := set(source) - {
+        "title",
+        "publisher",
+        "url",
+        "accessed_on",
+        "is_official",
+        "retrieved_facts",
+    }:
+        raise serializers.ValidationError(
+            {key: "Unsupported source field." for key in unknown}
+        )
     title = str(source.get("title", "")).strip()
     if not title or len(title) > 200:
         raise serializers.ValidationError(
@@ -84,14 +101,14 @@ def _validate_source(source):
         raise serializers.ValidationError(
             "Each source needs a valid HTTP(S) URL."
         ) from error
-    provider = str(source.get("provider", "")).strip()
-    if len(provider) > 160:
+    publisher = str(source.get("publisher", "")).strip()
+    if len(publisher) > 160:
         raise serializers.ValidationError(
-            "Source providers must be 160 characters or fewer."
+            "Source publishers must be 160 characters or fewer."
         )
     return {
         "title": title,
-        "provider": provider,
+        "publisher": publisher,
         "url": url,
         "accessed_on": source.get("accessed_on"),
         "is_official": bool(source.get("is_official", False)),
@@ -145,7 +162,7 @@ def _validate_portion_options(item, *, serving_quantity, serving_unit, serving_l
             }
         )
 
-    selected_key = str(item.get("selected_portion_key", "")).strip()
+    selected_key = str(item.get("portion_key", "")).strip()
     if not selected_key:
         selected_key = options[0]["key"]
     if selected_key not in option_keys:
@@ -156,7 +173,7 @@ def _validate_portion_options(item, *, serving_quantity, serving_unit, serving_l
 def _validate_item(item, *, depth=0, seen_keys=None):
     if depth > 4:
         raise serializers.ValidationError(
-            "Proposal components may be at most five levels deep."
+            "Proposal ingredients may be at most five levels deep."
         )
     if not isinstance(item, dict):
         raise serializers.ValidationError("Each proposed food must be an object.")
@@ -169,6 +186,20 @@ def _validate_item(item, *, depth=0, seen_keys=None):
         raise serializers.ValidationError(
             f"Unsupported proposal fields: {', '.join(sorted(unknown))}."
         )
+    facts = item.get("nutrient_provenance")
+    if facts is not None:
+        if (
+            not isinstance(facts, dict)
+            or "observation_id" in facts
+            or facts.get("status") in RETIRED_NUTRIENT_STATUSES
+            or not isinstance(facts.get("nutrients", {}), dict)
+            or any(
+                not isinstance(field, dict)
+                or field.get("status") in RETIRED_NUTRIENT_STATUSES
+                for field in facts.get("nutrients", {}).values()
+            )
+        ):
+            raise serializers.ValidationError("Supply current nutrient provenance.")
     name = str(item.get("name", "")).strip()
     if not name or len(name) > 200:
         raise serializers.ValidationError(
@@ -182,18 +213,20 @@ def _validate_item(item, *, depth=0, seen_keys=None):
         raise serializers.ValidationError("Each proposed food key must be unique.")
     seen_keys.add(key)
 
-    origin_type = item.get("origin_type", FoodItem.OriginType.GENERIC)
-    if origin_type not in FoodItem.OriginType.values:
+    origin = item.get("origin", FoodItem.Origin.GENERIC)
+    if origin not in FoodItem.Origin.values:
         raise serializers.ValidationError("A proposed food has an invalid origin type.")
     serving_unit = item.get("serving_unit", FoodItemVersion.ServingUnit.SERVING)
     if serving_unit not in FoodItemVersion.ServingUnit.values:
         raise serializers.ValidationError(
             "A proposed food has an invalid serving unit."
         )
-    provenance = item.get("provenance", FoodItemVersion.Provenance.AI_ESTIMATE)
-    if provenance not in FoodItemVersion.Provenance.values:
+    provenance = item.get(
+        "holistic_provenance", FoodVersionEvidence.Provenance.USER_ENTERED
+    )
+    if provenance not in FoodVersionEvidence.Provenance.values:
         raise serializers.ValidationError("A proposed food has invalid provenance.")
-    source_kind = item.get("source_kind", "ai_estimate")
+    source_kind = item.get("source_kind", "catalog_estimate")
     if source_kind not in SOURCE_KINDS:
         raise serializers.ValidationError(
             "A proposed food has an invalid source label."
@@ -220,14 +253,14 @@ def _validate_item(item, *, depth=0, seen_keys=None):
         for field in NUTRIENT_FIELDS
     }
     sources = item.get("sources", [])
-    components = item.get("components", [])
+    ingredients = item.get("ingredients", [])
     if not isinstance(sources, list) or len(sources) > 20:
         raise serializers.ValidationError(
             "A proposed food may retain at most 20 sources."
         )
-    if not isinstance(components, list) or len(components) > 30:
+    if not isinstance(ingredients, list) or len(ingredients) > 30:
         raise serializers.ValidationError(
-            "A proposed food may contain at most 30 components."
+            "A proposed food may contain at most 30 ingredients."
         )
     confidence = _decimal(
         item.get("confidence_score"), field="confidence_score", allow_null=True
@@ -252,7 +285,7 @@ def _validate_item(item, *, depth=0, seen_keys=None):
         allow_null=True,
         positive=True,
     )
-    portion_options, selected_portion_key = _validate_portion_options(
+    portion_options, portion_key = _validate_portion_options(
         item,
         serving_quantity=serving_quantity,
         serving_unit=serving_unit,
@@ -263,14 +296,18 @@ def _validate_item(item, *, depth=0, seen_keys=None):
         natural_servings = clean_natural_servings(item.get("natural_servings", []))
     except DjangoValidationError as error:
         raise serializers.ValidationError(error.messages) from error
+    product_code = serializers.CharField(
+        max_length=160, allow_blank=True
+    ).run_validation(item.get("product_code", ""))
     return {
+        "product_code": product_code,
         "key": key,
         "natural_servings": natural_servings,
         "food_item_id": food_item_id,
         "food_version_id": food_version_id,
         "name": name,
-        "provider_name": str(item.get("provider_name", "")).strip()[:160],
-        "origin_type": origin_type,
+        "producer": str(item.get("producer", "")).strip()[:160],
+        "origin": origin,
         "servings": _decimal(
             item.get("servings", "1"), field="servings", positive=True
         ),
@@ -280,16 +317,16 @@ def _validate_item(item, *, depth=0, seen_keys=None):
         "serving_weight_grams": serving_weight_grams,
         "serving_volume_ml": serving_volume_ml,
         "portion_options": portion_options,
-        "selected_portion_key": selected_portion_key,
-        "provenance": provenance,
+        "portion_key": portion_key,
+        "holistic_provenance": provenance,
         "source_kind": source_kind,
         "confidence_score": confidence,
         "is_user_modified": bool(item.get("is_user_modified", False)),
         "nutrients": nutrients,
         "sources": [_validate_source(source) for source in sources],
-        "components": [
-            _validate_item(component, depth=depth + 1, seen_keys=seen_keys)
-            for component in components
+        "ingredients": [
+            _validate_item(ingredient, depth=depth + 1, seen_keys=seen_keys)
+            for ingredient in ingredients
         ],
     }
 
@@ -302,9 +339,9 @@ class ProposalItemsField(serializers.JSONField):
     def to_internal_value(self, data):
         if not isinstance(data, list) or not data:
             raise serializers.ValidationError("Add at least one food to the proposal.")
-        if len(data) > 20:
+        if len(data) > MAX_MEAL_ITEMS:
             raise serializers.ValidationError(
-                "A proposal may contain at most 20 foods."
+                f"A proposal may contain at most {MAX_MEAL_ITEMS} foods."
             )
         seen_keys = set()
         # Normalize only after services restore server-owned evidence. Otherwise
@@ -316,44 +353,72 @@ class MapYourMealItemsField(serializers.JSONField):
     def to_internal_value(self, data):
         if not isinstance(data, list):
             raise serializers.ValidationError("Meal items must be a list.")
-        if len(data) > 20:
-            raise serializers.ValidationError("A meal may contain at most 20 foods.")
+        if len(data) > MAX_MEAL_ITEMS:
+            raise serializers.ValidationError(
+                f"A meal may contain at most {MAX_MEAL_ITEMS} foods."
+            )
         seen_keys = set()
         # Normalize only after services restore server-owned evidence. Otherwise
         # an unchanged official composite is replaced by inferred child totals.
         return [_validate_item(item, seen_keys=seen_keys) for item in data]
 
 
-class MapYourMealDraftSerializer(serializers.Serializer):
+class MapYourMealDraftSerializer(StrictInputMixin, serializers.Serializer):
+    expected_snacks_updated_at = serializers.DateTimeField(
+        required=False, allow_null=True, write_only=True
+    )
     entry_date = serializers.DateField()
-    name = serializers.CharField(
+    category = serializers.ChoiceField(choices=MealCategory.choices, required=False)
+    title = serializers.CharField(
         max_length=120,
         trim_whitespace=True,
         allow_blank=True,
         required=False,
     )
-    notes = serializers.CharField(max_length=2000, allow_blank=True, required=False)
-    items = ProposalItemsField()
+    notes = serializers.CharField(
+        max_length=MAX_MEAL_NOTES, allow_blank=True, required=False
+    )
+    meal_items = ProposalItemsField()
 
-    def validate_name(self, value):
+    def validate(self, attrs):
+        if "expected_snacks_updated_at" in attrs and "notes" not in attrs:
+            raise serializers.ValidationError(
+                {
+                    "notes": "Supply the reviewed snack notes, or an empty string to clear them."
+                }
+            )
+        return attrs
+
+    def validate_title(self, value):
         if self.context.get("meal") is not None and not value:
             raise serializers.ValidationError("Name the meal before saving changes.")
         return value
 
 
-class MealProposalFollowUpSerializer(serializers.Serializer):
-    follow_up = serializers.CharField(max_length=500, trim_whitespace=True)
-    name = serializers.CharField(max_length=120, trim_whitespace=True)
+class MealDraftUpdateSerializer(MapYourMealDraftSerializer):
+    expected_updated_at = serializers.DateTimeField(write_only=True)
+
+
+class MealProposalAcceptanceSerializer(StrictInputMixin, serializers.Serializer):
+    expected_snacks_updated_at = serializers.DateTimeField(
+        required=False, allow_null=True
+    )
+
+
+class MealProposalFollowUpSerializer(StrictInputMixin, serializers.Serializer):
+    change_request = serializers.CharField(max_length=500, trim_whitespace=True)
+    title = serializers.CharField(max_length=120, trim_whitespace=True)
     notes = serializers.CharField(max_length=2000, allow_blank=True, required=False)
     entry_date = serializers.DateField(required=False)
-    items = ProposalItemsField()
+    category = serializers.ChoiceField(choices=MealCategory.choices, required=False)
+    meal_items = ProposalItemsField()
 
-    def validate_follow_up(self, value):
+    def validate_change_request(self, value):
         if not value:
             raise serializers.ValidationError("Describe what should change.")
         return value
 
-    def validate_name(self, value):
+    def validate_title(self, value):
         if not value:
             raise serializers.ValidationError("Name the proposed meal.")
         return value
@@ -365,10 +430,10 @@ class MealProposalFollowUpSerializer(serializers.Serializer):
                 "Accepted proposals cannot receive follow-up changes."
             )
         try:
-            attrs["items"] = secure_review_items(
-                proposal=proposal,
+            attrs["meal_items"] = secure_review_items(
+                original_items=proposal.meal_items,
                 owner=_actor(self.context),
-                items=attrs["items"],
+                items=attrs["meal_items"],
             )
         except DjangoValidationError:
             raise serializers.ValidationError(
@@ -377,19 +442,20 @@ class MealProposalFollowUpSerializer(serializers.Serializer):
         return attrs
 
 
-class MapYourMealAdjustmentSerializer(serializers.Serializer):
-    adjustment = serializers.CharField(max_length=500, trim_whitespace=True)
+class MapYourMealAdjustmentSerializer(StrictInputMixin, serializers.Serializer):
+    change_request = serializers.CharField(max_length=500, trim_whitespace=True)
     entry_date = serializers.DateField()
-    name = serializers.CharField(
+    category = serializers.ChoiceField(choices=MealCategory.choices, required=False)
+    title = serializers.CharField(
         max_length=120,
         trim_whitespace=True,
         allow_blank=True,
         required=False,
     )
     notes = serializers.CharField(max_length=2000, allow_blank=True, required=False)
-    items = MapYourMealItemsField()
+    meal_items = MapYourMealItemsField()
 
-    def validate_adjustment(self, value):
+    def validate_change_request(self, value):
         if not value:
             raise serializers.ValidationError("Describe what should change.")
         return value
@@ -401,39 +467,51 @@ class MealProposalRevisionSerializer(serializers.ModelSerializer):
         fields = (
             "id",
             "revision_number",
-            "kind",
-            "name",
+            "revision_type",
+            "entry_date",
+            "category",
+            "title",
             "notes",
-            "items",
-            "follow_up",
-            "message",
-            "parent_revision_id",
+            "meal_items",
+            "change_request",
+            "change_summary",
             "created_at",
         )
+        read_only_fields = fields
 
 
-class MealProposalSerializer(serializers.ModelSerializer):
-    items = ProposalItemsField(required=False)
-    accepted_meal_id = serializers.IntegerField(read_only=True)
+class MealProposalSerializer(StrictInputMixin, serializers.ModelSerializer):
+    estimate_fields = frozenset({"original_description", "entry_date"})
+    review_fields = frozenset(
+        {"title", "notes", "entry_date", "category", "meal_items"}
+    )
+
+    original_description = serializers.CharField(max_length=2000)
+    title = serializers.CharField(max_length=120, required=False)
+    meal_items = ProposalItemsField(required=False)
+    entry_date = serializers.DateField()
+    category = serializers.ChoiceField(choices=MealCategory.choices, required=False)
+    notes = serializers.CharField(required=False, allow_blank=True, max_length=2000)
     revisions = MealProposalRevisionSerializer(many=True, read_only=True)
 
     class Meta:
         model = MealProposal
         fields = (
             "id",
-            "description",
+            "original_description",
             "entry_date",
-            "name",
+            "category",
+            "title",
             "notes",
             "status",
-            "generator",
-            "provider_name",
-            "provider_model",
-            "provider_response_id",
+            "estimation_method",
+            "estimation_provider",
+            "estimation_model",
+            "estimation_response_id",
             "confidence_score",
-            "items",
+            "meal_items",
             "revisions",
-            "accepted_meal_id",
+            "meal_entry_id",
             "accepted_at",
             "created_at",
             "updated_at",
@@ -441,42 +519,27 @@ class MealProposalSerializer(serializers.ModelSerializer):
         read_only_fields = (
             "id",
             "status",
-            "generator",
-            "provider_name",
-            "provider_model",
-            "provider_response_id",
+            "estimation_method",
+            "estimation_provider",
+            "estimation_model",
+            "estimation_response_id",
             "confidence_score",
-            "accepted_meal_id",
+            "meal_entry_id",
             "accepted_at",
             "created_at",
             "updated_at",
         )
-        extra_kwargs = {
-            "name": {"required": False},
-            "description": {"max_length": 2000},
-            "notes": {"required": False, "allow_blank": True, "max_length": 2000},
-        }
-
-    def validate_description(self, value):
-        value = value.strip()
-        if not value:
-            raise serializers.ValidationError("Describe the meal to estimate.")
-        return value
-
-    def validate_name(self, value):
-        value = value.strip()
-        if not value:
-            raise serializers.ValidationError("Name the proposed meal.")
-        return value
-
-    def validate_notes(self, value):
-        return value.strip()
 
     def validate(self, attrs):
+        allowed = self.review_fields if self.instance else self.estimate_fields
+        if unexpected := attrs.keys() - allowed:
+            raise serializers.ValidationError(
+                {key: "This field is not writable here." for key in unexpected}
+            )
         return validate_proposal_data(_actor(self.context), attrs, self.instance)
 
 
 class MealProposalOutcomeSerializer(serializers.Serializer):
     applied = serializers.BooleanField()
-    message = serializers.CharField()
+    change_summary = serializers.CharField()
     proposal = MealProposalSerializer()

@@ -11,7 +11,7 @@ from django.test import TransactionTestCase
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
 
-from apps.foods.models import FoodItem, FoodItemVersion
+from apps.foods.models import FoodItem, FoodItemVersion, FoodVersionEvidence
 from apps.foods.services import create_food_item
 
 from ..models import MealProposal
@@ -26,19 +26,19 @@ class EstimationTransactionTests(TransactionTestCase):
         )
         food = create_food_item(
             name="Toast",
-            scope=FoodItem.Scope.PERSONAL,
+            visibility=FoodItem.Visibility.PRIVATE,
             owner=owner,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            origin="homemade",
+            producer="",
             definition={
                 "serving_quantity": Decimal("1"),
                 "serving_unit": FoodItemVersion.ServingUnit.ITEM,
                 "serving_label": "1 toast",
-                "provenance": FoodItemVersion.Provenance.USER_ENTERED,
+                "holistic_provenance": FoodVersionEvidence.Provenance.USER_ENTERED,
                 "confidence_score": None,
                 "nutrients": {"calories": Decimal("100")},
                 "sources": [],
-                "components": [],
+                "ingredients": [],
             },
             created_by=owner,
         )
@@ -49,9 +49,11 @@ class EstimationTransactionTests(TransactionTestCase):
                 "owner": owner,
                 "meal": None,
                 "entry_date": "2026-10-11",
-                "name": "",
+                "title": "",
                 "notes": "",
-                "items": [_catalog_food(food.current_version, servings=Decimal("1"))],
+                "meal_items": [
+                    _catalog_food(food.current_version, servings=Decimal("1"))
+                ],
             },
         )
 
@@ -69,13 +71,13 @@ class EstimationTransactionTests(TransactionTestCase):
 
     def test_actor_draft_save_rechecks_live_owner_before_mutating(self):
         owner, _, draft = self._draft()
-        draft["name"] = "Reviewed toast"
+        draft["title"] = "Reviewed toast"
         meal = save_meal_draft(**draft)
         other = get_user_model().objects.create_user(username="other-draft-owner")
         data = {
             key: value for key, value in draft.items() if key not in {"owner", "meal"}
         }
-        data["name"] = "Changed toast"
+        data["title"] = "Changed toast"
         with self.assertRaises(PermissionDenied):
             save_draft(other, data, meal)
         # The caller's stale instance must not authorize a former owner either.
@@ -83,11 +85,11 @@ class EstimationTransactionTests(TransactionTestCase):
         with self.assertRaises(PermissionDenied):
             save_draft(owner, data, meal)
         meal.refresh_from_db()
-        self.assertEqual(meal.name, "Reviewed toast")
-        self.assertEqual(meal.items.count(), 1)
+        self.assertEqual(meal.title, "Reviewed toast")
+        self.assertEqual(meal.meal_items.count(), 1)
         saved = save_draft(other, data, meal)
-        self.assertEqual(saved.name, "Changed toast")
-        self.assertEqual(saved.items.count(), 1)
+        self.assertEqual(saved.title, "Changed toast")
+        self.assertEqual(saved.meal_items.count(), 1)
 
     def test_publication_and_proposal_roll_back_if_revision_fails(self):
         owner = get_user_model().objects.create_user(
@@ -96,15 +98,17 @@ class EstimationTransactionTests(TransactionTestCase):
         provider = Mock()
         provider.extract_intents.return_value = None
         provider.estimate.return_value = {
-            "name": "Synthetic meal",
+            "title": "Synthetic meal",
             "confidence_score": 0.8,
-            "provider_name": "fake",
-            "provider_model": "fake",
-            "provider_response_id": "fake",
+            "estimation_provider": "fake",
+            "estimation_model": "fake",
+            "estimation_response_id": "fake",
         }
 
         def publish(estimate):
-            FoodItem.objects.create(name="Synthetic published food", scope="shared")
+            FoodItem.objects.create(
+                name="Synthetic published food", visibility="public"
+            )
             return []
 
         with (
@@ -112,7 +116,7 @@ class EstimationTransactionTests(TransactionTestCase):
                 "apps.estimates.services.get_estimation_provider", return_value=provider
             ),
             patch(
-                "apps.estimates.services._shared_estimate_items", side_effect=publish
+                "apps.estimates.services._public_estimate_items", side_effect=publish
             ),
             patch(
                 "apps.estimates.services.create_proposal_revision",
@@ -121,7 +125,9 @@ class EstimationTransactionTests(TransactionTestCase):
         ):
             with self.assertRaisesRegex(RuntimeError, "revision failure"):
                 create_proposal(
-                    owner=owner, description="Unknown meal", entry_date="2026-10-11"
+                    owner=owner,
+                    original_description="Unknown meal",
+                    entry_date="2026-10-11",
                 )
         self.assertFalse(FoodItem.objects.exists())
         self.assertFalse(MealProposal.objects.exists())
@@ -154,7 +160,7 @@ class EstimationTransactionTests(TransactionTestCase):
             with self.assertRaises(EstimationProviderError):
                 create_proposal(
                     owner=owner,
-                    description="Unknown mixed meal",
+                    original_description="Unknown mixed meal",
                     entry_date="2026-10-11",
                 )
         self.assertTrue(

@@ -17,8 +17,10 @@ class MealDomainServiceTests(MealEntryFixtures, TestCase):
     def inputs(self, food):
         return {
             "entry_date": date(2026, 11, 15),
-            "name": "Lunch",
-            "items": [{"food_item": food, "servings": Decimal("1"), "order": 0}],
+            "title": "Lunch",
+            "meal_items": [
+                {"food_item": food, "servings": Decimal("1"), "position": 0}
+            ],
         }
 
     def test_direct_create_rejects_foreign_private_food_without_writes(self):
@@ -26,18 +28,26 @@ class MealDomainServiceTests(MealEntryFixtures, TestCase):
             services.create_meal(self.owner, self.inputs(self.other_food))
         self.assertFalse(MealEntry.objects.exists())
 
+    def test_delete_rechecks_the_locked_row_after_a_concurrent_update(self):
+        original = services.create_meal(self.owner, self.inputs(self.apple))
+        services.update_meal(self.owner, original, {"notes": "Added later"})
+        with self.assertRaises(services.StaleMealEntry):
+            services.delete_meal(self.owner, original)
+        original.refresh_from_db()
+        self.assertEqual(original.notes, "Added later")
+
     def test_direct_update_and_delete_require_current_owner(self):
         meal = services.create_meal(self.owner, self.inputs(self.apple))
-        self.assertEqual(meal.items.get().food_name, "Apple")
+        self.assertEqual(meal.meal_items.get().food_version.food_item_id, self.apple.pk)
         for operation, args in (
-            (services.update_meal, ({"name": "Foreign"},)),
+            (services.update_meal, ({"title": "Foreign"},)),
             (services.delete_meal, ()),
         ):
             with self.assertRaises(PermissionDenied):
                 operation(self.other_user, meal, *args)
         meal.refresh_from_db()
-        self.assertEqual(meal.name, "Lunch")
-        self.assertEqual(meal.items.count(), 1)
+        self.assertEqual(meal.title, "Lunch")
+        self.assertEqual(meal.meal_items.count(), 1)
 
 
 class DomainServiceDependencyTests(SimpleTestCase):

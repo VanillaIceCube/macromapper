@@ -16,8 +16,17 @@ Start with the entry points below. The architecture guide covers folder ownershi
 | Diary and daily totals | [DiaryPage](src/pages/diary/DiaryPage.jsx) and [saved meal cards](src/components/diary/DiaryMealCard.jsx) |
 | Macro Balance and calorie comparisons | [Shared arc](src/components/nutrition/MacroBalance.jsx), [macro legend](src/components/nutrition/MacroLegend.jsx), and [stacked calorie bar](src/components/nutrition/MacroCalorieBar.jsx) |
 | Meal drafts, estimates, and saving | [MealEditorDialog](src/components/meal-editor/MealEditorDialog.jsx) |
+| My Foods and inline food creation | [My Foods](src/pages/foods/MyFoodsPage.jsx), [creation and review form](src/components/foods/FoodCreationForm.jsx) and [draft validation and payload](src/domain/food/foodDraft.js) |
 | Food rows in the editor and Meal Log | [Shared food row](src/components/nutrition/MealFoodRow.jsx), [editable portions](src/components/meal-editor/MealItemEditorList.jsx), and [saved meal cards](src/components/diary/DiaryMealCard.jsx) |
 | Food search, filters, and pagination | [FoodCatalogPicker](src/components/meal-editor/FoodCatalogPicker.jsx) and [food result cards](src/components/meal-editor/CatalogFoodCard.jsx) |
+
+The navigation drawer opens **My Foods** at `/my-foods`. The same **Create food** form opens inside the catalog panel for manual meals and AI review. Public is preselected. Only Homemade offers Private. The review step shows who can reuse the food and requires an explicit save or publication. Leaving the form keeps its draft while the picker remains open.
+
+**Add ingredient** offers catalog search and **Create ingredient**. The [recipe trail](src/components/foods/FoodTree.jsx) shows one recipe at a time. Select an ingredient card to adjust its servings with the half-serving buttons or type an exact amount. Open a draft from its ingredient count or **Edit ingredient**. Choose a parent in the trail to jump back. **Done** returns one level without publishing anything. The summary shows nutrition for the finished dish.
+
+Each ingredient uses the same small macro bar as a meal item. Bar length compares calories with the largest contribution in the current recipe. The colors show the mix of protein, carbohydrates, and fat for the selected portion.
+
+Return to the main recipe and select **Review foods** to check each new food and its audience. A public food can only use public ingredients. The server saves the whole tree together. Only one serving of the finished dish joins the meal draft, using the submitted version. The meal stays editable until **Save meal**. Cancelling the meal does not undo a food publication.
 
 <a id="-domain-architecture"></a>
 
@@ -79,7 +88,7 @@ nutrition estimates only for foods still missing. Product-defining terms keep
 partial matches from selecting a different menu item.
 During review, an **Adjust with AI** field can add a forgotten food or apply a
 clear top-level removal or serving correction without discarding current edits.
-New follow-up foods also search the catalog before a shared estimate is created.
+New follow-up foods also search the catalog before a public estimate is created.
 Ambiguous quantities and targets receive a disclosed best-effort assumption at
 lower confidence; failed requests keep the draft and input available for retry.
 Users must review the persisted draft before saving: they can rename the meal,
@@ -103,19 +112,19 @@ not rewrite recipe ingredients or separately added foods. AI hierarchy correctio
 replace the displayed tree with the validated response, keeping ingredient
 identifiers and quantities rather than adding a second copy at meal level.
 The same Map Your Meal editor and full set of nutrition, portion, catalog, and
-nested-component controls are used for AI-reviewed meals, manual mapping, and
+nested ingredient controls are used for AI-reviewed meals, manual mapping, and
 editing existing diary entries. Existing meals save back to the same entry
 rather than creating a duplicate.
 The desktop editor shows the catalog beside the draft. On phones, **Find food**
-and **Your meal** share a draft and a save action. Filter the catalog by scope,
-type, provider or provenance. Select a food’s name to inspect its nutrition and
+and **Your meal** share a draft and a save action. Filter the catalog by visibility,
+origin, producer or provenance. Select a food’s name to inspect its nutrition and
 sources, or use the plus or check to add or remove it. Portion edits update the
-chart and totals. Each saved meal shows its provenance and confidence.
-Official/verified, catalog-estimate, AI-estimate, and **AI estimate — adjusted
-by you** labels always accompany their sources and confidence rather than
-relying on color alone. Initial AI definitions are reusable shared catalog
-foods; substantive review edits are saved as private versions derived from the
-shared base.
+chart and totals. Estimate reviews show the proposal's source and confidence. Saved meals and Snacks show provenance and confidence only on individual foods.
+**Internal AI Estimate** identifies MacroMapper's estimates. **External AI Estimate** identifies estimates from another client. **User Entered** covers exact values provided by the user through the web app or MCP. Nutrient verification appears separately. AI estimates create public catalog definitions. Edits to consumed nutrition and ingredients stay private on the meal and its ingredient rows.
+
+The **Day complete** switch sits beside the daily calorie total below the Meal Log. It works on empty days. Saving or deleting a meal or Snacks reopens the day. Moving an entry reopens both dates. The switch reflects the signed-in owner's saved status across the web app and MCP.
+
+The [meal client](src/services/meals/mealApiClient.js) uses `/api/food-items/`, `/api/meal-entries/` and `/api/meal-proposals/`. Daily results contain `entry_date`, `is_complete`, `meal_entries` and `totals`. Meals use `category`, `title` and `meal_items`. The diary displays one saved `snack` entry after the numbered meals. Its menu edits or deletes the whole entry. Remove individual foods in the editor. When an entry changes during delete confirmation, the diary refreshes and requires a fresh confirmation. Each entry holds up to 50 foods. Adding a snack loads that day's notes for review and saves the edited text once, up to 2,000 characters. Draft saves check the original entry timestamp and any reviewed snack destination timestamp. A conflict refreshes the diary and keeps the unsaved draft open. Each food has a `name`. The [editor adapters](src/domain/meal-item/adapters.js) read `ingredient_snapshot` from a saved portion and `ingredients` from recipes and drafts, keeping `food_version_id`, `portion_key`, `holistic_provenance` and `nutrient_provenance`. Sources use `publisher` and `retrieved_facts`. Estimate requests use `original_description`. Adjustments use `change_request` and return `change_summary`. [Complete API](../backend/README.md#meal-diary-api)
 
 <a id="-product-intent"></a>
 
@@ -188,7 +197,7 @@ screen so keyboard navigation follows the layout.
 
 Use sentence case and factual `within target`, `above target`, and `below target`
 labels. Source badges combine icon and text; unknown values display `Unavailable`.
-Keep editorial mapping language around Describe → Review components → Save to diary;
+Keep editorial mapping language around Describe → Review ingredients → Save to diary;
 use ordinary language for settings. Compass/route/pin motifs orient and explain
 provenance; decorative coordinates must never imply a user's real location.
 Desktop rails and optional detail inspectors retain list context. Mobile actions
@@ -224,7 +233,7 @@ or medical interpretation.
 - Keep labels, semantic colors, gradients, and chart decoration in
   `components/nutrition/nutritionPresentation.js`. Share locale-aware number
   formatting through `utils/nutritionFormatting.js`.
-
+- Use `provenance` for the origin of a food estimate and `evidence` for nutrient verification. Keep AI attribution visible when a source verifies some or all of the numbers. [Evidence statuses](../backend/README.md#publication-and-research)
 - Present daily totals as bordered data cards with tabular numerals. Use the
   semantic calorie, protein, carbohydrate, and fat tokens; keep secondary
   nutrients on neutral paper surfaces. Calories use Midnight ink as a neutral
@@ -262,7 +271,7 @@ npm run build
 ```
 
 The phone calendar dismissal tests also run with `npm test`. To check calendar
-dismissal, Meal Log button hit areas, and long client IDs on Connected Apps in touch-enabled Chromium, install it once with
+dismissal, Meal Log button hit areas, Food tree navigation at desktop and phone widths, and long client IDs on Connected Apps in touch-enabled Chromium, install it once with
 `npx playwright install chromium` and run `npm run test:browser`.
 
 ## 🛠️ Maintenance

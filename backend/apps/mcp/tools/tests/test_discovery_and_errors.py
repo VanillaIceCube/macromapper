@@ -11,7 +11,8 @@ class DisabledDiscoveryTests(SimpleTestCase):
         from ..server import Action
 
         self.assertIn("meal.delete", Action.__args__)
-        self.assertEqual(len(operations.OPERATIONS), 20)
+        self.assertIn("diary.set_completion", Action.__args__)
+        self.assertEqual(len(operations.OPERATIONS), 21)
 
     def test_failure_reference_correlates_without_private_exception_text(self):
         from .. import server

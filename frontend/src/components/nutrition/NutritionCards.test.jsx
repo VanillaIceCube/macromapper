@@ -14,7 +14,7 @@ describe('NutritionCards', () => {
     const cards = within(screen.getByLabelText('Apple catalog nutrition'));
     expect(cards.getByText('0')).toBeVisible();
     expect(cards.getByText('12.5')).toBeVisible();
-    expect(cards.getAllByText('—')).toHaveLength(2);
+    expect(cards.getAllByText('-')).toHaveLength(2);
     expect(cards.getByText('kcal')).toBeVisible();
     expect(cards.getAllByText('g')).toHaveLength(3);
     expect(cards.queryByRole('spinbutton')).not.toBeInTheDocument();
