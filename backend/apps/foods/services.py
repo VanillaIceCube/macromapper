@@ -420,6 +420,7 @@ def foods_for(actor, query=None, *, retrieve=False):
         "limit",
         "offset",
         "ordering",
+        "mine",
         "visibility",
         "producer",
         "origin",
@@ -428,6 +429,14 @@ def foods_for(actor, query=None, *, retrieve=False):
     }
     if unsupported := query.keys() - allowed:
         raise APIValidationError({key: "Unsupported filter." for key in unsupported})
+    if "mine" in query:
+        if query["mine"] not in ("true", "false"):
+            raise APIValidationError({"mine": "Choose true or false."})
+        if query["mine"] == "true":
+            contributions = FoodItemVersion.objects.filter(created_by=actor)
+            queryset = queryset.filter(
+                Q(owner=actor) | Q(pk__in=contributions.values("food_item_id"))
+            )
     visibility = query.get("visibility", "").strip()
     if visibility:
         if visibility not in FoodItem.Visibility.values:
@@ -475,22 +484,23 @@ def _validation_details(error):
 
 
 def create_manual_food(actor, data):
+    """Return the food and the submitted version, even when another version ranks higher."""
     data = validate_food_data(actor, dict(data))
     definition = data.pop("definition")
     visibility = data.pop("visibility")
     try:
         if visibility == FoodItem.Visibility.PUBLIC:
-            food, _ = publish_public_food(
+            return publish_public_food(
                 item=data, definition=definition, created_by=actor
             )
-            return food
-        return create_food_item(
+        food = create_food_item(
             visibility=FoodItem.Visibility.PRIVATE,
             owner=actor,
             created_by=actor,
             definition=definition,
             **data,
         )
+        return food, food.current_version
     except ValidationError as error:
         raise APIValidationError(_validation_details(error)) from error
 

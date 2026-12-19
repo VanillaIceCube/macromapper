@@ -4,6 +4,15 @@ All notable changes to this project are documented in this file.
 
 ## 2026-12-18
 
+### Added
+
+- Create a food from **My Foods** or directly in **Map Your Meal**, including during AI review. Review the serving, nutrients, ingredients and audience before saving. In the meal editor, the new food joins the draft without saving the meal.
+- Build a recipe inside another recipe with **Add ingredient → Create ingredient**. Review the visibility of each new food and save them together. Only the finished dish goes into the meal.
+
+### Changed
+
+- Missing nutrient values, adjusted estimate labels and food names now use a regular hyphen throughout MacroMapper.
+
 ### Breaking changes
 
 - The catalog and diary use `/api/food-items/` and `/api/meal-entries/`. REST, the web app and MCP use the [current field names](backend/README.md#food-catalog-api) for food identity, serving choices, evidence, meals, revisions and AI spending. Unsupported request fields are rejected.

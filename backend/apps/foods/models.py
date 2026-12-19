@@ -154,7 +154,7 @@ class FoodItem(models.Model):
 
     def __str__(self):
         if self.producer:
-            return f"{self.producer} — {self.name}"
+            return f"{self.producer} - {self.name}"
         return self.name
 
 

@@ -57,7 +57,7 @@ const ingredientSnapshotToMealItem = (ingredient) =>
   });
 
 export const catalogFoodToMealItem = (food) => {
-  const version = food.current_version || {};
+  const version = food.submitted_version ?? food.current_version ?? {};
   const provenance =
     version.holistic_provenance ||
     (food.visibility === 'private' ? 'user_entered' : 'community_estimate');

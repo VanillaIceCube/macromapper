@@ -111,8 +111,11 @@ MacroMapper uses the template’s five account endpoints under `/auth/` for regi
 Use a JWT access token for food, diary and proposal requests. Send only the listed write fields. Unknown fields, read-only fields and obsolete filters fail validation, including fields inside ingredients and sources.
 
 - `GET /api/food-items/` returns active public foods and the current user's private foods. Search by name, producer or source with `search`. Combine `visibility=private|public`, `origin=generic|branded|restaurant|homemade`, a partial `producer` and comma-separated `holistic_provenance` values. Use `ordering`, `offset` and `limit` for browsing.
+- `GET /api/food-items/?mine=true` narrows those results to foods the signed-in user owns or has contributed a version to. A public contribution stays public. Logging a food alone does not add it to My Foods.
 - `GET /api/food-items/{id}/` returns the current version, structured serving options, nutrients, provenance, citations and nested `ingredients`.
 - `POST /api/food-items/` requires a name, explicit `visibility` and a `definition`. Branded and restaurant foods require a producer. Public homemade foods may credit a producer. The service never inserts the account name.
+  The response includes `in_my_foods`. An identical public version can be reused without creating a contribution for the requester. If a different version remains preferred in the catalog, the response also includes `submitted_version`. For a new meal item, use the ID and serving details from `submitted_version` when present, otherwise use `current_version`.
+  Each row of `definition.ingredients` specifies `servings`, `position` and either `food_item_id` or a complete `new_food` with its own explicit visibility and definition. Send the catalog row's `food_version_id` to reject a changed definition. On creation, up to ten levels of new foods can be submitted together, counting the root. Each recipe pins the submitted versions of its new ingredients. Any error rolls back the entire request. PATCH accepts only existing ingredients.
 - `PATCH /api/food-items/{id}/` updates an owned private food. Supplying a complete `definition` adds an immutable version. Visibility cannot change here.
 - `DELETE /api/food-items/{id}/` archives an owned private food while preserving versions used by the diary.
 

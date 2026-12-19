@@ -347,7 +347,7 @@ function savedPortionText(item, consumedServings) {
   const portion = selectedPortion(item);
   const label = portionOptionLabel(portion);
   const count = formatAmount(servingAmountValue({ ...item, servings: consumedServings }));
-  if (count === '—') return label;
+  if (count === '-') return label;
   if (standardPortionLabels[portion.key]) return `${count} ${label}`;
   return count === '1' && portion.key === 'base' ? label : `${count} × ${label}`;
 }

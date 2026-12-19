@@ -127,9 +127,23 @@ export const createDraftAdjustment = (payload) =>
 export const followUpMealProposal = (proposalId, payload) =>
   requestAdjustment(`/api/meal-proposals/${proposalId}/follow-up/`, payload);
 
+export async function createFood(payload) {
+  const uncertain = 'Could not confirm the save. Check the catalog before trying again.';
+  const response = await requestMeal(
+    '/api/food-items/',
+    jsonRequest('POST', payload),
+    'Could not save this food.',
+    uncertain,
+  );
+  const food = await safeReadJson(response);
+  if (!food?.id || !food.current_version?.id) throw new Error(uncertain);
+  return food;
+}
+
 export const searchFoods = async (query, options = {}) => {
   const supported = [
     'ordering',
+    'mine',
     'limit',
     'offset',
     'visibility',
@@ -141,6 +155,7 @@ export const searchFoods = async (query, options = {}) => {
     throw new Error('Unsupported catalog filter.');
   }
   const params = new URLSearchParams({ search: query });
+  if (options.mine) params.set('mine', 'true');
   if (options.ordering) params.set('ordering', options.ordering);
   if (options.limit) params.set('limit', String(options.limit));
   if (options.offset) params.set('offset', String(options.offset));

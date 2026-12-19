@@ -12,6 +12,62 @@ from .helpers import FoodApiFixtures
 
 
 class FoodMutationTests(FoodApiFixtures, APITestCase):
+    def test_food_tree_pins_the_submitted_child_and_only_exposes_public_nodes(self):
+        self.client.force_authenticate(self.owner)
+        oil = self.private_food_payload(name="Herb oil", visibility="public")
+        first = self.client.post("/api/food-items/", oil, format="json")
+        oil["definition"]["nutrients"]["calories"] = "40"
+        rice = self.private_food_payload(name="Lime rice", visibility="public")
+        rice["definition"]["ingredients"] = [{"new_food": oil, "servings": "0.5"}]
+        bowl = self.private_food_payload(name="Lunch bowl")
+        bowl["definition"]["ingredients"] = [{"new_food": rice, "servings": "2"}]
+        result = self.client.post("/api/food-items/", bowl, format="json")
+        self.assertEqual(result.status_code, 201, result.data)
+        child = result.data["current_version"]["ingredients"][0]
+        self.assertEqual(child["name"], "Lime rice")
+        leaf = child["ingredients"][0]
+        self.assertEqual(leaf["food_item_id"], first.data["id"])
+        self.assertNotEqual(
+            leaf["food_version_id"], first.data["current_version"]["id"]
+        )
+        self.assertEqual(leaf["servings"], "0.5000")
+        self.client.force_authenticate(self.other_user)
+        self.assertEqual(
+            self.client.get(f"/api/food-items/{result.data['id']}/").status_code, 404
+        )
+        self.assertEqual(
+            self.client.get(f"/api/food-items/{child['food_item_id']}/").status_code,
+            200,
+        )
+
+    def test_tree_failures_roll_back_all_contributions(self):
+        self.client.force_authenticate(self.owner)
+        before = FoodItem.objects.count()
+        for invalid in [
+            {"new_food": self.private_food_payload(name="Private sauce")},
+            {"new_food": {"name": "Missing visibility"}},
+            {
+                "new_food": self.private_food_payload(),
+                "food_item_id": self.private_food.pk,
+            },
+            {"food_item_id": self.private_food.pk, "food_version_id": 999999},
+        ]:
+            with self.subTest(ingredient=invalid):
+                bowl = self.private_food_payload(name="Bowl", visibility="public")
+                bowl["definition"]["ingredients"] = [
+                    {
+                        "new_food": self.private_food_payload(
+                            name="Public rice", visibility="public"
+                        ),
+                        "servings": "1",
+                        "position": 0,
+                    },
+                    {**invalid, "servings": "1", "position": 1},
+                ]
+                result = self.client.post("/api/food-items/", bowl, format="json")
+                self.assertEqual(result.status_code, 400, result.data)
+                self.assertEqual(FoodItem.objects.count(), before)
+
     def test_create_rejects_omitted_visibility_and_retired_catalog_inputs(self):
         self.client.force_authenticate(self.owner)
         before = FoodItem.objects.count()
@@ -135,10 +191,44 @@ class FoodMutationTests(FoodApiFixtures, APITestCase):
         self.assertNotIn("owner", other.data[0])
         self.assertNotIn("created_by", other.data[0]["current_version"])
         again = self.client.post("/api/food-items/", payload, format="json")
+        self.assertTrue(first.data["in_my_foods"])
+        self.assertFalse(again.data["in_my_foods"])
         self.assertEqual(again.data["id"], first.data["id"])
         self.assertEqual(
             again.data["current_version"]["id"], first.data["current_version"]["id"]
         )
+
+    def test_creation_returns_the_submitted_version_without_replacing_a_preferred_version(
+        self,
+    ):
+        self.client.force_authenticate(self.owner)
+        payload = self.private_food_payload(visibility="public", name="Granola")
+        first = self.client.post("/api/food-items/", payload, format="json")
+        self.assertNotIn("submitted_version", first.data)
+        self.client.force_authenticate(self.other_user)
+        payload["definition"]["nutrients"]["calories"] = "123"
+        second = self.client.post("/api/food-items/", payload, format="json")
+        self.assertEqual(second.status_code, 201, second.data)
+        self.assertEqual(second.data["id"], first.data["id"])
+        self.assertEqual(
+            second.data["current_version"]["id"], first.data["current_version"]["id"]
+        )
+        submitted = second.data["submitted_version"]
+        self.assertNotEqual(submitted["id"], first.data["current_version"]["id"])
+        self.assertIn(
+            {
+                "key": "calories",
+                "name": "Calories",
+                "unit": "kcal",
+                "amount": "123.0000",
+            },
+            submitted["nutrients"],
+        )
+        mine = self.client.get(
+            "/api/food-items/", {"mine": "true", "visibility": "public"}
+        )
+        self.assertEqual([row["id"] for row in mine.data], [first.data["id"]])
+        self.assertNotIn("submitted_version", mine.data[0])
 
     def test_private_recipe_is_owner_only_and_cannot_be_published_by_patch(self):
         self.client.force_authenticate(self.owner)

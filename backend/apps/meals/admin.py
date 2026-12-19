@@ -11,7 +11,7 @@ from .services import diary_items
 
 def admin_change_link(obj, label=None):
     if obj is None:
-        return "—"
+        return "-"
     url = reverse(
         f"admin:{obj._meta.app_label}_{obj._meta.model_name}_change",
         args=(obj.pk,),
@@ -26,7 +26,7 @@ def display_number(value):
 def macro_summary(obj):
     values = (obj.protein, obj.carbohydrates, obj.fat)
     return " / ".join(
-        "—" if value is None else f"{display_number(value)}g" for value in values
+        "-" if value is None else f"{display_number(value)}g" for value in values
     )
 
 
@@ -52,7 +52,7 @@ class MealItemDisplay:
     @admin.display(description="Calories", ordering="calories")
     def calories_display(self, obj):
         return (
-            f"{display_number(obj.calories)} kcal" if obj.calories is not None else "—"
+            f"{display_number(obj.calories)} kcal" if obj.calories is not None else "-"
         )
 
     @admin.display(description="Protein / carbs / fat")
@@ -161,7 +161,7 @@ class MealEntryAdmin(admin.ModelAdmin):
     @admin.display(description="Calories", ordering="_admin_calorie_total")
     def calorie_total(self, obj):
         value = obj._admin_calorie_total
-        return f"{display_number(value)} kcal" if value is not None else "—"
+        return f"{display_number(value)} kcal" if value is not None else "-"
 
     @admin.display(description="Protein / carbs / fat")
     def macro_totals(self, obj):
@@ -171,13 +171,13 @@ class MealEntryAdmin(admin.ModelAdmin):
             obj._admin_fat_total,
         )
         return " / ".join(
-            "—" if value is None else f"{display_number(value)}g" for value in values
+            "-" if value is None else f"{display_number(value)}g" for value in values
         )
 
     @admin.display(description="Notes")
     def notes_preview(self, obj):
         if not obj.notes:
-            return "—"
+            return "-"
         return obj.notes if len(obj.notes) <= 60 else f"{obj.notes[:57]}…"
 
 

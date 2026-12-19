@@ -601,9 +601,8 @@ def invoke(action, operation, actor, target, serializer, target_id, selected_ids
         if action == "settings.update":
             output = settings_services.update_settings(actor, data)
         elif action == "food.create":
-            output = serialize(
-                "foods", actor, food_services.create_manual_food(actor, data)
-            )
+            food, _ = food_services.create_manual_food(actor, data)
+            output = serialize("foods", actor, food)
         elif action == "food.update":
             output = serialize(
                 "foods", actor, food_services.update_private_food(actor, target, data)

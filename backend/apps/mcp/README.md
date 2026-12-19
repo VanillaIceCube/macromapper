@@ -93,8 +93,8 @@ application's writable serializers.
 | Meals | `meal_diary`, `get_meal`, `nutrition_totals` | Create titled meals and drafts, edit fields or replace `meal_items` through `meal.update`/`meal.draft_update` | Delete |
 | Proposals | `list_proposals` (summaries), `get_proposal` (current-item pages) | Edit fields and `meal_items`, accept a reviewed proposal into a new meal | Delete |
 | Paid estimation | Read proposals before acceptance | All four estimate/follow-up/adjustment actions, with separate estimate scope | None by default; optional preparation remains available |
-| [AI spending](#ai-spending) | `get_ai_budget`, `get_ai_usage`, admin-only `get_ai_spending_report` | — | — |
-| Account settings | `get_settings` | `update_settings` with a request UUID and an empty settings object | — |
+| [AI spending](#ai-spending) | `get_ai_budget`, `get_ai_usage`, admin-only `get_ai_spending_report` | - | - |
+| Account settings | `get_settings` | `update_settings` with a request UUID and an empty settings object | - |
 | Notifications | `list_notifications`, `get_notification` | Read/unread flags; mark all current entries read | Delete one or clear the prepared selection; later arrivals are excluded |
 
 ### AI spending

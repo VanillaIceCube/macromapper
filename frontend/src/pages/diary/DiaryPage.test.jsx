@@ -327,7 +327,7 @@ describe('DiaryPage', () => {
     const [fiber, sodium, sugar, cholesterol] = within(details).getAllByRole('definition');
     expect(fiber).toHaveTextContent('2.5 g');
     expect(sodium).toHaveTextContent('0 mg');
-    expect(within(sugar).getByText('—')).toHaveAttribute('aria-hidden', 'true');
+    expect(within(sugar).getByText('-')).toHaveAttribute('aria-hidden', 'true');
     expect(within(sugar).getByText('Unavailable')).toBeInTheDocument();
     expect(cholesterol).toHaveTextContent('12 mg');
     expect(within(dailySummary).queryByRole('group', { name: /daily total/i })).toBeNull();
@@ -936,7 +936,7 @@ describe('DiaryPage', () => {
     expect(within(dialog).queryByText('0 recent')).not.toBeInTheDocument();
     expect(
       within(dialog).queryByText(
-        'No recent foods are available yet. Search the catalog or create a private food.',
+        'No recent foods are available yet. Search the catalog or create a food.',
       ),
     ).not.toBeInTheDocument();
 
@@ -995,7 +995,7 @@ describe('DiaryPage', () => {
     const dialog = await screen.findByRole('dialog', { name: /Map Your Meal/ });
     expect(
       await within(dialog).findByText(
-        'No recent foods are available yet. Search the catalog or create a private food.',
+        'No recent foods are available yet. Search the catalog or create a food.',
       ),
     ).toBeVisible();
 

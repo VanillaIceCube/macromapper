@@ -63,7 +63,7 @@ const draftSourceLabels = {
   catalog_estimate: 'Catalog Estimate',
   community_estimate: foodProvenanceLabels.community_estimate,
   ai_estimate: foodProvenanceLabels.ai_estimate,
-  user_modified_estimate: 'AI Estimate — Adjusted by You',
+  user_modified_estimate: 'AI Estimate - Adjusted by You',
   user_entered: foodProvenanceLabels.user_entered,
 };
 

@@ -463,7 +463,7 @@ test('preserves unknown calories until an explicit zero is entered', async () =>
   expect(field).toHaveValue(null);
   await user.click(field);
   await user.tab();
-  expect(screen.getByLabelText('Total meal calories')).toHaveTextContent('— kcal');
+  expect(screen.getByLabelText('Total meal calories')).toHaveTextContent('- kcal');
   await user.type(field, '0{Enter}');
   expect(field).toHaveValue(0);
   expect(screen.getByLabelText('Total meal calories')).toHaveTextContent('0 kcal');

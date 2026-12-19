@@ -58,7 +58,7 @@ test.each([
 
 test('preserves the draft edit context on a user-adjusted estimate', () => {
   expect(draftFoodSourceLabel({ source_kind: 'user_modified_estimate' })).toBe(
-    'AI Estimate — Adjusted by You',
+    'AI Estimate - Adjusted by You',
   );
   expect(
     foodEvidenceLabel({

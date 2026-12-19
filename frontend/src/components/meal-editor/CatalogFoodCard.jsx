@@ -81,22 +81,26 @@ export default function CatalogFoodCard({
             </Typography>
           </ButtonBase>
         </Typography>
-        <IconButton
-          size="small"
-          disabled={disabled}
-          aria-pressed={Boolean(selected)}
-          aria-label={selected ? `Remove ${food.name} from meal` : `Add ${food.name} to meal`}
-          onClick={() => onToggleFood(food)}
-          sx={{
-            borderRadius: 'var(--atlas-radius-surface)',
-            border: '1px solid',
-            borderColor: selected ? 'transparent' : 'var(--atlas-border-strong)',
-            color: 'var(--atlas-forest-dark)',
-            bgcolor: selected ? 'var(--atlas-forest-soft)' : 'var(--surface-background)',
-          }}
-        >
-          {selected ? <CheckIcon fontSize="small" /> : <AddIcon fontSize="small" />}
-        </IconButton>
+        {onToggleFood ? (
+          <IconButton
+            size="small"
+            disabled={disabled}
+            aria-pressed={Boolean(selected)}
+            aria-label={selected ? `Remove ${food.name} from meal` : `Add ${food.name} to meal`}
+            onClick={() => onToggleFood(food)}
+            sx={{
+              borderRadius: 'var(--atlas-radius-surface)',
+              border: '1px solid',
+              borderColor: selected ? 'transparent' : 'var(--atlas-border-strong)',
+              color: 'var(--atlas-forest-dark)',
+              bgcolor: selected ? 'var(--atlas-forest-soft)' : 'var(--surface-background)',
+            }}
+          >
+            {selected ? <CheckIcon fontSize="small" /> : <AddIcon fontSize="small" />}
+          </IconButton>
+        ) : (
+          <Chip size="small" label={visibility} variant="outlined" />
+        )}
       </Stack>
       <Box id={detailsId}>
         <Collapse in={detailsOpen} unmountOnExit>

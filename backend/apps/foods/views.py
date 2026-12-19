@@ -1,9 +1,10 @@
+from django.db import transaction
 from rest_framework import status, viewsets
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from .permissions import IsPrivateFoodOwnerOrReadOnly
-from .serializers import FoodItemSerializer
+from .serializers import FoodItemSerializer, FoodItemVersionSerializer, create_food_tree
 from .services import archive_private_food, build_ingredient_map, foods_for
 
 
@@ -74,22 +75,30 @@ class FoodItemViewSet(viewsets.ModelViewSet):
         )
         return Response(serializer.data)
 
+    @transaction.atomic
     def create(self, request, *args, **kwargs):
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        self.perform_create(serializer)
-        instance = serializer.instance
-        version_ids = (
-            [instance.current_version_id] if instance.current_version_id else []
+        instance, submitted = create_food_tree(
+            request.data, self.get_serializer_context()
         )
+        version_ids = {instance.current_version_id, submitted.pk}
         ingredient_map = build_ingredient_map(version_ids)
         output_serializer = self.get_serializer(
             instance,
             context={"request": request, "ingredient_map": ingredient_map},
         )
-        headers = self.get_success_headers(output_serializer.data)
+        data = output_serializer.data
+        data["in_my_foods"] = (
+            instance.owner_id == request.user.pk
+            or submitted.created_by_id == request.user.pk
+            or instance.versions.filter(created_by=request.user).exists()
+        )
+        if submitted.pk != instance.current_version_id:
+            data["submitted_version"] = FoodItemVersionSerializer(
+                submitted, context=output_serializer.context
+            ).data
+        headers = self.get_success_headers(data)
         return Response(
-            output_serializer.data,
+            data,
             status=status.HTTP_201_CREATED,
             headers=headers,
         )

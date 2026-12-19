@@ -83,6 +83,14 @@
   scrollbar-color: var(--atlas-border-strong) transparent;
 }
 
+@media (min-width: 900px) {
+  .mealEditorPane:has([data-food-tree]) {
+    grid-column: 1/-1;
+  }
+  .mealEditorPane:has([data-food-tree]) + .mealEditorDraft {
+    display: none;
+  }
+}
 .mealEditorDraft {
   background: var(--page-background);
   border-inline-start: 1px solid var(--atlas-border);

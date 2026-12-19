@@ -55,14 +55,14 @@ test.each([
     />,
   );
   const total = screen.getByLabelText('Total meal calories');
-  expect(total.textContent).toBe(`${meal ?? '—'} kcal`);
+  expect(total.textContent).toBe(`${meal ?? '-'} kcal`);
   await user.click(
     screen.getByRole('button', { name: '1 ingredient in Blueberry yogurt parfait' }),
   );
   expect(screen.getByLabelText('Total calories for Blueberry yogurt parfait')).toBe(total);
-  expect(total.textContent).toBe(`${recipe ?? '—'} kcal`);
+  expect(total.textContent).toBe(`${recipe ?? '-'} kcal`);
   await user.click(screen.getByRole('button', { name: 'Meal items' }));
-  expect(screen.getByLabelText('Total meal calories').textContent).toBe(`${meal ?? '—'} kcal`);
+  expect(screen.getByLabelText('Total meal calories').textContent).toBe(`${meal ?? '-'} kcal`);
   expect(screen.queryByRole('img')).not.toBeInTheDocument();
 });
 

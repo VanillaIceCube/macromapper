@@ -295,12 +295,22 @@ class FoodItemReferenceSerializer(StrictInputMixin, serializers.Serializer):
 
 
 class FoodIngredientInputSerializer(FoodItemReferenceSerializer):
+    food_version_id = serializers.IntegerField(min_value=1, required=False)
     servings = serializers.DecimalField(
         max_digits=10,
         decimal_places=4,
         min_value=Decimal("0.0001"),
     )
     position = serializers.IntegerField(min_value=0, max_value=32767, default=0)
+
+    def validate(self, attrs):
+        expected = attrs.pop("food_version_id", None)
+        food = attrs["food_item"]
+        if expected is not None and expected != food.current_version_id:
+            raise serializers.ValidationError(
+                f"{food.name} changed. Remove it and select it again before saving."
+            )
+        return attrs
 
     def validate_food_item_id(self, food_item):
         actor = _actor(self.context)
@@ -420,7 +430,43 @@ class FoodItemSerializer(StrictInputMixin, serializers.ModelSerializer):
         return validate_food_data(_actor(self.context), attrs, self.instance)
 
     def create(self, validated_data):
-        return create_manual_food(_actor(self.context), validated_data)
+        food, self.submitted_version = create_manual_food(
+            _actor(self.context), validated_data
+        )
+        return food
 
     def update(self, instance, validated_data):
         return update_private_food(_actor(self.context), instance, validated_data)
+
+
+def create_food_tree(data, context, *, depth=0):
+    """Resolve new ingredients inside the POST transaction, never during validation."""
+    if depth >= 10:
+        raise serializers.ValidationError("Use at most 10 levels of new foods.")
+    definition = data.get("definition") if isinstance(data, Mapping) else None
+    rows = definition.get("ingredients") if isinstance(definition, Mapping) else None
+    submitted = {}
+    if isinstance(rows, list):
+        resolved = []
+        for index, row in enumerate(rows):
+            if isinstance(row, Mapping) and "new_food" in row:
+                if "food_item_id" in row or "food_version_id" in row:
+                    raise serializers.ValidationError(
+                        "Choose a catalog ingredient or create a new one."
+                    )
+                row = dict(row)
+                child, version = create_food_tree(
+                    row.pop("new_food"), context, depth=depth + 1
+                )
+                row["food_item_id"] = child.pk
+                submitted[index] = version
+            resolved.append(row)
+        data = {**data, "definition": {**definition, "ingredients": resolved}}
+    serializer = FoodItemSerializer(data=data, context=context)
+    serializer.is_valid(raise_exception=True)
+    # A stronger catalog version may remain preferred after a public submission.
+    for index, version in submitted.items():
+        serializer.validated_data["definition"]["ingredients"][index][
+            "food_version"
+        ] = version
+    return serializer.save(), serializer.submitted_version

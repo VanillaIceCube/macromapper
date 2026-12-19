@@ -87,7 +87,7 @@ function PortionNumber({
       className={className}
       type="number"
       value={text ?? value}
-      placeholder="—"
+      placeholder="-"
       readOnly={locked}
       title={locked ? 'Enter calories for an ingredient first.' : undefined}
       endAdornment={

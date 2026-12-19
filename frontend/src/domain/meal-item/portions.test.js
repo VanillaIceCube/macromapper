@@ -21,7 +21,7 @@ const measuredItem = {
 describe('meal item portions', () => {
   test('supplies safe fallbacks for absent portion data', () => {
     expect(portionOptions(null)).toEqual([
-      { key: 'base', label: '— serving', unit_label: 'serving', serving_multiplier: '1' },
+      { key: 'base', label: '- serving', unit_label: 'serving', serving_multiplier: '1' },
     ]);
     expect(selectedPortion(undefined).key).toBe('base');
     expect(nativeMeasurementPortion(null)).toBeNull();

@@ -1,6 +1,7 @@
 import { apiFetch } from '../http/requestClient';
 import {
   createDraftAdjustment,
+  createFood,
   createMealFromDraft,
   createMealProposal,
   fetchDailyDiary,
@@ -23,6 +24,32 @@ describe('mealApiClient', () => {
         proposal: { id: 90, title: 'Apple snack', meal_items: [] },
       }),
     );
+  });
+
+  test('sends a structured food and scopes My Foods to the signed-in account', async () => {
+    const payload = {
+      name: 'Rice',
+      origin: 'generic',
+      visibility: 'public',
+      definition: { serving_quantity: '100', serving_unit: 'g', nutrients: { calories: '120' } },
+    };
+    const saved = { id: 7, current_version: { id: 8 }, submitted_version: { id: 9 } };
+    apiFetch
+      .mockResolvedValueOnce(Response.json(saved))
+      .mockResolvedValueOnce(Response.json([saved]));
+    await expect(createFood(payload)).resolves.toEqual(saved);
+    expect(apiFetch).toHaveBeenCalledWith('/api/food-items/', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    await expect(searchFoods('Rice', { mine: true })).resolves.toEqual([saved]);
+    expect(apiFetch).toHaveBeenLastCalledWith('/api/food-items/?search=Rice&mine=true', undefined);
+  });
+
+  test('does not treat an incomplete food response as a confirmed save', async () => {
+    apiFetch.mockResolvedValueOnce(Response.json({ id: 7 }));
+    await expect(createFood({})).rejects.toThrow('Could not confirm the save');
   });
 
   test('starts a draft adjustment without a proposal ID', async () => {

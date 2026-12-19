@@ -16,8 +16,15 @@ Start with the entry points below. The architecture guide covers folder ownershi
 | Diary and daily totals | [DiaryPage](src/pages/diary/DiaryPage.jsx) and [saved meal cards](src/components/diary/DiaryMealCard.jsx) |
 | Macro Balance and calorie comparisons | [Shared arc](src/components/nutrition/MacroBalance.jsx), [macro legend](src/components/nutrition/MacroLegend.jsx), and [stacked calorie bar](src/components/nutrition/MacroCalorieBar.jsx) |
 | Meal drafts, estimates, and saving | [MealEditorDialog](src/components/meal-editor/MealEditorDialog.jsx) |
+| My Foods and inline food creation | [My Foods](src/pages/foods/MyFoodsPage.jsx), [creation and review form](src/components/foods/FoodCreationForm.jsx) and [draft validation and payload](src/domain/food/foodDraft.js) |
 | Food rows in the editor and Meal Log | [Shared food row](src/components/nutrition/MealFoodRow.jsx), [editable portions](src/components/meal-editor/MealItemEditorList.jsx), and [saved meal cards](src/components/diary/DiaryMealCard.jsx) |
 | Food search, filters, and pagination | [FoodCatalogPicker](src/components/meal-editor/FoodCatalogPicker.jsx) and [food result cards](src/components/meal-editor/CatalogFoodCard.jsx) |
+
+The navigation drawer opens **My Foods** at `/my-foods`. The same **Create food** form opens inside the catalog panel for manual meals and AI review. Public is preselected. Only Homemade offers Private. The review step shows who can reuse the food and requires an explicit save or publication. Leaving the form keeps its draft while the picker remains open.
+
+**Add ingredient** offers catalog search and **Create ingredient**. In the [food tree](src/components/foods/FoodTree.jsx), select a food to edit it. On a phone, use the path above the form to return to a parent. **Done** returns to the parent without publishing anything. Changes to portions update totals up the tree.
+
+**Review foods** lists each new food and its audience. A public food can only use public ingredients. The server saves the whole tree together. Only one serving of the finished dish joins the meal draft, using the submitted version. The meal stays editable until **Save meal**. Cancelling the meal does not undo a food publication.
 
 <a id="-domain-architecture"></a>
 
@@ -111,7 +118,7 @@ and **Your meal** share a draft and a save action. Filter the catalog by visibil
 origin, producer or provenance. Select a food’s name to inspect its nutrition and
 sources, or use the plus or check to add or remove it. Portion edits update the
 chart and totals. Each saved meal shows its provenance and confidence.
-Official/verified, catalog-estimate, AI-estimate, and **AI estimate — adjusted
+Official/verified, catalog-estimate, AI-estimate, and **AI estimate - adjusted
 by you** labels always accompany their sources and confidence rather than
 relying on color alone. AI estimates create public catalog definitions. Edits to consumed nutrition and ingredients stay private on the meal and its ingredient rows.
 
@@ -262,7 +269,7 @@ npm run build
 ```
 
 The phone calendar dismissal tests also run with `npm test`. To check calendar
-dismissal, Meal Log button hit areas, and long client IDs on Connected Apps in touch-enabled Chromium, install it once with
+dismissal, Meal Log button hit areas, Food tree navigation at desktop and phone widths, and long client IDs on Connected Apps in touch-enabled Chromium, install it once with
 `npx playwright install chromium` and run `npm run test:browser`.
 
 ## 🛠️ Maintenance

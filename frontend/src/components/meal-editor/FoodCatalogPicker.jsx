@@ -1,9 +1,11 @@
 import useSession, { useSessionGuard } from '../../hooks/authentication/useSession';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import AddIcon from '@mui/icons-material/Add';
 import SearchIcon from '@mui/icons-material/Search';
 import TuneIcon from '@mui/icons-material/Tune';
 import {
   Box,
+  Alert,
   Button,
   Chip,
   CircularProgress,
@@ -25,6 +27,8 @@ import { searchFoods } from '../../services/meals/mealApiClient';
 import { foodProvenanceLabels } from '../nutrition/nutritionPresentation';
 import RequestStatus from '../app-core/RequestStatus';
 import CatalogFoodCard from './CatalogFoodCard';
+import FoodCreationForm from '../foods/FoodCreationForm';
+import { newFood } from '../../domain/food/foodDraft';
 import editorStyles from './MealEditorDialog.module.css';
 
 const catalogPageSize = 20;
@@ -76,7 +80,11 @@ function showsRecentFoods(filters) {
 
 export default function FoodCatalogPicker({
   open,
-  mealItems,
+  mealItems = [],
+  mine = false,
+  mode = 'catalog',
+  onModeChange,
+  disabled,
   focusSearchOnOpen,
   onAddFood,
   onRemoveFood,
@@ -84,6 +92,8 @@ export default function FoodCatalogPicker({
   const isSignedIn = Boolean(useSession().accessToken);
   const isCurrentSession = useSessionGuard();
   const [draftFilters, setDraftFilters] = useState(defaultCatalogFilters);
+  const [foodDraft, setFoodDraft] = useState(null);
+  const [notice, setNotice] = useState('');
   const [appliedFilters, setAppliedFilters] = useState(null);
   const [catalogFiltersOpen, setCatalogFiltersOpen] = useState(false);
   const [catalogError, setCatalogError] = useState(null);
@@ -151,6 +161,7 @@ export default function FoodCatalogPicker({
       };
 
       const options = {
+        ...(mine && { mine: true }),
         limit: catalogPageSize + 1,
         offset,
         ordering: catalogOrdering[filters.sort] ?? (query ? 'relevance,name,id' : newestFoodsFirst),
@@ -177,7 +188,7 @@ export default function FoodCatalogPicker({
         if (isLatestRequest()) setCatalogLoading(null);
       }
     },
-    [isSignedIn, isCurrentSession],
+    [isSignedIn, isCurrentSession, mine],
   );
 
   const updateDraftFilter = (name, value) => {
@@ -197,6 +208,8 @@ export default function FoodCatalogPicker({
   useEffect(() => {
     if (!open) return undefined;
     setDraftFilters(defaultCatalogFilters);
+    setFoodDraft(null);
+    setNotice('');
     setCatalogFiltersOpen(false);
     setFoods([]);
     setNextPageOffset(null);
@@ -210,11 +223,16 @@ export default function FoodCatalogPicker({
   }, [open, loadCatalogPage]);
 
   useEffect(() => {
-    if (!open || !focusSearchOnOpen || window.matchMedia?.('(pointer: coarse)').matches)
+    if (
+      !open ||
+      mode !== 'catalog' ||
+      !focusSearchOnOpen ||
+      window.matchMedia?.('(pointer: coarse)').matches
+    )
       return undefined;
     const frame = window.requestAnimationFrame(() => catalogSearchRef.current?.focus());
     return () => window.cancelAnimationFrame(frame);
-  }, [open, focusSearchOnOpen]);
+  }, [open, focusSearchOnOpen, mode]);
 
   const toggleFood = (food) => {
     const selected = selectedFoods.get(String(food.id));
@@ -230,20 +248,74 @@ export default function FoodCatalogPicker({
     });
   };
 
+  function completeCreation(food, existing) {
+    setFoodDraft(null);
+    onModeChange('catalog');
+    if (mine) {
+      setNotice(
+        food.in_my_foods === false
+          ? `${food.name} already matches a public version. No new version was added to My Foods.`
+          : `${food.name} saved · ${food.visibility === 'private' ? 'Private' : 'Public'}`,
+      );
+    } else {
+      onAddFood(food);
+    }
+    if (!existing) {
+      setDraftFilters(defaultCatalogFilters);
+      setCatalogFiltersOpen(false);
+      loadCatalogPage(defaultCatalogFilters);
+    }
+  }
+
+  if (mode !== 'catalog') {
+    return (
+      <FoodCreationForm
+        inMeal={!mine}
+        food={foodDraft ?? newFood(draftFilters.query.trim())}
+        onChange={setFoodDraft}
+        saving={mode === 'saving'}
+        onSavingChange={(saving) => onModeChange(saving ? 'saving' : 'create')}
+        onCancel={() => onModeChange('catalog')}
+        onComplete={completeCreation}
+      />
+    );
+  }
+
   return (
     <Box component="section" aria-labelledby="food-search-heading">
       <div className={editorStyles.mealEditorSectionTitle}>
         <Typography id="food-search-heading" component="h3" variant="h5">
-          Food catalog
+          {mine ? 'My Foods' : 'Food catalog'}
         </Typography>
-        {appliedFilters && !searching && !catalogError && (
-          <Typography variant="caption" color="text.secondary">
-            {`${foods.length} ${showingRecentFoods ? 'recent' : 'shown'}`}
-          </Typography>
+        {onModeChange && (
+          <Button
+            size="small"
+            variant="outlined"
+            startIcon={<AddIcon />}
+            disabled={disabled}
+            sx={{ px: 1, flexShrink: 0 }}
+            onClick={() => {
+              setNotice('');
+              onModeChange('create');
+            }}
+          >
+            Create food
+          </Button>
         )}
       </div>
+      {notice && (
+        <Alert severity="success" onClose={() => setNotice('')} sx={{ mb: 1 }}>
+          {notice}
+        </Alert>
+      )}
+      {appliedFilters && !searching && !catalogError && (
+        <Typography variant="caption" color="text.secondary">
+          {`${foods.length} ${showingRecentFoods ? 'recent' : 'shown'}`}
+        </Typography>
+      )}
       <Box
         component="form"
+        sx={{ mt: 0.5 }}
         onSubmit={(event) => {
           event.preventDefault();
           loadCatalogPage(draftFilters);
@@ -475,7 +547,7 @@ export default function FoodCatalogPicker({
               selected={selectedFoods.has(String(food.id))}
               disabled={searching}
               detailsOpen={catalogDetailFoodIds.has(food.id)}
-              onToggleFood={toggleFood}
+              onToggleFood={mine ? undefined : toggleFood}
               onToggleDetails={toggleCatalogDetails}
             />
           ))}
@@ -496,7 +568,9 @@ export default function FoodCatalogPicker({
         !catalogError && (
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5 }}>
             {showingRecentFoods
-              ? 'No recent foods are available yet. Search the catalog or create a private food.'
+              ? mine
+                ? 'Create a food to see it here.'
+                : 'No recent foods are available yet. Search the catalog or create a food.'
               : !appliedFilters
                 ? 'Search by food or producer to see matching foods.'
                 : 'No foods matched this search and filter combination. Clear a filter or try another term.'}

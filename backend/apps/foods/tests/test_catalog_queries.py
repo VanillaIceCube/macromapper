@@ -22,6 +22,24 @@ from .helpers import FoodApiFixtures, food_definition
 
 
 class CatalogQueryTests(FoodApiFixtures, APITestCase):
+    def test_my_foods_includes_only_owned_foods_and_my_version_contributions(self):
+        url = "/api/food-items/"
+        self.client.force_authenticate(self.owner)
+        results = self.client.get(url, {"mine": "true"})
+        self.assertEqual(
+            {row["id"] for row in results.data},
+            {self.public_food.pk, self.private_food.pk},
+        )
+        self.client.force_authenticate(self.other_user)
+        results = self.client.get(url, {"mine": "true"})
+        self.assertEqual([row["id"] for row in results.data], [self.other_food.pk])
+        self.assertEqual(
+            self.client.get(url, {"mine": "true", "search": "apple"}).data, []
+        )
+        self.assertEqual(
+            self.client.get(url, {"mine": str(self.owner.pk)}).status_code, 400
+        )
+
     def test_food_endpoint_requires_authentication(self):
         food_response = self.client.get("/api/food-items/")
 

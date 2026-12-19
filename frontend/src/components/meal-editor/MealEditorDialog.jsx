@@ -68,6 +68,8 @@ const mealDraftFingerprint = ({ title, notes, entryDate, items }) =>
 export default function MealEditorDialog({ date, meal, open, launchMode, onClose, onSaved }) {
   const narrow = useMediaQuery((theme) => theme.breakpoints.down('md'));
   const [pane, setPane] = useState(meal ? 'draft' : 'catalog');
+  const [foodMode, setFoodMode] = useState('catalog');
+  const creatingFood = foodMode !== 'catalog';
   const [dateNotesOpen, setDateNotesOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const draftTabRef = useRef(null);
@@ -110,6 +112,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
     const initialDate = meal?.entry_date ?? date;
     const initialItems = meal ? meal.meal_items.map(savedMealItemToEditableMealItem) : [];
     setPane(meal ? 'draft' : 'catalog');
+    setFoodMode('catalog');
     setDateNotesOpen(false);
     setAiOpen(false);
     setEstimateDescription('');
@@ -197,6 +200,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
       setLastRemoval(null);
     }
     setDraftItems((current) => [...current, catalogFoodToMealItem(food)]);
+    if (creatingFood) setPane('draft');
     showSnackbar('success', `${food.name} added to meal.`);
   };
 
@@ -379,7 +383,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
   const HeaderIcon =
     isEstimateStep || proposalContext ? AutoAwesomeIcon : RestaurantMenuOutlinedIcon;
   const estimate = proposalContext ?? meal?.estimate_source;
-  const busy = estimating || saving || adjustmentBusy;
+  const busy = estimating || saving || adjustmentBusy || foodMode === 'saving';
   const reviewing = narrow && pane === 'catalog' && !isEstimateStep;
   const foodCount = `${items.length} ${items.length === 1 ? 'food' : 'foods'}`;
 
@@ -387,7 +391,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
     <>
       <Dialog
         open={open}
-        onClose={busy ? undefined : requestClose}
+        onClose={busy ? undefined : creatingFood ? () => setFoodMode('catalog') : requestClose}
         fullScreen={narrow}
         maxWidth={false}
         aria-labelledby="map-your-meal-header-title"
@@ -420,7 +424,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
               value="catalog"
               id="meal-catalog-tab"
               aria-controls="meal-catalog-pane"
-              label="Find food"
+              label={creatingFood ? 'Create food' : 'Find food'}
             />
             <Tab
               value="draft"
@@ -466,6 +470,9 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
               >
                 <FoodCatalogPicker
                   open={open}
+                  mode={foodMode}
+                  onModeChange={setFoodMode}
+                  disabled={busy}
                   mealItems={items}
                   focusSearchOnOpen={!meal && launchMode === 'add'}
                   onAddFood={addFood}
@@ -602,7 +609,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
                           maxRows={3}
                           size="small"
                           slotProps={{ htmlInput: { maxLength: 500 } }}
-                          disabled={adjustmentBusy}
+                          disabled={adjustmentBusy || creatingFood}
                           fullWidth
                         />
                         <Button
@@ -616,7 +623,9 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
                             )
                           }
                           onClick={applyAdjustment}
-                          disabled={adjustmentBusy || !adjustment.trim() || !entryDate}
+                          disabled={
+                            adjustmentBusy || creatingFood || !adjustment.trim() || !entryDate
+                          }
                           sx={{ alignSelf: 'flex-start' }}
                         >
                           {adjustmentBusy ? 'Adjusting…' : 'Apply adjustment'}
@@ -653,46 +662,53 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
             {error}
           </Alert>
         )}
-        <DialogActions className={styles.mealEditorFooter} disableSpacing>
-          {!isEstimateStep && (
-            <Box className={styles.mealEditorTotal}>
-              <Typography variant="body2" className="numeric-data" sx={{ fontWeight: 750 }}>
-                {formatWholeNutritionAmount(nutrition.calories)} kcal
-              </Typography>
-              <Typography variant="caption" color="text.secondary">
-                {foodCount}
-              </Typography>
-            </Box>
-          )}
-          <Button onClick={requestClose} disabled={busy}>
-            Cancel
-          </Button>
-          {isEstimateStep ? (
-            <Button variant="contained" color="secondary" onClick={createEstimate} disabled={busy}>
-              {estimating ? 'Estimating…' : 'Create estimate'}
+        {!creatingFood && (
+          <DialogActions className={styles.mealEditorFooter} disableSpacing>
+            {!isEstimateStep && (
+              <Box className={styles.mealEditorTotal}>
+                <Typography variant="body2" className="numeric-data" sx={{ fontWeight: 750 }}>
+                  {formatWholeNutritionAmount(nutrition.calories)} kcal
+                </Typography>
+                <Typography variant="caption" color="text.secondary">
+                  {foodCount}
+                </Typography>
+              </Box>
+            )}
+            <Button onClick={requestClose} disabled={busy}>
+              Cancel
             </Button>
-          ) : reviewing ? (
-            <Button
-              variant="contained"
-              endIcon={<ArrowForwardIcon />}
-              onClick={() => {
-                setPane('draft');
-                draftTabRef.current?.focus();
-              }}
-            >
-              Review meal
-            </Button>
-          ) : (
-            <Button
-              variant="contained"
-              startIcon={<CheckIcon />}
-              onClick={save}
-              disabled={busy || !items.length || !entryDate}
-            >
-              {saving ? 'Saving…' : meal ? 'Save changes' : 'Save meal'}
-            </Button>
-          )}
-        </DialogActions>
+            {isEstimateStep ? (
+              <Button
+                variant="contained"
+                color="secondary"
+                onClick={createEstimate}
+                disabled={busy}
+              >
+                {estimating ? 'Estimating…' : 'Create estimate'}
+              </Button>
+            ) : reviewing ? (
+              <Button
+                variant="contained"
+                endIcon={<ArrowForwardIcon />}
+                onClick={() => {
+                  setPane('draft');
+                  draftTabRef.current?.focus();
+                }}
+              >
+                Review meal
+              </Button>
+            ) : (
+              <Button
+                variant="contained"
+                startIcon={<CheckIcon />}
+                onClick={save}
+                disabled={busy || !items.length || !entryDate}
+              >
+                {saving ? 'Saving…' : meal ? 'Save changes' : 'Save meal'}
+              </Button>
+            )}
+          </DialogActions>
+        )}
       </Dialog>
       <Dialog
         open={discardOpen}

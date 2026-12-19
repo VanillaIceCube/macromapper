@@ -15,7 +15,7 @@ from .models import (
 def admin_change_link(obj, label=None):
     """Return a consistent link to another admin record."""
     if obj is None:
-        return "—"
+        return "-"
     url = reverse(
         f"admin:{obj._meta.app_label}_{obj._meta.model_name}_change",
         args=(obj.pk,),
@@ -66,7 +66,7 @@ class NutritionSourceInline(ImmutableAdminMixin, admin.TabularInline):
     @admin.display(description="Source")
     def source_link(self, obj):
         if not obj.url:
-            return "—"
+            return "-"
         return format_html(
             '<a href="{}" target="_blank" rel="noopener">Open source ↗</a>',
             obj.url,
@@ -170,7 +170,7 @@ class FoodItemAdmin(admin.ModelAdmin):
     def current_version_summary(self, obj):
         version = obj.current_version
         if version is None:
-            return "—"
+            return "-"
         serving = version.serving_label or (
             f"{display_number(version.serving_quantity)} "
             f"{version.get_serving_unit_display()}"
@@ -356,7 +356,7 @@ class FoodItemVersionAdmin(ImmutableAdminMixin, admin.ModelAdmin):
             f"{display_number(obj.serving_quantity)} {obj.get_serving_unit_display()}"
         )
 
-    @admin.display(description="Calories", ordering="calories", empty_value="—")
+    @admin.display(description="Calories", ordering="calories", empty_value="-")
     def calories_display(self, obj):
         return (
             f"{display_number(obj.calories)} kcal" if obj.calories is not None else None
@@ -366,7 +366,7 @@ class FoodItemVersionAdmin(ImmutableAdminMixin, admin.ModelAdmin):
     def macro_summary(self, obj):
         values = (obj.protein, obj.carbohydrates, obj.fat)
         return " / ".join(
-            "—" if value is None else f"{display_number(value)}g" for value in values
+            "-" if value is None else f"{display_number(value)}g" for value in values
         )
 
     @admin.display(description="Sources", ordering="_admin_source_count")
@@ -448,7 +448,7 @@ class NutritionSourceAdmin(ImmutableAdminMixin, admin.ModelAdmin):
     @admin.display(description="Source")
     def source_link(self, obj):
         if not obj.url:
-            return "—"
+            return "-"
         return format_html(
             '<a href="{}" target="_blank" rel="noopener">Open source ↗</a>',
             obj.url,
