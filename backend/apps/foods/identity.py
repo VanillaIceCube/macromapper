@@ -176,14 +176,17 @@ def evidence_signature(evidence_record, sources, *, provenance, evidence):
     """Use a stable byte representation across changes to API and model names."""
     if evidence.get("status") == "source_backed_ai_ingredients":
         evidence = {**evidence, "status": "source_backed_ai_components"}
-    return digest(
-        {
-            "provenance": provenance,
-            "confidence_score": number(evidence_record.confidence_score, 3),
-            "nutrition_evidence": evidence,
-            "estimation_provider": evidence_record.estimation_provider,
-            "estimation_model": evidence_record.estimation_model,
-            "estimation_response_id": evidence_record.estimation_response_id,
-            "sources": sorted(sources, key=lambda source: source["url"]),
-        }
-    )
+    payload = {
+        "provenance": provenance,
+        "confidence_score": number(evidence_record.confidence_score, 3),
+        "nutrition_evidence": evidence,
+        "estimation_provider": evidence_record.estimation_provider,
+        "estimation_model": evidence_record.estimation_model,
+        "estimation_response_id": evidence_record.estimation_response_id,
+        "sources": sorted(sources, key=lambda source: source["url"]),
+    }
+    # Migration 0011 also signs evidence that predates client attribution.
+    for key in ("client_reported_provider", "client_reported_model"):
+        if value := getattr(evidence_record, key, ""):
+            payload[key] = value
+    return digest(payload)

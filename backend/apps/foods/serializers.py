@@ -196,6 +196,12 @@ class FoodItemVersionSerializer(serializers.ModelSerializer):
     estimation_model = serializers.CharField(
         source="original_evidence.estimation_model", read_only=True
     )
+    client_reported_provider = serializers.CharField(
+        source="original_evidence.client_reported_provider", read_only=True
+    )
+    client_reported_model = serializers.CharField(
+        source="original_evidence.client_reported_model", read_only=True
+    )
     nutrient_provenance = serializers.SerializerMethodField()
 
     def get_nutrient_provenance(self, instance):
@@ -225,6 +231,8 @@ class FoodItemVersionSerializer(serializers.ModelSerializer):
             "confidence_score",
             "estimation_provider",
             "estimation_model",
+            "client_reported_provider",
+            "client_reported_model",
             "nutrients",
             "sources",
             "ingredients",

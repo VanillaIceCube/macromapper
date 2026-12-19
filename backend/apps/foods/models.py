@@ -393,6 +393,8 @@ class FoodVersionEvidence(models.Model):
     estimation_provider = models.CharField(max_length=80, blank=True)
     estimation_model = models.CharField(max_length=120, blank=True)
     estimation_response_id = models.CharField(max_length=160, blank=True)
+    client_reported_provider = models.CharField(max_length=80, blank=True)
+    client_reported_model = models.CharField(max_length=120, blank=True)
     confidence_score = models.DecimalField(
         max_digits=4,
         decimal_places=3,

@@ -172,6 +172,8 @@ def _record_definition(*, food_item, definition, created_by):
         estimation_provider=fields.pop("estimation_provider", ""),
         estimation_model=fields.pop("estimation_model", ""),
         estimation_response_id=fields.pop("estimation_response_id", ""),
+        client_reported_provider=fields.pop("client_reported_provider", ""),
+        client_reported_model=fields.pop("client_reported_model", ""),
     )
     evidence = fields.pop("nutrient_provenance", {})
     evidence_record.nutrient_provenance = (
@@ -577,6 +579,15 @@ def validate_food_data(actor, attrs, instance=None):
     if definition is not None:
         # The manual write path determines attribution, even for an edited food.
         public = visibility == FoodItem.Visibility.PUBLIC
+        if not public and (
+            definition.get("holistic_provenance")
+            == FoodVersionEvidence.Provenance.AI_ESTIMATE
+            or definition.get("client_reported_provider")
+            or definition.get("client_reported_model")
+        ):
+            raise APIValidationError(
+                {"visibility": "Client estimates require explicit public visibility."}
+            )
         attrs["definition"] = {
             **definition,
             "holistic_provenance": FoodVersionEvidence.Provenance.COMMUNITY_ESTIMATE

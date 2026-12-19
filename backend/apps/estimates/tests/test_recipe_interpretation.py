@@ -104,7 +104,7 @@ class InitialRecipeInterpretationTests(TestCase):
                     configured.return_value.estimate.return_value = estimate
                     proposal = create_proposal(
                         owner=self.owner,
-                        description=f"I ate {wording} plus chicken and yogurt",
+                        original_description=f"I ate {wording} plus chicken and yogurt",
                         entry_date=date(2026, 11, 11),
                     )
                 meal = accept_reviewed_proposal(self.owner, proposal)
@@ -168,7 +168,9 @@ class InitialRecipeInterpretationTests(TestCase):
             "apps.estimates.services.get_estimation_provider", return_value=configured
         ):
             proposal = create_proposal(
-                owner=self.owner, description=description, entry_date=date(2026, 11, 11)
+                owner=self.owner,
+                original_description=description,
+                entry_date=date(2026, 11, 11),
             )
         configured.extract_intents.assert_not_called()
         configured.estimate.assert_called_once_with(description)
@@ -203,7 +205,7 @@ class InitialRecipeInterpretationTests(TestCase):
         ):
             proposal = create_proposal(
                 owner=self.owner,
-                description="Fruit smoothie",
+                original_description="Fruit smoothie",
                 entry_date=date(2026, 11, 11),
             )
         self.assertEqual(len(proposal.meal_items[0]["portion_options"]), 20)
@@ -238,7 +240,7 @@ class InitialRecipeInterpretationTests(TestCase):
         with patch("apps.estimates.services.get_estimation_provider") as configured:
             proposal = create_proposal(
                 owner=self.owner,
-                description="one small red apple + one large red apple",
+                original_description="one small red apple + one large red apple",
                 entry_date=date(2026, 11, 11),
             )
         configured.assert_not_called()
@@ -288,7 +290,7 @@ class InitialRecipeInterpretationTests(TestCase):
         ):
             proposal = create_proposal(
                 owner=self.owner,
-                description=description,
+                original_description=description,
                 entry_date=date(2026, 11, 11),
             )
         configured.extract_intents.assert_called_once_with(description)

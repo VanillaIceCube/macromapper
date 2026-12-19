@@ -201,6 +201,30 @@ class MCPExecutionTests(MCPToolFixtures, TestCase):
                 queries.list_records(raw, "foods", {}, 10, 0)
         self.assertFalse(AccessToken.objects.exists())
 
+    def test_legacy_estimate_description_never_reserves_or_runs_paid_work(self):
+        for submit in (services.execute_change, services.prepare_change):
+            for extra in ({}, {"original_description": "Rice"}):
+                request = self.request(
+                    "proposal.estimate",
+                    payload={
+                        "description": "Rice",
+                        "entry_date": "2026-10-30",
+                        **extra,
+                    },
+                )
+                with (
+                    self.subTest(submit=submit.__name__, extra=extra),
+                    patch(
+                        "apps.estimates.services.get_estimation_provider"
+                    ) as provider,
+                ):
+                    with self.assertRaises(ValidationError):
+                        submit(self.raw, *self.arguments(request))
+                    provider.assert_not_called()
+        self.assertFalse(Execution.objects.exists())
+        self.assertFalse(Confirmation.objects.exists())
+        self.assertFalse(MealProposal.objects.exists())
+
     def test_paid_and_nonpaid_tools_cannot_be_mixed_or_reserve_invalid_requests(self):
         nonpaid = self.request()
         paid = self.request(

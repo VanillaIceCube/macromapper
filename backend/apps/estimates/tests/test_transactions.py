@@ -125,7 +125,9 @@ class EstimationTransactionTests(TransactionTestCase):
         ):
             with self.assertRaisesRegex(RuntimeError, "revision failure"):
                 create_proposal(
-                    owner=owner, description="Unknown meal", entry_date="2026-10-11"
+                    owner=owner,
+                    original_description="Unknown meal",
+                    entry_date="2026-10-11",
                 )
         self.assertFalse(FoodItem.objects.exists())
         self.assertFalse(MealProposal.objects.exists())
@@ -158,7 +160,7 @@ class EstimationTransactionTests(TransactionTestCase):
             with self.assertRaises(EstimationProviderError):
                 create_proposal(
                     owner=owner,
-                    description="Unknown mixed meal",
+                    original_description="Unknown mixed meal",
                     entry_date="2026-10-11",
                 )
         self.assertTrue(

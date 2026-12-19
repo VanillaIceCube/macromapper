@@ -445,6 +445,9 @@ class MealEstimateSourceSerializer(serializers.ModelSerializer):
 
 
 class MealProposalSerializer(StrictInputMixin, serializers.ModelSerializer):
+    estimate_fields = frozenset({"original_description", "entry_date"})
+    review_fields = frozenset({"title", "notes", "entry_date", "meal_items"})
+
     original_description = serializers.CharField(max_length=2000)
     title = serializers.CharField(max_length=120, required=False)
     meal_items = ProposalItemsField(required=False)
@@ -488,11 +491,7 @@ class MealProposalSerializer(StrictInputMixin, serializers.ModelSerializer):
         )
 
     def validate(self, attrs):
-        allowed = (
-            {"title", "notes", "entry_date", "meal_items"}
-            if self.instance
-            else {"original_description", "entry_date"}
-        )
+        allowed = self.review_fields if self.instance else self.estimate_fields
         if unexpected := attrs.keys() - allowed:
             raise serializers.ValidationError(
                 {key: "This field is not writable here." for key in unexpected}

@@ -269,6 +269,8 @@ Corrections target existing keys. They can move an ingredient, set an absolute f
 
 ### Nutrition evidence
 
+Food migration `0020` adds `client_reported_provider` and `client_reported_model` to each evidence record. Only [MCP food creation](apps/mcp/README.md#client-estimates) accepts these public labels. Both REST and MCP return the original labels for the version. MacroMapper's own provider and model fields remain server-controlled. Client attribution affects the evidence signature only when supplied. It leaves existing signatures, verification, confidence and AI spending unchanged.
+
 Each `FoodVersionEvidence` record describes one estimate or check. Its `holistic_provenance` records the origin of the full set of values. An AI estimate remains an AI estimate even if an official source confirms every nutrient. The required `nutrient_provenance` records coverage and supporting links per nutrient. The app fills it in for manual entries, including zero values. Migration `0014` marks missing historical evidence as unverified. The API exposes both provenance fields by their model names.
 
 Use `version.evidence_records` to read all checks for a food version. Each check can cite several sources. Each `NutritionSource` links to one evidence record through `food_version_evidence`. The `publisher` identifies who published the page. New citations require `retrieved_facts` with `retrieved` set to true and at least one recognized, finite, nonnegative nutrient amount. Zero counts. AI estimates can still be saved when no citation qualifies. A retrieved fact alone does not verify a nutrient. A later check can cite the same URL without replacing earlier evidence.

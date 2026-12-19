@@ -254,6 +254,8 @@ def catalog_state(food_ids, version_ids, owner):
             "estimation_provider",
             "estimation_model",
             "estimation_response_id",
+            "client_reported_provider",
+            "client_reported_model",
             "holistic_provenance",
             "is_preferred",
             "nutrient_provenance",

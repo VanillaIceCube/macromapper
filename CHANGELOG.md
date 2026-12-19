@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- MCP clients that estimate their own foods can include the provider and model alongside citations when creating a public food. MacroMapper records the labels as client-reported and leaves the nutrition unverified.
 - Create a food from **My Foods** or directly in **Map Your Meal**, including during AI review. Review the serving, nutrients, ingredients and audience before saving. In the meal editor, the new food joins the draft without saving the meal.
 - Build a recipe inside another recipe with **Add ingredient → Create ingredient**. Review the visibility of each new food and save them together. Only the finished dish goes into the meal.
 

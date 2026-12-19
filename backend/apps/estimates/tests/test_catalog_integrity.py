@@ -167,7 +167,7 @@ class CatalogIntegrityTests(TestCase):
         with patch("apps.estimates.services.get_estimation_provider") as provider:
             proposal = create_proposal(
                 owner=self.other,
-                description="Cheese Pizza Slice from Costco Food Court",
+                original_description="Cheese Pizza Slice from Costco Food Court",
                 entry_date=date(2026, 11, 11),
             )
         provider.assert_not_called()
@@ -255,7 +255,7 @@ class CatalogIntegrityTests(TestCase):
         with patch("apps.estimates.services.get_estimation_provider"):
             proposal = create_proposal(
                 owner=self.owner,
-                description="Cheese Pizza Slice from Costco Food Court",
+                original_description="Cheese Pizza Slice from Costco Food Court",
                 entry_date=date(2026, 11, 11),
             )
         before = deepcopy(proposal.revisions.get().meal_items)

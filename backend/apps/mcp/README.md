@@ -114,13 +114,33 @@ Use the same [food and diary contract](../../README.md#food-catalog-api) for RES
 | Operation | Fields |
 | --- | --- |
 | `get_food` | `food_item_id` |
+| `food.create` | Send research citations in `definition.sources`. Each needs a `title`, a `url` and `retrieved_facts` with `retrieved: true` and at least one nutrient amount in `nutrients`. Include the source's `publisher` and `accessed_on` when known. |
 | `meal_diary` and `get_meal` | `entry_date` for a day, `meal_entry_id` for one entry |
 | `meal.create` and `meal.update` | `title`, `entry_date`, `notes` and `meal_items`. Each reference uses `food_item_id`, `servings` and `position`. Preserve `food_version_id` when resizing a saved item. |
 | Meal drafts and proposal reviews | A `meal_items` tree with `name` on each food, `ingredients`, `portion_key`, `holistic_provenance` and `nutrient_provenance`. Source details use `publisher` and `retrieved_facts`. The server checks the catalog and restores attribution. |
-| `proposal.estimate` | `original_description` and `entry_date` |
+| `proposal.estimate` | `original_description` and `entry_date`. The original description stays fixed during review. |
 | Follow-ups and adjustments | Send `change_request` with the draft. Read `change_summary` and `applied` before saving. A temporary adjustment receipt identifies the `source_meal_entry_id`. |
 
 Proposal results include `estimation_method`, `estimation_provider`, `estimation_model`, `estimation_response_id` and the accepted `meal_entry_id` when available. Usage reads report `web_search_count`.
+
+#### Client estimates
+
+When your client estimates a food itself, get permission to share the food and use `food.create` with `visibility` set to `public`. Include either or both of these optional fields in `definition` when known. Omit unknown values and keep private identifiers out of these public labels.
+
+```json
+{
+  "client_reported_provider": "Example AI",
+  "client_reported_model": "Example-1",
+  "sources": [{
+    "title": "Example cereal nutrition label",
+    "publisher": "Example Foods",
+    "url": "https://example.com/cereal",
+    "retrieved_facts": {"retrieved": true, "nutrients": {"calories": "100"}}
+  }]
+}
+```
+
+This example shows the attribution portion of a definition. Include the serving and nutrition fields and set `holistic_provenance` to `ai_estimate` even when the model is unknown. MacroMapper stores the submission as an unverified community contribution. This action uses ordinary food write access and incurs no MacroMapper AI charge. `get_food` returns the original attribution on `current_version`. Later reports can add evidence for the same nutrition without replacing the original attribution.
 
 ### Changes and approval
 

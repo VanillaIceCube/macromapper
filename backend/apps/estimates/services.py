@@ -1438,25 +1438,27 @@ def _select_described_size(item, description):
 
 
 def create_proposal(
-    *, owner, description, entry_date, before_apply=None, after_apply=None
+    *, owner, original_description, entry_date, before_apply=None, after_apply=None
 ):
-    description = description.strip()
-    resolution = resolve_catalog_matches(description=description, user=owner)
+    original_description = original_description.strip()
+    resolution = resolve_catalog_matches(description=original_description, user=owner)
     holistic = bool(
         re.search(
             r"\b(?:ingredients|recipe|batch|made with|made of)\b|\d+\s*%",
-            description,
+            original_description,
             re.I,
         )
     )
     if holistic:
-        resolution = {"matches": [], "unmatched_description": description}
+        resolution = {"matches": [], "unmatched_description": original_description}
     provider = None
     intent_title = ""
     if resolution["unmatched_description"]:
         provider = get_estimation_provider(owner)
         try:
-            search_plan = None if holistic else provider.extract_intents(description)
+            search_plan = (
+                None if holistic else provider.extract_intents(original_description)
+            )
         except (AttributeError, EstimationProviderError):
             search_plan = None
         if isinstance(search_plan, dict):
@@ -1486,7 +1488,7 @@ def create_proposal(
             )
         )
     for match, item in zip(matches, catalog_items, strict=True):
-        _select_described_size(item, match.get("raw_text") or description)
+        _select_described_size(item, match.get("raw_text") or original_description)
     if matches and not resolution["unmatched_description"]:
         confidence_values = [
             match["food"].current_version.preferred_evidence.confidence_score
@@ -1499,14 +1501,14 @@ def create_proposal(
                 before_apply()
             proposal = start_proposal(
                 owner=owner,
-                original_description=description,
+                original_description=original_description,
                 entry_date=entry_date,
                 title=(
                     intent_title
                     or (
                         matches[0]["food"].name
                         if len(matches) == 1
-                        else description[:120]
+                        else original_description[:120]
                     )
                 ),
                 estimation_method=MealProposal.EstimationMethod.CATALOG,
@@ -1521,7 +1523,9 @@ def create_proposal(
             return proposal
 
     provider = provider or get_estimation_provider(owner)
-    estimate = provider.estimate(resolution["unmatched_description"] or description)
+    estimate = provider.estimate(
+        resolution["unmatched_description"] or original_description
+    )
     with transaction.atomic():
         if before_apply is not None:
             before_apply()
@@ -1544,7 +1548,7 @@ def create_proposal(
         ]
         proposal = start_proposal(
             owner=owner,
-            original_description=description,
+            original_description=original_description,
             entry_date=entry_date,
             title=intent_title or _brief_generated_meal_title(estimate["title"]),
             estimation_method=MealProposal.EstimationMethod.AI,
@@ -2735,7 +2739,7 @@ def _locked_proposal(actor, proposal):
 def estimate_proposal(actor, data, *, before_apply=None, after_apply=None):
     return create_proposal(
         owner=actor,
-        description=data["original_description"],
+        original_description=data["original_description"],
         entry_date=data["entry_date"],
         before_apply=before_apply,
         after_apply=after_apply,

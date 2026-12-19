@@ -8,7 +8,7 @@ from django.conf import settings
 from django.test import TestCase
 from rest_framework.exceptions import ValidationError
 
-from apps.estimates.models import MealProposal
+from apps.estimates.models import AIUsage, MealProposal
 from apps.estimates.services import _catalog_food
 from apps.foods.models import FoodItem
 from apps.foods.services import publish_public_food
@@ -16,11 +16,99 @@ from apps.foods.tests.helpers import definition as estimate_definition
 from apps.meals.models import MealEntry
 
 from .. import operations, queries
+from ..permissions import READ, WRITE
 from .helpers import MCPToolFixtures, definition
 
 
 @skipUnless(settings.MCP_ENABLED, "Run the enabled app-owned OAuth profile")
 class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
+    def test_food_create_preserves_research_without_granting_verification(self):
+        self.token.scope = " ".join([READ, WRITE])
+        self.token.save()
+        citation = {
+            "title": "Example cereal nutrition label",
+            "publisher": "Example Foods",
+            "url": "https://example.com/cereal",
+            "accessed_on": "2026-10-30",
+            "retrieved_facts": {"retrieved": True, "nutrients": {"calories": "100"}},
+        }
+        payload = {
+            "name": "Example cereal",
+            "origin": "generic",
+            "visibility": "public",
+            "definition": {
+                **definition(),
+                "sources": [citation],
+                "client_reported_provider": "Example AI",
+                "client_reported_model": "Example-1",
+            },
+        }
+        created = self.execute(self.request("food.create", payload=payload))
+        food_id = created["result"]["data"]["id"]
+        saved = queries.get_record(self.raw, "foods", food_id)["data"][
+            "current_version"
+        ]
+        self.assertEqual(saved["holistic_provenance"], "community_estimate")
+        self.assertFalse(saved["estimation_model"])
+        self.assertFalse(saved["estimation_provider"])
+        self.assertEqual(saved["client_reported_provider"], "Example AI")
+        self.assertEqual(saved["client_reported_model"], "Example-1")
+        self.assertEqual(saved["nutrient_provenance"]["status"], "unverified")
+        self.assertEqual(len(saved["sources"]), 1)
+        source = saved["sources"][0]
+        self.assertFalse(source["is_official"])
+        self.assertEqual({key: source[key] for key in citation}, citation)
+        self.assertFalse(AIUsage.objects.exists())
+        self.assertFalse(MealProposal.objects.exists())
+
+    def test_client_estimates_keep_independent_evidence_on_one_version(self):
+        payload = {
+            "name": "Example rice",
+            "origin": "generic",
+            "visibility": "public",
+        }
+        for attribution in (
+            {"client_reported_model": "First"},
+            {"client_reported_model": "Second"},
+            {"client_reported_model": "Second"},
+            {"client_reported_provider": "Example AI"},
+        ):
+            payload["definition"] = {**definition(), **attribution}
+            self.execute(self.request("food.create", payload=payload))
+        food = FoodItem.objects.get(name=payload["name"])
+        version = food.versions.get()
+        self.assertEqual(version.original_evidence.client_reported_model, "First")
+        self.assertEqual(version.preferred_evidence.pk, version.original_evidence.pk)
+        self.assertEqual(
+            list(
+                version.evidence_records.values_list(
+                    "client_reported_model", "client_reported_provider"
+                )
+            ),
+            [("First", ""), ("Second", ""), ("", "Example AI")],
+        )
+
+    def test_client_estimates_require_public_visibility_and_cannot_claim_server_fields(
+        self,
+    ):
+        payload = {"name": "Example soup", "origin": "homemade"}
+        for visibility, fields in (
+            ({}, {"client_reported_model": "Example"}),
+            ({"visibility": "private"}, {"holistic_provenance": "ai_estimate"}),
+            ({"visibility": "private"}, {"client_reported_provider": "Example"}),
+            ({"visibility": "private"}, {"client_reported_model": "Example"}),
+            ({"visibility": "public"}, {"client_reported_model": "  "}),
+            ({"visibility": "public"}, {"client_reported_provider": "x" * 81}),
+            ({"visibility": "public"}, {"client_reported_model": "x" * 121}),
+            ({"visibility": "public"}, {"estimation_provider": "Example"}),
+            ({"visibility": "public"}, {"estimation_model": "Example"}),
+            ({"visibility": "public"}, {"estimation_response_id": "Example"}),
+        ):
+            data = {**payload, **visibility, "definition": {**definition(), **fields}}
+            with self.subTest(data=data), self.assertRaises(ValidationError):
+                self.execute(self.request("food.create", payload=data))
+        self.assertFalse(FoodItem.objects.filter(name=payload["name"]).exists())
+
     def test_catalog_approval_pins_original_estimate_only(self):
         item = {"name": "Synthetic food", "origin": "generic", "producer": ""}
         food, _ = publish_public_food(item=item, definition=estimate_definition())
@@ -83,6 +171,10 @@ class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
         definition_fields = schema["fields"]["definition"]["fields"]
         self.assertIn("ingredients", definition_fields)
         self.assertIn("holistic_provenance", definition_fields)
+        update = operations.operation_schema(self.raw, "food.update")["data"]["fields"]
+        for field in ("client_reported_provider", "client_reported_model"):
+            self.assertFalse(definition_fields[field]["required"])
+            self.assertNotIn(field, update["definition"]["fields"])
         source = definition_fields["sources"]["items"]["fields"]
         self.assertIn("publisher", source)
         self.assertTrue(source["retrieved_facts"]["required"])
@@ -91,6 +183,10 @@ class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
         paid = operations.operation_schema(self.raw, "proposal.estimate")["data"]
         self.assertEqual(set(paid["fields"]), {"original_description", "entry_date"})
         self.assertTrue(paid["paid"])
+        review = operations.operation_schema(self.raw, "proposal.update")["data"]
+        self.assertEqual(
+            set(review["fields"]), {"title", "notes", "entry_date", "meal_items"}
+        )
 
     def test_meal_item_descriptors_match_food_identity_and_serving_serializer_bounds(
         self,

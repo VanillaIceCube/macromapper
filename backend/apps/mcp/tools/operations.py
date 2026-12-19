@@ -17,7 +17,7 @@ from apps.estimates.serializers import (
 )
 from apps.foods import services as food_services
 from apps.foods.models import FoodItem, FoodItemVersion, FoodVersionEvidence
-from apps.foods.serializers import FoodItemSerializer
+from apps.foods.serializers import FoodDefinitionInputSerializer, FoodItemSerializer
 from apps.meals import services as meal_services
 from apps.meals.models import MealEntry
 from apps.meals.serializers import MealEntrySerializer
@@ -29,6 +29,15 @@ from apps.settings.serializers import SettingsSerializer
 from .permissions import principal, scopes_for
 from .queries import serialize
 from .results import json_value, paid_receipt, paid_result, result
+
+
+class MCPFoodDefinitionSerializer(FoodDefinitionInputSerializer):
+    client_reported_provider = serializers.CharField(max_length=80, required=False)
+    client_reported_model = serializers.CharField(max_length=120, required=False)
+
+
+class MCPFoodCreateSerializer(FoodItemSerializer):
+    definition = MCPFoodDefinitionSerializer(write_only=True)
 
 
 class OperationError(ValidationError):
@@ -60,7 +69,12 @@ OPERATIONS = {
         "settings", "partial_update", SettingsSerializer, detail=False
     ),
     "food.create": Operation(
-        "foods", "create", FoodItemSerializer, detail=False, paid=False, empty=False
+        "foods",
+        "create",
+        MCPFoodCreateSerializer,
+        detail=False,
+        paid=False,
+        empty=False,
     ),
     "food.update": Operation(
         "foods",
@@ -301,15 +315,6 @@ def validated(action, actor, target, payload):
         if payload:
             raise ValidationError("This action accepts no fields.")
         return None
-    if action == "proposal.estimate" and set(payload) - {
-        "original_description",
-        "entry_date",
-    }:
-        raise ValidationError(
-            "Estimates accept original_description and entry_date only."
-        )
-    if action == "proposal.update" and "original_description" in payload:
-        raise ValidationError("The original proposal description cannot be edited.")
     if action == "notification.update" and (
         set(payload) != {"is_read"} or type(payload["is_read"]) is not bool
     ):
@@ -547,14 +552,13 @@ def operation_schema(raw, action):
             if not field.read_only
         }
     )
-    if action == "proposal.estimate":
-        fields = {
-            key: value
-            for key, value in fields.items()
-            if key in {"original_description", "entry_date"}
-        }
-    if action == "proposal.update":
-        fields.pop("original_description", None)
+    if action in {"proposal.estimate", "proposal.update"}:
+        allowed = (
+            serializer.estimate_fields
+            if action == "proposal.estimate"
+            else serializer.review_fields
+        )
+        fields = {key: value for key, value in fields.items() if key in allowed}
     if operation.method == "partial_update":
         for field in fields.values():
             field["required"] = False
@@ -567,7 +571,12 @@ def operation_schema(raw, action):
     if action == "food.update":
         fields.pop("visibility", None)
     if action == "food.create":
-        fields["definition"]["required"] = True
+        fields["definition"]["constraints"] = (
+            "For your own estimates, use public visibility with explicit permission. "
+            "Send client_reported_provider and client_reported_model only when known. "
+            "These labels are public and unverified. Omit private identifiers. "
+            "Each citation needs retrieved_facts with retrieved=true and a nutrients object containing a measured value."
+        )
         fields["visibility"]["required"] = True
     if action in {"meal.draft_create", "meal.draft_update"}:
         fields["notes"]["required"] = True

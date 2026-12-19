@@ -376,13 +376,13 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
             with self.assertRaises(PermissionDenied):
                 create_proposal(
                     owner=self.user,
-                    description="Apple",
+                    original_description="Apple",
                     entry_date=date.today(),
                     before_apply=denied,
                 )
             self.assertFalse(MealProposal.objects.exists())
             proposal = create_proposal(
-                owner=self.user, description="Apple", entry_date=date.today()
+                owner=self.user, original_description="Apple", entry_date=date.today()
             )
             self.assertEqual(
                 proposal.estimation_method, MealProposal.EstimationMethod.CATALOG
@@ -422,7 +422,7 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
             # Existing caller omits the new optional hook and retains its behavior.
             create_proposal(
                 owner=self.user,
-                description="Another unknown dish",
+                original_description="Another unknown dish",
                 entry_date=date.today(),
             )
             self.assertEqual(MealProposal.objects.filter(owner=self.user).count(), 2)

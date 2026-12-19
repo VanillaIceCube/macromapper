@@ -12,6 +12,15 @@ from .helpers import FoodApiFixtures
 
 
 class FoodMutationTests(FoodApiFixtures, APITestCase):
+    def test_rest_cannot_claim_mcp_attribution(self):
+        self.client.force_authenticate(self.owner)
+        for field in ("client_reported_provider", "client_reported_model"):
+            payload = self.private_food_payload(visibility="public")
+            payload["definition"][field] = "Example"
+            response = self.client.post("/api/food-items/", payload, format="json")
+            self.assertEqual(response.status_code, 400, response.data)
+            self.assertIn(field, response.data["definition"])
+
     def test_food_tree_pins_the_submitted_child_and_only_exposes_public_nodes(self):
         self.client.force_authenticate(self.owner)
         oil = self.private_food_payload(name="Herb oil", visibility="public")

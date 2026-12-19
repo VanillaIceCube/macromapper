@@ -28,7 +28,7 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
         with patch("apps.estimates.services.get_estimation_provider") as provider:
             proposal = create_proposal(
                 owner=self.user,
-                description="two small red apples",
+                original_description="two small red apples",
                 entry_date=date(2026, 11, 11),
             )
         provider.assert_not_called()
@@ -62,7 +62,9 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
             "apps.estimates.services.get_estimation_provider", return_value=provider
         ):
             proposal = create_proposal(
-                owner=self.user, description=description, entry_date=date(2026, 11, 11)
+                owner=self.user,
+                original_description=description,
+                entry_date=date(2026, 11, 11),
             )
         provider.extract_intents.assert_called_once_with(description)
         provider.estimate.assert_called_once_with(description)
@@ -108,7 +110,9 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
             "apps.estimates.services.get_estimation_provider", return_value=provider
         ):
             proposal = create_proposal(
-                owner=self.user, description=description, entry_date=date(2026, 11, 11)
+                owner=self.user,
+                original_description=description,
+                entry_date=date(2026, 11, 11),
             )
         provider.extract_intents.assert_called_once_with(description)
         provider.estimate.assert_called_once_with(description)
@@ -130,7 +134,7 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
         with patch("apps.estimates.services.get_estimation_provider") as provider:
             proposal = create_proposal(
                 owner=self.user,
-                description="Two medium yellow apples",
+                original_description="Two medium yellow apples",
                 entry_date=date(2026, 11, 11),
             )
         provider.assert_not_called()
@@ -206,7 +210,7 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
         with patch("apps.estimates.services.get_estimation_provider") as provider:
             proposal = create_proposal(
                 owner=self.user,
-                description="Yellow apple",
+                original_description="Yellow apple",
                 entry_date=date(2026, 11, 11),
             )
         provider.assert_not_called()
@@ -236,7 +240,7 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
                 ) as provider:
                     proposal = create_proposal(
                         owner=self.user,
-                        description=f"Two {size_word} yellow apples",
+                        original_description=f"Two {size_word} yellow apples",
                         entry_date=date(2026, 11, 11),
                     )
                 provider.assert_not_called()
@@ -252,7 +256,7 @@ class NaturalServingMatchingTests(NaturalServingFixtures, TestCase):
         with patch("apps.estimates.services.get_estimation_provider") as provider:
             proposal = create_proposal(
                 owner=self.user,
-                description="Two large red apples and yellow apple",
+                original_description="Two large red apples and yellow apple",
                 entry_date=date(2026, 11, 11),
             )
         provider.assert_not_called()
