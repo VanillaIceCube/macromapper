@@ -28,6 +28,35 @@ from .helpers import MCPToolFixtures, MealToolFixtures, definition
 
 @skipUnless(settings.MCP_ENABLED, "Run the enabled app-owned OAuth profile")
 class MCPExecutionTests(MCPToolFixtures, TestCase):
+    def test_day_completion_requires_write_scope_and_replay_does_not_reclose_day(self):
+        day = self.meal_payload()["entry_date"]
+        action = "diary.set_completion"
+        payload = {"entry_date": day, "is_complete": True}
+        change = self.request(action, payload=payload)
+        self.token.scope = READ
+        self.token.save(update_fields=["scope"])
+        with self.assertRaises(PermissionDenied):
+            self.execute(change)
+        self.token.scope = " ".join([READ, WRITE])
+        self.token.save(update_fields=["scope"])
+        for invalid in ({"is_complete": "true"}, {"owner": self.user.pk}):
+            with self.assertRaises(ValidationError):
+                self.execute(self.request(action, payload={**payload, **invalid}))
+        self.assertEqual(self.execute(change)["result"]["data"], payload)
+        page = queries.list_records(self.raw, "meals", {"entry_date": day}, 10, 0)
+        self.assertTrue(page["is_complete"])
+        self.assertEqual(page["data"], [])
+        totals = queries.nutrition_totals(
+            self.raw, date(2026, 10, 1), date(2026, 10, 31)
+        )
+        flags = totals["data"]["completion_by_date"]
+        self.assertEqual(len(flags), 31)
+        self.assertEqual([key for key, value in flags.items() if value], [day])
+        self.execute(self.request())
+        self.assertTrue(self.execute(change)["replayed"])
+        page = queries.list_records(self.raw, "meals", {"entry_date": day}, 10, 0)
+        self.assertFalse(page["is_complete"])
+
     def test_settings_require_live_consent_for_approval_confirmation_and_replay(self):
         from apps.settings.models import Settings
 

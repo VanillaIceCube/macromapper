@@ -6,6 +6,7 @@ All notable changes to this project are documented in this file.
 
 ### Added
 
+- Mark a day complete or reopen it below the Meal Log, even when the day is empty or has very few calories. Connected MCP clients can read and change the same status. Saving or removing a meal reopens the affected days.
 - Show provenance and confidence on individual foods and proposal reviews only. Saved meals and Snacks no longer have a single source or score.
 - Log snacks throughout the day in one diary entry below the numbered meals. Review and edit the day's shared 2,000-character note as you add foods. Each meal or Snacks entry can hold 50 foods. Stale drafts stay open for review if another client changes the entry.
 - MCP clients that estimate their own foods can include the provider and model alongside citations when creating a public food. MacroMapper records the labels as client-reported and leaves the nutrition unverified.

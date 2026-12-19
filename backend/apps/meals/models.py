@@ -14,6 +14,20 @@ MAX_MEAL_ITEMS = 50
 MAX_MEAL_NOTES = 2000
 
 
+class DayCompletion(models.Model):
+    """A row exists only while the owner considers that day's log complete."""
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE)
+    entry_date = models.DateField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["owner", "entry_date"], name="one_completion_per_diary_day"
+            )
+        ]
+
+
 class MealCategory(models.TextChoices):
     MEAL = "meal", "Meal"
     SNACK = "snack", "Snack"

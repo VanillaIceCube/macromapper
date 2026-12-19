@@ -36,6 +36,7 @@ export async function fetchDailyDiary(date, signal) {
   const result = await safeReadJson(response);
   if (
     result?.entry_date !== date ||
+    typeof result.is_complete !== 'boolean' ||
     !Array.isArray(result.meal_entries) ||
     !result.meal_entries.every(isMeal) ||
     !Array.isArray(result.totals)
@@ -43,6 +44,19 @@ export async function fetchDailyDiary(date, signal) {
     throw new Error('Could not read this day. Please try again.');
   }
   return result;
+}
+
+export async function setDayCompletion(date, isComplete) {
+  const response = await requestMeal(
+    '/api/meal-entries/daily/completion/',
+    jsonRequest('PUT', { entry_date: date, is_complete: isComplete }),
+    'Could not update this day. Please try again.',
+  );
+  const result = await safeReadJson(response);
+  if (result?.entry_date !== date || result.is_complete !== isComplete) {
+    throw new Error('Could not confirm this change. Refresh the diary.');
+  }
+  return result.is_complete;
 }
 
 const saveNetworkMessage = 'Could not save this meal. Your draft is still here. Please try again.';

@@ -21,7 +21,7 @@ from apps.foods.models import FoodItem, FoodItemVersion, FoodVersionEvidence
 from apps.foods.serializers import FoodDefinitionInputSerializer, FoodItemSerializer
 from apps.meals import services as meal_services
 from apps.meals.models import MAX_MEAL_ITEMS, MealEntry
-from apps.meals.serializers import MealEntrySerializer
+from apps.meals.serializers import DayCompletionSerializer, MealEntrySerializer
 from apps.notifications import services as notification_services
 from apps.notifications.serializers import NotificationSerializer
 from apps.settings import services as settings_services
@@ -93,6 +93,9 @@ OPERATIONS = {
     ),
     "food.archive": Operation(
         "foods", "destroy", FoodItemSerializer, detail=True, paid=False, empty=True
+    ),
+    "diary.set_completion": Operation(
+        "diary", "set_completion", DayCompletionSerializer, detail=False
     ),
     "meal.create": Operation(
         "meals", "create", MealEntrySerializer, detail=False, paid=False, empty=False
@@ -230,6 +233,7 @@ DIRECT_ACTIONS = frozenset(
         "settings.update",
         "food.create",
         "food.update",
+        "diary.set_completion",
         "meal.create",
         "meal.update",
         "meal.draft_create",
@@ -575,6 +579,11 @@ def operation_schema(raw, action):
             field["required"] = False
     if action == "notification.update":
         fields["is_read"]["required"] = True
+    if action == "diary.set_completion":
+        fields["is_complete"]["constraints"] = (
+            "Only on explicit user instruction. True finishes logging even for empty or low-calorie days. "
+            "False reopens the day. Saving or deleting meals reopens affected days."
+        )
     if action in {"meal.create", "meal.draft_create", "meal.draft_update"}:
         fields["title"].update(required=True, allow_blank=False)
     if action == "meal.create":
@@ -635,6 +644,8 @@ def invoke(action, operation, actor, target, serializer, target_id, selected_ids
         elif action == "food.archive":
             food_services.archive_private_food(actor, target)
             output = None
+        elif action == "diary.set_completion":
+            output = meal_services.set_day_completion(actor, **data)
         elif action == "meal.create":
             output = serialize("meals", actor, meal_services.create_meal(actor, data))
         elif action == "meal.update":

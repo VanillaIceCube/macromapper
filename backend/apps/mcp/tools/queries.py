@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+from datetime import timedelta
 from decimal import Decimal
 
 from django.core.exceptions import PermissionDenied
@@ -26,7 +27,13 @@ from apps.foods.models import (
 )
 from apps.foods.serializers import FoodItemSerializer
 from apps.meals import services as meal_services
-from apps.meals.models import MAX_MEAL_ITEMS, MealEntry, MealIngredient, MealItem
+from apps.meals.models import (
+    MAX_MEAL_ITEMS,
+    DayCompletion,
+    MealEntry,
+    MealIngredient,
+    MealItem,
+)
 from apps.meals.serializers import MealEntrySerializer, MealItemSerializer
 from apps.meals.services import daily_totals
 from apps.notifications import services as notification_services
@@ -338,7 +345,7 @@ def list_records(raw, kind, query, limit, offset):
         # Do not serialize repeated item snapshots merely to discover its ID.
         queryset = queryset.prefetch_related(None)
     if kind == "meals":
-        return list_meals(queryset, token.user, limit, offset)
+        return list_meals(queryset, token.user, limit, offset, query["entry_date"])
     records = list(queryset[offset : offset + limit + 1])
     catalog_state(
         [obj.pk for obj in records[:limit]] if kind == "foods" else [],
@@ -369,7 +376,8 @@ def meal_summary(meal):
     }
 
 
-def list_meals(queryset, owner, limit, offset):
+def list_meals(queryset, owner, limit, offset, entry_date):
+    is_complete = meal_services.is_day_complete(owner, entry_date)
     queryset = queryset.prefetch_related(None).prefetch_related(
         Prefetch(
             "meal_items",
@@ -403,6 +411,8 @@ def list_meals(queryset, owner, limit, offset):
                 }
             page = result(
                 output,
+                entry_date=entry_date,
+                is_complete=is_complete,
                 has_more=has_more and not at_offset_limit,
                 next_offset=offset + count
                 if has_more and offset + count <= 1000
@@ -598,11 +608,18 @@ def nutrition_totals(raw, start, end):
     )
     if len(meals) > 500 or MealItem.objects.filter(meal_entry__in=meals).count() > 2000:
         raise ValidationError("Too many records; shorten the date range.")
+    completed = set(
+        DayCompletion.objects.filter(
+            owner=token.user, entry_date__range=(start, end)
+        ).values_list("entry_date", flat=True)
+    )
+    days = (start + timedelta(days=i) for i in range((end - start).days + 1))
     return result(
         {
             "start": start,
             "end": end,
             "meal_count": len(meals),
+            "completion_by_date": {day.isoformat(): day in completed for day in days},
             "nutrients": daily_totals(meals),
             "note": "Known nutrient values only; missing values are not zero. No medical advice.",
         }
@@ -613,6 +630,10 @@ def snapshot(action, target, user, payload, selected_ids, *, details=False):
     state, food_ids, versions = {}, set(), set()
     if action == "settings.update":
         state["settings"] = settings_services.get_settings(user)
+    if action == "diary.set_completion":
+        state["is_complete"] = meal_services.is_day_complete(
+            user, payload["entry_date"]
+        )
     if target is not None:
         state["target"] = type(target).objects.filter(pk=target.pk).values().get()
         if isinstance(target, FoodItem):

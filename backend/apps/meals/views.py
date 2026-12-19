@@ -14,8 +14,14 @@ from apps.estimates.serializers import (
 )
 from apps.estimates.services import adjust_meal, save_draft
 
-from .serializers import MealEntrySerializer
-from .services import daily_totals, delete_meal, meals_for
+from .serializers import DayCompletionSerializer, MealEntrySerializer
+from .services import (
+    daily_totals,
+    delete_meal,
+    is_day_complete,
+    meals_for,
+    set_day_completion,
+)
 
 PROVIDER_UNAVAILABLE_DETAIL = (
     "The meal estimation service is temporarily unavailable. "
@@ -61,10 +67,22 @@ class MealEntryViewSet(viewsets.ModelViewSet):
         return Response(
             {
                 "entry_date": requested_date,
+                "is_complete": is_day_complete(request.user, requested_date),
                 "meal_entries": self.get_serializer(meals, many=True).data,
                 "totals": daily_totals(meals),
             }
         )
+
+    @action(
+        detail=False,
+        methods=["put"],
+        url_path="daily/completion",
+        serializer_class=DayCompletionSerializer,
+    )
+    def completion(self, request):
+        serializer = self.get_serializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        return Response(set_day_completion(request.user, **serializer.validated_data))
 
     @action(detail=True, methods=["post"], url_path="adjustments")
     def adjustment(self, request, pk=None):

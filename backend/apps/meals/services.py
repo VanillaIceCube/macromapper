@@ -19,6 +19,7 @@ from .ingredients import ingredient_nutrients, serving_nutrients
 from .models import (
     MAX_MEAL_ITEMS,
     MAX_MEAL_NOTES,
+    DayCompletion,
     MealCategory,
     MealEntry,
     MealIngredient,
@@ -244,6 +245,25 @@ def replace_meal_items(*, meal_entry, item_inputs, append=False):
         MealIngredient.objects.bulk_create(rows)
 
 
+def is_day_complete(owner, entry_date):
+    return DayCompletion.objects.filter(owner=owner, entry_date=entry_date).exists()
+
+
+def _lock_diary(owner):
+    # Even an empty day has to serialize completion with the first meal or snack.
+    get_user_model().objects.select_for_update().only("pk").get(pk=owner.pk)
+
+
+@transaction.atomic
+def set_day_completion(owner, *, entry_date, is_complete):
+    _lock_diary(owner)
+    if is_complete:
+        DayCompletion.objects.get_or_create(owner=owner, entry_date=entry_date)
+    else:
+        DayCompletion.objects.filter(owner=owner, entry_date=entry_date).delete()
+    return {"entry_date": entry_date, "is_complete": is_complete}
+
+
 def daily_totals(meals):
     items = [item for meal in meals for item in meal.meal_items.all()]
     return [
@@ -400,9 +420,13 @@ def save_meal_entry(
         )
     if item_inputs is not None:
         _validate_meal_size(len(item_inputs))
+    _lock_diary(owner)
+    # A move or merge changes both logs. Failed saves roll this back with the meal.
+    affected_dates = {entry_date}
+    if meal is not None:
+        affected_dates.add(meal.entry_date)
+    DayCompletion.objects.filter(owner=owner, entry_date__in=affected_dates).delete()
     if category == MealCategory.SNACK:
-        # Serialize writes even when this day does not have a Snacks row yet.
-        get_user_model().objects.select_for_update().only("pk").get(pk=owner.pk)
         target = (
             MealEntry.objects.select_for_update()
             .filter(owner=owner, entry_date=entry_date, category=MealCategory.SNACK)
@@ -478,6 +502,7 @@ def delete_meal(actor, meal, *, expected_updated_at=None):
         raise StaleMealEntry(
             "This entry changed. Review the latest foods and notes before deleting."
         )
+    set_day_completion(actor, entry_date=current.entry_date, is_complete=False)
     current.delete()
 
 

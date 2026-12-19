@@ -22,6 +22,16 @@ def _actor(context):
     return context.get("actor") or getattr(context.get("request"), "user", None)
 
 
+class DayCompletionSerializer(StrictInputMixin, serializers.Serializer):
+    entry_date = serializers.DateField()
+    is_complete = serializers.BooleanField()
+
+    def validate_is_complete(self, value):
+        if type(self.initial_data.get("is_complete")) is not bool:
+            raise serializers.ValidationError("Supply true or false.")
+        return value
+
+
 class MealItemSerializer(serializers.ModelSerializer):
     nutrient_provenance = serializers.SerializerMethodField()
 

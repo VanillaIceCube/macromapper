@@ -21,6 +21,76 @@ from .helpers import MealEntryFixtures, definition
 
 
 class DiaryEntryTests(MealEntryFixtures, APITestCase):
+    def test_completion_is_private_explicit_and_independent_of_calories(self):
+        url = "/api/meal-entries/daily/completion/"
+        day = "/api/meal-entries/daily/?entry_date=2026-08-16"
+        payload = {"entry_date": "2026-08-16", "is_complete": True}
+        self.assertEqual(self.client.put(url, payload, format="json").status_code, 401)
+        self.client.force_authenticate(user=self.owner)
+        for invalid in (
+            {"entry_date": "2026-08-16"},
+            {**payload, "owner": self.other_user.pk},
+            {**payload, "entry_date": "2026-02-29"},
+            {**payload, "is_complete": "false"},
+            {**payload, "is_complete": 1},
+        ):
+            self.assertEqual(
+                self.client.put(url, invalid, format="json").status_code, 400
+            )
+        self.assertFalse(self.client.get(day).data["is_complete"])
+        for _ in range(2):
+            self.assertEqual(
+                self.client.put(url, payload, format="json").json(), payload
+            )
+        self.assertTrue(self.client.get(day).data["is_complete"])
+        self.assertFalse(MealEntry.objects.exists())
+        self.client.force_authenticate(user=self.other_user)
+        self.assertFalse(self.client.get(day).data["is_complete"])
+        self.client.put(url, {**payload, "is_complete": False}, format="json")
+        self.client.force_authenticate(user=self.owner)
+        self.assertTrue(self.client.get(day).data["is_complete"])
+        self.create_meal(category="snack")
+        self.assertFalse(self.client.get(day).data["is_complete"])
+        self.client.put(url, payload, format="json")
+        self.assertTrue(self.client.get(day).data["is_complete"])
+        self.create_meal(category="snack")
+        self.assertFalse(self.client.get(day).data["is_complete"])
+
+    def test_moves_reopen_both_days_and_failed_writes_preserve_completion(self):
+        meal = self.create_meal()
+        url = f"/api/meal-entries/{meal.data['id']}/"
+        daily = "/api/meal-entries/daily/"
+        first, second = "2026-08-16", "2026-08-17"
+
+        def finish(day):
+            response = self.client.put(
+                daily + "completion/",
+                {"entry_date": day, "is_complete": True},
+                format="json",
+            )
+            self.assertEqual(response.status_code, 200)
+
+        def complete(day):
+            return self.client.get(daily, {"entry_date": day}).data["is_complete"]
+
+        finish(first)
+        finish(second)
+        moved = self.client.patch(url, {"entry_date": second}, format="json")
+        self.assertEqual(moved.status_code, 200)
+        self.assertFalse(complete(first))
+        self.assertFalse(complete(second))
+        finish(second)
+        stale = self.client.delete(
+            url, query_params={"expected_updated_at": meal.data["updated_at"]}
+        )
+        self.assertEqual(stale.status_code, 409)
+        self.assertTrue(complete(second))
+        deleted = self.client.delete(
+            url, query_params={"expected_updated_at": moved.data["updated_at"]}
+        )
+        self.assertEqual(deleted.status_code, 204)
+        self.assertFalse(complete(second))
+
     def test_invalid_routes_fields_and_dates_cannot_change_the_diary(self):
         created = self.create_meal()
         url = f"/api/meal-entries/{created.data['id']}/"
@@ -165,9 +235,16 @@ class DiaryEntryTests(MealEntryFixtures, APITestCase):
             ],
         )
         extra = self.create_meal(title="Lunch")
+        self.client.put(
+            "/api/meal-entries/daily/completion/",
+            {"entry_date": "2026-08-16", "is_complete": True},
+            format="json",
+        )
         url = f"/api/meal-entries/{extra.data['id']}/"
         rejected = self.client.patch(url, {"category": "snack"}, format="json")
         self.assertEqual(rejected.status_code, 400)
+        day = self.client.get("/api/meal-entries/daily/?entry_date=2026-08-16")
+        self.assertTrue(day.data["is_complete"])
         self.assertEqual(self.client.get(url).data, extra.data)
         self.assertEqual(
             self.client.get(f"/api/meal-entries/{full.data['id']}/").data, full.data

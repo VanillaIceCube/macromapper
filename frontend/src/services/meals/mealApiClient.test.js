@@ -8,6 +8,7 @@ import {
   fetchDailyDiary,
   followUpMealProposal,
   searchFoods,
+  setDayCompletion,
   updateMealFromDraft,
 } from './mealApiClient';
 
@@ -183,8 +184,33 @@ describe('mealApiClient', () => {
     ).rejects.toThrow('Could not parse estimation response');
   });
 
+  test('reads the completion flag even without meals and rejects a missing flag', async () => {
+    const day = { entry_date: '2026-11-23', meal_entries: [], totals: [] };
+    apiFetch.mockResolvedValueOnce(Response.json({ ...day, is_complete: true }));
+    await expect(fetchDailyDiary(day.entry_date)).resolves.toMatchObject({ is_complete: true });
+    apiFetch.mockResolvedValueOnce(Response.json(day));
+    await expect(fetchDailyDiary(day.entry_date)).rejects.toThrow('Could not read this day');
+  });
+
+  test('sets an explicit day status and verifies the saved date and value', async () => {
+    const payload = { entry_date: '2026-11-23', is_complete: false };
+    apiFetch.mockResolvedValueOnce(Response.json(payload));
+    await expect(setDayCompletion(payload.entry_date, false)).resolves.toBe(false);
+    expect(apiFetch).toHaveBeenCalledWith('/api/meal-entries/daily/completion/', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    apiFetch.mockResolvedValueOnce(Response.json(payload));
+    await expect(setDayCompletion('2026-11-24', false)).rejects.toThrow('Could not confirm');
+    apiFetch.mockResolvedValueOnce(Response.json(payload));
+    await expect(setDayCompletion(payload.entry_date, true)).rejects.toThrow('Could not confirm');
+  });
+
   test('rejects a diary response missing its totals', async () => {
-    apiFetch.mockResolvedValueOnce(Response.json({ entry_date: '2026-11-23', meal_entries: [] }));
+    apiFetch.mockResolvedValueOnce(
+      Response.json({ entry_date: '2026-11-23', is_complete: false, meal_entries: [] }),
+    );
 
     await expect(fetchDailyDiary('2026-11-23')).rejects.toThrow(
       'Could not read this day. Please try again.',

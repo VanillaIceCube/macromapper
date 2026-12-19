@@ -75,7 +75,7 @@ Paid work reserves the request before contacting the provider and releases datab
 
 ### Available capabilities
 
-The registry exposes 23 tools covering 20 closed mutation actions. Use
+The registry exposes 23 tools covering 21 closed mutation actions. Use
 `food_item_id` for catalog food references in meal items and recipe ingredients.
 Call `operation_schema(action)` before a change to get allowed fields, required
 values, bounds, scopes, `execution_tool`, and `requires_confirmation`. Use `execute_change` directly
@@ -90,12 +90,18 @@ application's writable serializers.
 | Area | Read tools | Direct routine changes | Separate app approval |
 | --- | --- | --- | --- |
 | Foods | `search_foods`, `get_food` | Create foods and update private foods | Archive |
-| Meals | `meal_diary`, `get_meal`, `nutrition_totals` | Create titled meals and drafts, edit fields or replace `meal_items` through `meal.update`/`meal.draft_update` | Delete |
+| Meals | `meal_diary`, `get_meal`, `nutrition_totals` | Set day completion, create titled meals and drafts, edit fields or replace `meal_items` through `meal.update`/`meal.draft_update` | Delete |
 | Proposals | `list_proposals` (summaries), `get_proposal` (current-item pages) | Edit fields and `meal_items`, accept a reviewed proposal into a new meal | Delete |
 | Paid estimation | Read proposals before acceptance | All four estimate/follow-up/adjustment actions, with separate estimate scope | None by default; optional preparation remains available |
 | [AI spending](#ai-spending) | `get_ai_budget`, `get_ai_usage`, admin-only `get_ai_spending_report` | - | - |
 | Account settings | `get_settings` | `update_settings` with a request UUID and an empty settings object | - |
 | Notifications | `list_notifications`, `get_notification` | Read/unread flags; mark all current entries read | Delete one or clear the prepared selection; later arrivals are excluded |
+
+### Diary completion
+
+`meal_diary` returns `entry_date` and `is_complete` alongside the paginated `data` list, even on an empty day. `nutrition_totals` includes `completion_by_date` for every requested date. Completion never filters the totals.
+
+When the user explicitly asks to finish logging or reopen a day, discover `diary.set_completion` with `operation_schema`. Call `execute_change` with write access, a fresh request UUID and `changes` such as `{"entry_date":"2026-08-16","is_complete":true}`. Omit `target_id`. Use `false` to reopen. Saving or deleting a meal reopens affected days. Replaying a request returns its original receipt. Read `meal_diary` for current status.
 
 ### AI spending
 

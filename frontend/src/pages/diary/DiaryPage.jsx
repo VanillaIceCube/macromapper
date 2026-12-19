@@ -2,6 +2,7 @@ import RequestStatus from '../../components/app-core/RequestStatus';
 import useSession, { useSessionGuard } from '../../hooks/authentication/useSession';
 import AddIcon from '@mui/icons-material/Add';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import CheckIcon from '@mui/icons-material/Check';
 import DiaryDatePicker from '../../components/diary/DiaryDatePicker';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
@@ -17,15 +18,18 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControlLabel,
   IconButton,
   Paper,
   Skeleton,
   Stack,
+  Switch,
   Typography,
   useMediaQuery,
 } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { deleteMeal, fetchDailyDiary } from '../../services/meals/mealApiClient';
+import { deleteMeal, fetchDailyDiary, setDayCompletion } from '../../services/meals/mealApiClient';
+import { formatWholeNutritionAmount } from '../../utils/nutritionFormatting';
 import { savedMealNutrientValues, savedNutrientValues } from '../../domain/nutrition';
 import CalorieContributionChart from '../../components/nutrition/CalorieContributionChart';
 import MacroBalance from '../../components/nutrition/MacroBalance';
@@ -73,6 +77,7 @@ export default function DiaryPage({
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const [date, setDate] = useState(localDate);
   const [diary, setDiary] = useState(null);
+  const [savingCompletion, setSavingCompletion] = useState(false);
   const [error, setError] = useState('');
   const loading = !diary && !error;
   const { meal_entries: entries, totals } = diary ?? emptyDiary;
@@ -115,6 +120,7 @@ export default function DiaryPage({
     if (nextDate === selectedDateRef.current) return;
     selectedDateRef.current = nextDate;
     requestRef.current?.abort();
+    setDiary(null);
     setDate(nextDate);
   }
 
@@ -122,7 +128,7 @@ export default function DiaryPage({
   const { gestureRef, ...pull } = usePageGestures({
     active: isSignedIn,
     enabled: gesturesEnabled && !mealEditor.open && !deleteDialog.open,
-    refreshEnabled: !loading,
+    refreshEnabled: !loading && !savingCompletion,
     onOpenDrawer,
     drawerGestureRef,
     onRefresh: refreshDiary,
@@ -143,6 +149,28 @@ export default function DiaryPage({
     key: meal.id,
     name: meal.category === 'snack' ? 'Snacks' : meal.title,
   }));
+
+  async function changeCompletion(event) {
+    if (savingCompletion || !isCurrentSession()) return;
+    const request = requestRef.current;
+    request?.abort();
+    setSavingCompletion(true);
+    try {
+      const complete = await setDayCompletion(date, event.target.checked);
+      if (!isCurrentSession() || selectedDateRef.current !== date) return;
+      if (requestRef.current !== request) {
+        await refreshDiary();
+        return;
+      }
+      setDiary((current) => ({ ...current, is_complete: complete }));
+    } catch (error) {
+      if (isCurrentSession() && selectedDateRef.current === date) {
+        showSnackbar('error', error.message);
+      }
+    } finally {
+      if (isCurrentSession()) setSavingCompletion(false);
+    }
+  }
 
   function openEditor(launchMode, meal = null) {
     const dailySnacks = entries.find((entry) => entry.category === 'snack');
@@ -480,6 +508,65 @@ export default function DiaryPage({
                     onDelete={confirmDeleteEntry}
                   />
                 ))}
+              </Stack>
+            )}
+            {diary && (
+              <Stack
+                direction="row"
+                sx={{
+                  mt: 2,
+                  pt: 1.5,
+                  borderTop: '1px solid var(--atlas-border-strong)',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 1,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <Box>
+                  <Typography variant="body2" sx={{ color: 'var(--muted-text)' }}>
+                    Daily total
+                  </Typography>
+                  <Typography component="p" variant="h6">
+                    {formatWholeNutritionAmount(entries.length ? dailyNutrientValues.calories : 0)}{' '}
+                    kcal
+                  </Typography>
+                </Box>
+                <FormControlLabel
+                  label="Day complete"
+                  labelPlacement="start"
+                  sx={{ m: 0, minHeight: 44, gap: 0.5 }}
+                  slotProps={{ typography: { variant: 'body2', sx: { fontWeight: 700 } } }}
+                  control={
+                    <Switch
+                      name="day-complete"
+                      checked={diary.is_complete === true}
+                      disabled={savingCompletion}
+                      onChange={changeCompletion}
+                      slotProps={{ input: { role: 'switch' } }}
+                      checkedIcon={<CheckIcon sx={{ fontSize: 20, p: '2px' }} />}
+                      sx={{
+                        width: 56,
+                        height: 36,
+                        p: '4px',
+                        '& .MuiSwitch-switchBase': { p: '8px' },
+                        '& .MuiSwitch-track': {
+                          borderRadius: '14px',
+                          bgcolor: 'var(--muted-text)',
+                          opacity: 1,
+                        },
+                        '& .MuiSwitch-thumb, & .MuiSvgIcon-root': {
+                          bgcolor: 'var(--surface-background)',
+                          borderRadius: '50%',
+                        },
+                        '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': {
+                          bgcolor: 'var(--atlas-forest)',
+                          opacity: 1,
+                        },
+                      }}
+                    />
+                  }
+                />
               </Stack>
             )}
           </Box>

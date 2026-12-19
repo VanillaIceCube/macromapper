@@ -21,7 +21,7 @@ from apps.mcp.framework.errors import ConnectionPermissionDenied, connection_err
 from . import operations, services
 from .feedback import register_feedback_tools
 from .permissions import REPORT_SCOPES, scopes_for
-from .schemas import ExecutionResult, Result, SettingsChanges
+from .schemas import DiaryResult, ExecutionResult, Result, SettingsChanges
 
 Action = Literal[tuple(operations.OPERATIONS)]
 NonPaidAction = Literal[
@@ -257,8 +257,8 @@ def create_server():
     @tool()
     async def meal_diary(
         entry_date: date, limit: Limit = 10, offset: Offset = 0
-    ) -> Result:
-        """Read your own diary for one day; saved food versions and snapshot details stay app-owned."""
+    ) -> DiaryResult:
+        """Read a day's meals and is_complete flag, including empty days. Only on explicit request, use diary.set_completion to finish or reopen logging."""
         return await call(
             services.read,
             "list_records",
@@ -279,7 +279,7 @@ def create_server():
 
     @tool()
     async def nutrition_totals(start: date, end: date) -> Result:
-        """Sum known saved nutrients over at most 31 days, 500 meals and 2,000 items. Missing amounts are unknown."""
+        """Sum known saved nutrients and show completion_by_date over at most 31 days, 500 meals and 2,000 items. All days count. Missing amounts are unknown."""
         return await call(services.read, "nutrition_totals", start, end)
 
     @tool()

@@ -17,6 +17,7 @@ import {
   fetchDailyDiary,
   followUpMealProposal,
   searchFoods,
+  setDayCompletion,
   updateMealProposal,
   updateMealFromDraft,
 } from '../../services/meals/mealApiClient';
@@ -31,6 +32,7 @@ vi.mock('../../services/meals/mealApiClient', () => ({
   fetchDailyDiary: vi.fn(),
   followUpMealProposal: vi.fn(),
   searchFoods: vi.fn(),
+  setDayCompletion: vi.fn(),
   updateMealProposal: vi.fn(),
   updateMealFromDraft: vi.fn(),
 }));
@@ -298,6 +300,43 @@ describe('DiaryPage', () => {
     expect(screen.queryByRole('button', { name: 'return to today' })).not.toBeInTheDocument();
   });
 
+  test('finishes and reopens an empty diary, retaining the last confirmed state on failure', async () => {
+    const user = userEvent.setup();
+    const showSnackbar = vi.fn();
+    fetchDailyDiary.mockResolvedValue({ meal_entries: [], totals: [], is_complete: false });
+    setDayCompletion
+      .mockResolvedValueOnce(true)
+      .mockRejectedValueOnce(new Error('Save failed'))
+      .mockResolvedValueOnce(false);
+    renderWithProviders(<DiaryPage showSnackbar={showSnackbar} />);
+    const toggle = await screen.findByRole('switch', { name: 'Day complete' });
+    expect(screen.getByText('Daily total').parentElement).toHaveTextContent('0 kcal');
+    await user.click(toggle);
+    expect(setDayCompletion).toHaveBeenCalledWith(fetchDailyDiary.mock.calls[0][0], true);
+    expect(toggle).toBeChecked();
+    await user.click(toggle);
+    expect(showSnackbar).toHaveBeenCalledWith('error', 'Save failed');
+    expect(toggle).toBeChecked();
+    await user.click(toggle);
+    expect(toggle).not.toBeChecked();
+  });
+
+  test('a pending completion cannot mark the next selected date', async () => {
+    const user = userEvent.setup();
+    const pending = deferred();
+    fetchDailyDiary.mockResolvedValue({ meal_entries: [], totals: [], is_complete: false });
+    setDayCompletion.mockReturnValueOnce(pending.promise);
+    renderWithProviders(<DiaryPage />);
+    const toggle = await screen.findByRole('switch', { name: 'Day complete' });
+    await user.click(toggle);
+    expect(toggle).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'previous day' }));
+    await act(async () => pending.resolve(true));
+    const other = await screen.findByRole('switch', { name: 'Day complete' });
+    expect(other).toBeEnabled();
+    expect(other).not.toBeChecked();
+  });
+
   test('shows saved meals and daily totals', async () => {
     fetchDailyDiary.mockResolvedValue({
       entry_date: '2026-08-16',
@@ -362,11 +401,19 @@ describe('DiaryPage', () => {
     };
     fetchDailyDiary.mockResolvedValue({
       meal_entries: [snack, meal, { ...meal, id: 13, title: 'Dinner', category: 'meal' }],
+      is_complete: true,
       totals: [{ key: 'calories', amount: 380 }],
     });
     renderWithProviders(<DiaryPage />);
 
     const snacks = within(await screen.findByRole('region', { name: 'Snacks' }));
+    const toggle = screen.getByRole('switch', { name: 'Day complete' });
+    expect(toggle).toBeChecked();
+    expect(screen.getByText('Daily total').parentElement).toHaveTextContent('380 kcal');
+    expect(
+      screen.getByLabelText('meal log').compareDocumentPosition(toggle) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     const log = within(screen.getByLabelText('meal log'));
     expect(log.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(
       ['Breakfast', 'Dinner', 'Throughout the day'],

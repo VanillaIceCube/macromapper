@@ -327,6 +327,27 @@ class MCPToolTransportTests(MCPToolFixtures, TransactionTestCase):
                     await set_scopes(scope=" ".join([READ, WRITE, ESTIMATE]))
                     self.assertTrue((await tool("update_settings", update))["isError"])
 
+                    day = {"entry_date": "2026-01-01"}
+                    schema = await tool(
+                        "operation_schema", {"action": "diary.set_completion"}
+                    )
+                    self.assertEqual(
+                        schema["structuredContent"]["data"]["execution_tool"],
+                        "execute_change",
+                    )
+                    for complete in (True, False):
+                        changed = await tool(
+                            "execute_change",
+                            {
+                                "request_id": str(uuid4()),
+                                "action": "diary.set_completion",
+                                "changes": {**day, "is_complete": complete},
+                            },
+                        )
+                        self.assertTrue(changed["structuredContent"]["applied"])
+                        diary = (await tool("meal_diary", day))["structuredContent"]
+                        self.assertEqual(diary["is_complete"], complete)
+                        self.assertEqual(diary["entry_date"], day["entry_date"])
                     foods = await tool("search_foods", {"query": "Apple"})
                     self.assertEqual(
                         foods["structuredContent"]["data"][0]["id"], self.food.pk
