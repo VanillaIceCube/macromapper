@@ -15,13 +15,13 @@ const editableLeaf = (overrides = {}) => ({
   serving_quantity: '1',
   serving_unit: 'item',
   serving_label: 'one item',
-  selected_portion_key: 'half',
+  portion_key: 'half',
   portion_options: [
     { key: 'base', label: 'one item', serving_multiplier: '1' },
     { key: 'half', label: 'half item', serving_multiplier: '0.5' },
   ],
   nutrients: { calories: '100' },
-  components: [],
+  ingredients: [],
   ...overrides,
 });
 
@@ -30,8 +30,8 @@ describe('meal item tree operations', () => {
     const child = editableLeaf({ key: 'child' });
     const parent = editableLeaf({
       key: 'parent',
-      evidence: { status: 'official_verified' },
-      components: [child],
+      nutrient_provenance: { status: 'official_verified' },
+      ingredients: [child],
     });
     const sibling = editableLeaf({ key: 'sibling' });
     const items = [parent, sibling];
@@ -45,7 +45,7 @@ describe('meal item tree operations', () => {
 
     for (const result of results) {
       expect(result[0]).toBe(parent);
-      expect(result[0].components[0]).toBe(child);
+      expect(result[0].ingredients[0]).toBe(child);
       expect(result[1]).toBe(sibling);
     }
   });
@@ -57,7 +57,7 @@ describe('meal item tree operations', () => {
   ])('ignores unsupported composite edits (%s = %s)', (nutrient, value) => {
     const composite = editableLeaf({
       key: 'recipe',
-      components: [editableLeaf({ key: 'ingredient' })],
+      ingredients: [editableLeaf({ key: 'ingredient' })],
     });
 
     const updated = changeMealItemNutrient([composite], 'recipe', nutrient, value);
@@ -68,11 +68,11 @@ describe('meal item tree operations', () => {
   test('does not invent a scaling ratio when a composite has no known calories', () => {
     const composite = editableLeaf({
       key: 'recipe',
-      components: [editableLeaf({ key: 'ingredient', nutrients: { calories: null } })],
+      ingredients: [editableLeaf({ key: 'ingredient', nutrients: { calories: null } })],
     });
 
     expect(changeMealItemNutrient([composite], 'recipe', 'calories', '100')[0]).toBe(composite);
-    expect(composite.components[0].nutrients.calories).toBeNull();
+    expect(composite.ingredients[0].nutrients.calories).toBeNull();
   });
 
   test('zeroing a nested composite preserves unknown nutrients and the original tree', () => {
@@ -82,12 +82,12 @@ describe('meal item tree operations', () => {
     });
     const composite = editableLeaf({
       key: 'recipe',
-      components: [editableLeaf({ key: 'layer', components: [ingredient] })],
+      ingredients: [editableLeaf({ key: 'layer', ingredients: [ingredient] })],
     });
 
     const updated = changeMealItemNutrient([composite], 'recipe', 'calories', '0')[0];
 
-    expect(updated.components[0].components[0].nutrients).toEqual({
+    expect(updated.ingredients[0].ingredients[0].nutrients).toEqual({
       calories: '0',
       protein: '0',
       carbohydrates: null,
@@ -102,9 +102,9 @@ describe('meal item tree operations', () => {
     const apple = editableLeaf({
       name: 'Red apple',
       food_item_id: 7,
-      food_version: 9,
+      food_version_id: 9,
       servings: '2',
-      selected_portion_key: 'size:small',
+      portion_key: 'size:small',
       serving_weight_grams: '149',
       portion_options: [
         { key: 'base', label: 'one small apple', serving_multiplier: '1' },
@@ -116,7 +116,7 @@ describe('meal item tree operations', () => {
     });
     const medium = changeMealItemPortion([apple], 'food', 'size:medium')[0];
     expect(servingAmountValue(medium)).toBe('2');
-    expect(medium).toMatchObject({ name: 'Red apple', food_item_id: 7, food_version: 9 });
+    expect(medium).toMatchObject({ name: 'Red apple', food_item_id: 7, food_version_id: 9 });
     expect(itemNutrientTotal(medium, 'calories')).toBe(240);
     const large = changeMealItemPortion([medium], 'food', 'size:large')[0];
     expect(servingAmountValue(large)).toBe('2');
@@ -127,7 +127,7 @@ describe('meal item tree operations', () => {
     const backToSmall = changeMealItemPortion([grams], 'food', 'size:small')[0];
     expect(servingAmountValue(backToSmall)).toBe('3');
     expect(itemNutrientTotal(backToSmall, 'calories')).toBe(300);
-    const base = { ...apple, selected_portion_key: 'base' };
+    const base = { ...apple, portion_key: 'base' };
     const baseToMedium = changeMealItemPortion([base], 'food', 'size:medium')[0];
     expect(servingAmountValue(baseToMedium)).toBe('2');
     expect(itemNutrientTotal(baseToMedium, 'calories')).toBe(240);
@@ -138,30 +138,30 @@ describe('meal item tree operations', () => {
   test('keeps decimal entry text and updates nested trees immutably', () => {
     const child = editableLeaf({
       key: 'child',
-      selected_portion_key: 'base',
+      portion_key: 'base',
     });
-    const parent = editableLeaf({ key: 'parent', components: [child] });
+    const parent = editableLeaf({ key: 'parent', ingredients: [child] });
     const updated = changeMealItemServings([parent], 'child', '1.', child);
 
-    expect(updated[0].components[0].servings).toBe('1.');
-    expect(parent.components[0].servings).toBe('2');
+    expect(updated[0].ingredients[0].servings).toBe('1.');
+    expect(parent.ingredients[0].servings).toBe('2');
     expect(updated[0]).not.toBe(parent);
-    expect(updated[0].components[0]).not.toBe(child);
+    expect(updated[0].ingredients[0]).not.toBe(child);
   });
   test('updates serving amount and portion anywhere in the tree', () => {
     const parent = editableLeaf({
       key: 'parent',
-      components: [editableLeaf({ key: 'child' })],
+      ingredients: [editableLeaf({ key: 'child' })],
     });
 
-    const withServings = changeMealItemServings([parent], 'child', '3', parent.components[0]);
-    expect(withServings[0].components[0]).toMatchObject({
+    const withServings = changeMealItemServings([parent], 'child', '3', parent.ingredients[0]);
+    expect(withServings[0].ingredients[0]).toMatchObject({
       servings: '1.5',
-      selected_portion_key: 'half',
+      portion_key: 'half',
     });
 
     const withPortion = changeMealItemPortion(withServings, 'child', 'base');
-    expect(withPortion[0].components[0].selected_portion_key).toBe('base');
+    expect(withPortion[0].ingredients[0].portion_key).toBe('base');
   });
 
   test('clamps negative serving amounts and negative nutrient inputs to zero', () => {
@@ -183,24 +183,27 @@ describe('meal item tree operations', () => {
     const composite = editableLeaf({
       key: 'composite',
       servings: '1',
-      components: [
+      ingredients: [
         editableLeaf({ key: 'first', servings: '1', nutrients: { calories: '100' } }),
         editableLeaf({ key: 'second', servings: '1', nutrients: { calories: '200' } }),
       ],
     });
     const scaled = changeMealItemNutrient([composite], 'composite', 'calories', '600')[0];
-    expect(scaled.components.map((component) => component.servings)).toEqual(['2', '2']);
+    expect(scaled.ingredients.map((ingredient) => ingredient.servings)).toEqual(['2', '2']);
 
     const zeroed = changeMealItemNutrient([composite], 'composite', 'calories', '0')[0];
-    expect(zeroed.components.map((component) => component.servings)).toEqual(['1', '1']);
-    expect(zeroed.components.map((component) => component.nutrients.calories)).toEqual(['0', '0']);
+    expect(zeroed.ingredients.map((ingredient) => ingredient.servings)).toEqual(['1', '1']);
+    expect(zeroed.ingredients.map((ingredient) => ingredient.nutrients.calories)).toEqual([
+      '0',
+      '0',
+    ]);
 
     const nestedComposite = editableLeaf({
       key: 'nested-composite',
-      components: [
+      ingredients: [
         editableLeaf({
           key: 'nested-child',
-          components: [editableLeaf({ key: 'nested-leaf', nutrients: { calories: '100' } })],
+          ingredients: [editableLeaf({ key: 'nested-leaf', nutrients: { calories: '100' } })],
         }),
       ],
     });
@@ -210,18 +213,18 @@ describe('meal item tree operations', () => {
       'calories',
       '0',
     )[0];
-    expect(nestedZeroed.components[0].components[0].nutrients.calories).toBe('0');
+    expect(nestedZeroed.ingredients[0].ingredients[0].nutrients.calories).toBe('0');
   });
 
   test('removes nested items without disturbing their siblings', () => {
     const tree = [
       editableLeaf({
         key: 'parent',
-        components: [editableLeaf({ key: 'remove' }), editableLeaf({ key: 'keep' })],
+        ingredients: [editableLeaf({ key: 'remove' }), editableLeaf({ key: 'keep' })],
       }),
     ];
 
-    expect(removeMealItemFromTree(tree, 'remove')[0].components.map((item) => item.key)).toEqual([
+    expect(removeMealItemFromTree(tree, 'remove')[0].ingredients.map((item) => item.key)).toEqual([
       'keep',
     ]);
   });
@@ -233,50 +236,50 @@ describe('source-backed nutrition integrity', () => {
       key: 'parent',
       servings: '1',
       source_kind: 'official_verified',
-      provenance: 'official',
+      holistic_provenance: 'official',
       nutrients: { calories: '710' },
-      evidence: {
-        status: 'source_backed_ai_components',
+      nutrient_provenance: {
+        status: 'source_backed_ai_ingredients',
         nutrients: { calories: { status: 'official_verified' } },
       },
-      components: [editableLeaf({ key: 'child', servings: '1', nutrients: { calories: '400' } })],
+      ingredients: [editableLeaf({ key: 'child', servings: '1', nutrients: { calories: '400' } })],
     });
 
-  test('component edits remove parent verification and use updated totals', () => {
+  test('ingredient edits remove parent verification and use updated totals', () => {
     const item = official();
     const updated = changeMealItemNutrient([item], 'child', 'calories', '300')[0];
-    expect(updated.evidence.status).toBe('user_modified_estimate');
-    expect(updated.components[0].source_kind).toBe('user_modified_estimate');
+    expect(updated.nutrient_provenance.status).toBe('user_modified_estimate');
+    expect(updated.ingredients[0].source_kind).toBe('user_modified_estimate');
     expect(itemNutrientTotal(updated, 'calories')).toBe(300);
     expect(itemNutrientTotal(item, 'calories')).toBe(710);
     const counted = changeMealItemServings([item], 'parent', '2', item)[0];
-    expect(counted.evidence.status).toBe('source_backed_ai_components');
+    expect(counted.nutrient_provenance.status).toBe('source_backed_ai_ingredients');
     const resized = changeMealItemNutrient([item], 'parent', 'calories', '600')[0];
     expect(itemNutrientTotal(resized, 'calories')).toBe(600);
-    expect(resized.evidence.status).toBe('user_modified_estimate');
+    expect(resized.nutrient_provenance.status).toBe('user_modified_estimate');
     const portionOnly = changeMealItemPortion([item], 'child', 'base')[0];
-    expect(portionOnly.evidence.status).toBe('source_backed_ai_components');
+    expect(portionOnly.nutrient_provenance.status).toBe('source_backed_ai_ingredients');
   });
 
   test('undoes a nested removal without losing subsequent edits or the original source', () => {
     const parent = official();
     const second = editableLeaf({ key: 'second' });
     const before = [
-      { ...parent, selected_portion_key: 'base', components: [...parent.components, second] },
+      { ...parent, portion_key: 'base', ingredients: [...parent.ingredients, second] },
     ];
     const after = removeMealItemFromTree(before, 'child');
     expect(undoMealItemRemoval(after, before, after)).toBe(before);
 
     const resized = changeMealItemServings(after, 'parent', '2', after[0]);
     const [restored] = undoMealItemRemoval(resized, before, after);
-    expect(restored.components).toEqual([parent.components[0], second]);
-    expect(restored.evidence).toBe(parent.evidence);
+    expect(restored.ingredients).toEqual([parent.ingredients[0], second]);
+    expect(restored.nutrient_provenance).toBe(parent.nutrient_provenance);
     expect(itemNutrientTotal(restored, 'calories')).toBe(1420);
 
     const edited = changeMealItemNutrient(after, 'second', 'calories', '35');
     const [withEdit] = undoMealItemRemoval(edited, before, after);
-    expect(withEdit.components[1]).toBe(edited[0].components[0]);
-    expect(withEdit.evidence.status).toBe('user_modified_estimate');
+    expect(withEdit.ingredients[1]).toBe(edited[0].ingredients[0]);
+    expect(withEdit.nutrient_provenance.status).toBe('user_modified_estimate');
     expect(itemNutrientTotal(withEdit, 'calories')).toBe(435);
   });
 
@@ -284,46 +287,48 @@ describe('source-backed nutrition integrity', () => {
     const child = editableLeaf({
       key: 'apple',
       servings: '1',
-      selected_portion_key: 'size:small',
+      portion_key: 'size:small',
       nutrients: { calories: '100' },
-      provenance: 'official',
-      evidence: { nutrients: { calories: { status: 'official_verified' } } },
+      holistic_provenance: 'official',
+      nutrient_provenance: { nutrients: { calories: { status: 'official_verified' } } },
       portion_options: [
         { key: 'size:small', label: 'Small', serving_multiplier: '1' },
         { key: 'size:medium', label: 'Medium', serving_multiplier: '1.2' },
         { key: 'g', label: 'g', serving_multiplier: '0.01' },
       ],
     });
-    const parent = { ...official(), components: [child] };
-    const outer = { ...official(), key: 'outer', components: [parent] };
+    const parent = { ...official(), ingredients: [child] };
+    const outer = { ...official(), key: 'outer', ingredients: [parent] };
     const resized = changeMealItemPortion([outer], 'apple', 'size:medium')[0];
-    expect(resized.evidence.status).toBe('user_modified_estimate');
-    expect(resized.components[0].evidence.status).toBe('user_modified_estimate');
-    expect(resized.components[0].components[0].evidence).toBe(child.evidence);
-    expect(resized.components[0].components[0].provenance).toBe('official');
+    expect(resized.nutrient_provenance.status).toBe('user_modified_estimate');
+    expect(resized.ingredients[0].nutrient_provenance.status).toBe('user_modified_estimate');
+    expect(resized.ingredients[0].ingredients[0].nutrient_provenance).toBe(
+      child.nutrient_provenance,
+    );
+    expect(resized.ingredients[0].ingredients[0].holistic_provenance).toBe('official');
     expect(itemNutrientTotal(resized, 'calories')).toBe(120);
 
     const measured = changeMealItemPortion([outer], 'apple', 'g')[0];
-    expect(measured.evidence).toBe(outer.evidence);
-    expect(measured.components[0].evidence).toBe(parent.evidence);
+    expect(measured.nutrient_provenance).toBe(outer.nutrient_provenance);
+    expect(measured.ingredients[0].nutrient_provenance).toBe(parent.nutrient_provenance);
     expect(itemNutrientTotal(measured, 'calories')).toBe(710);
     const backToSize = changeMealItemPortion([measured], 'apple', 'size:medium')[0];
-    expect(backToSize.evidence).toBe(outer.evidence);
+    expect(backToSize.nutrient_provenance).toBe(outer.nutrient_provenance);
     expect(itemNutrientTotal(backToSize, 'calories')).toBe(710);
 
     const sameSize = changeMealItemPortion(
-      [{ ...parent, components: [{ ...child, servings: '1.0000' }] }],
+      [{ ...parent, ingredients: [{ ...child, servings: '1.0000' }] }],
       'apple',
       'size:small',
     )[0];
-    expect(sameSize.evidence).toBe(parent.evidence);
+    expect(sameSize.nutrient_provenance).toBe(parent.nutrient_provenance);
 
     const ownSize = changeMealItemPortion(
-      [{ ...parent, selected_portion_key: 'size:small', portion_options: child.portion_options }],
+      [{ ...parent, portion_key: 'size:small', portion_options: child.portion_options }],
       'parent',
       'size:medium',
     )[0];
-    expect(ownSize.evidence).toBe(parent.evidence);
+    expect(ownSize.nutrient_provenance).toBe(parent.nutrient_provenance);
     expect(servingAmountValue(ownSize)).toBe('1');
     expect(itemNutrientTotal(ownSize, 'calories')).toBe(852);
   });

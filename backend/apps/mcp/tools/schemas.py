@@ -16,6 +16,11 @@ class Result(BaseModel):
     next_offset: int | None = None
 
 
+class DiaryResult(Result):
+    entry_date: str
+    is_complete: bool
+
+
 class ExecutionResult(BaseModel):
     request_id: str
     action: str

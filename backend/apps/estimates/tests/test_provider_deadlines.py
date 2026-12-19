@@ -95,7 +95,7 @@ class DeadlineResponseTests(TestCase):
                     response = api.post(
                         "/api/meal-proposals/",
                         {
-                            "description": "Unknown mixed meal",
+                            "original_description": "Unknown mixed meal",
                             "entry_date": "2026-10-11",
                         },
                         format="json",

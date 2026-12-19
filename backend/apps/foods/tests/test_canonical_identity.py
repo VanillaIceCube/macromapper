@@ -1,6 +1,7 @@
-"""Canonical product identity, portion fingerprints and private overrides."""
+"""Canonical product identity, version signatures and private overrides."""
 
 from copy import deepcopy
+from datetime import date
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
@@ -9,18 +10,17 @@ from django.test import TestCase
 
 from apps.estimates.services import (
     _catalog_food,
-    _materialize_item,
     resolve_catalog_matches,
+    save_meal_draft,
 )
 
-from ..identity import canonical_food_identity
+from ..identity import food_signature
 from ..models import (
     FoodItem,
 )
 from ..services import (
-    create_food_item,
     create_food_version,
-    publish_shared_food,
+    publish_public_food,
 )
 from .helpers import (
     CanonicalIdentityFixtures,
@@ -34,52 +34,43 @@ class CanonicalIdentityTests(CanonicalIdentityFixtures, TestCase):
         food, original = self.publish()
         variant = {
             "name": "Hash Brown",
-            "provider_name": "McDonalds",
-            "origin_type": "branded",
+            "producer": "McDonalds",
+            "origin": "branded",
         }
         second_food, alternative = self.publish(
             item=variant, calories="145", confidence="0.95"
         )
         self.assertEqual(food.pk, second_food.pk)
         self.assertNotEqual(original.pk, alternative.pk)
+        self.assertEqual(food.signature, second_food.signature)
+        self.assertNotEqual(original.signature, alternative.signature)
         original.refresh_from_db()
         self.assertEqual(original.calories, Decimal("140"))
         self.assertEqual(food.versions.count(), 2)
         food.refresh_from_db()
         self.assertEqual(food.current_version_id, alternative.pk)
 
-    def test_market_product_identifiers_and_provider_urls_keep_distinct_products(self):
-        base = canonical_food_identity(
-            **self.item, market="US", product_identifier="101"
-        )
-        variants = [
-            {"market": "UK", "product_identifier": "101"},
-            {"market": "US", "product_identifier": "102"},
-        ]
-        for variant in variants:
-            self.assertNotEqual(base, canonical_food_identity(**self.item, **variant))
+    def test_product_codes_distinguish_foods_but_citations_do_not(self):
+        base = food_signature(**self.item, product_code="001")
+        self.assertNotEqual(base, food_signature(**self.item, product_code="1"))
+        food, first = self.publish(sources=[source()])
+        same, second = self.publish(sources=[source("https://example.com/menu.pdf")])
+        self.assertEqual(food.pk, same.pk)
+        self.assertEqual(first.pk, second.pk)
+        self.assertEqual(len(first.sources), 2)
         self.assertNotEqual(
-            canonical_food_identity(**self.item, sources=[source()]),
-            canonical_food_identity(
-                **self.item,
-                sources=[
-                    source("https://www.mcdonalds.com/gb/en-gb/product/hash-brown.html")
-                ],
-            ),
+            food_signature(name="Toast", origin="homemade", producer="Alex"),
+            food_signature(name="Toast", origin="branded", producer="Alex"),
         )
 
     def test_generic_sizes_share_identity_but_branded_size_variants_do_not(self):
         self.assertEqual(
-            canonical_food_identity(name="Small red apples"),
-            canonical_food_identity(name="Large red apple"),
+            food_signature(name="Small red apples"),
+            food_signature(name="Large red apple"),
         )
         self.assertNotEqual(
-            canonical_food_identity(
-                name="Small shake", provider_name="Brand", origin_type="branded"
-            ),
-            canonical_food_identity(
-                name="Large shake", provider_name="Brand", origin_type="branded"
-            ),
+            food_signature(name="Small shake", producer="Brand", origin="branded"),
+            food_signature(name="Large shake", producer="Brand", origin="branded"),
         )
 
     def test_serving_definition_changes_are_versions(self):
@@ -92,44 +83,48 @@ class CanonicalIdentityTests(CanonicalIdentityFixtures, TestCase):
         self.assertNotEqual(original.pk, changed.pk)
         self.assertEqual(food.versions.count(), 2)
 
-    def test_recipe_versions_preserve_the_region_of_each_pinned_child(self):
-        us_child, us_version = self.publish(sources=[source()])
+    def test_recipe_versions_preserve_the_product_code_of_each_pinned_child(self):
+        us_child, us_version = self.publish(
+            item={**self.item, "product_code": "001"}, sources=[source()]
+        )
         uk_source = source("https://www.mcdonalds.com/gb/en-gb/product/hash-brown.html")
-        uk_child, uk_version = self.publish(sources=[uk_source])
-        self.assertNotEqual(us_child.canonical_identity, uk_child.canonical_identity)
-        self.assertEqual(us_version.content_fingerprint, uk_version.content_fingerprint)
+        uk_child, uk_version = self.publish(
+            item={**self.item, "product_code": "002"}, sources=[uk_source]
+        )
+        self.assertNotEqual(us_child.signature, uk_child.signature)
+        self.assertEqual(us_version.signature, uk_version.signature)
         recipe_item = {
             "name": "Synthetic regional breakfast",
-            "origin_type": "generic",
-            "provider_name": "",
+            "origin": "generic",
+            "producer": "",
         }
         us_recipe_definition = {
             **definition(),
-            "components": [
+            "ingredients": [
                 {
                     "food_item": us_child,
                     "food_version": us_version,
                     "servings": Decimal("1"),
-                    "order": 0,
+                    "position": 0,
                 }
             ],
         }
         uk_recipe_definition = {
             **definition(),
-            "components": [
+            "ingredients": [
                 {
                     "food_item": uk_child,
                     "food_version": uk_version,
                     "servings": Decimal("1"),
-                    "order": 0,
+                    "position": 0,
                 }
             ],
         }
 
-        recipe, us_recipe = publish_shared_food(
+        recipe, us_recipe = publish_public_food(
             item=recipe_item, definition=us_recipe_definition
         )
-        same_recipe, uk_recipe = publish_shared_food(
+        same_recipe, uk_recipe = publish_public_food(
             item=recipe_item, definition=uk_recipe_definition
         )
         repeated = create_food_version(
@@ -140,12 +135,12 @@ class CanonicalIdentityTests(CanonicalIdentityFixtures, TestCase):
         self.assertNotEqual(us_recipe.pk, uk_recipe.pk)
         self.assertEqual(repeated.pk, uk_recipe.pk)
         self.assertEqual(recipe.versions.count(), 2)
-        self.assertEqual(us_recipe.components.get().child_version_id, us_version.pk)
-        self.assertEqual(uk_recipe.components.get().child_version_id, uk_version.pk)
+        self.assertEqual(us_recipe.ingredients.get().ingredient_id, us_version.pk)
+        self.assertEqual(uk_recipe.ingredients.get().ingredient_id, uk_version.pk)
 
         # Legacy children have no registered identity and can have a newer source.
-        us_child.canonical_identity = None
-        us_child.save(update_fields=["canonical_identity"])
+        us_child.signature = None
+        us_child.save(update_fields=["signature"])
         create_food_version(
             food_item=us_child,
             definition=definition(sources=[uk_source]),
@@ -158,7 +153,7 @@ class CanonicalIdentityTests(CanonicalIdentityFixtures, TestCase):
         )
         self.assertEqual(pinned_recipe.pk, us_recipe.pk)
 
-    def test_natural_servings_validate_and_participate_in_definition_fingerprint(self):
+    def test_natural_servings_validate_and_participate_in_definition_signature(self):
         food, original = self.publish()
         revised = definition()
         revised["natural_servings"] = [
@@ -172,35 +167,47 @@ class CanonicalIdentityTests(CanonicalIdentityFixtures, TestCase):
         with self.assertRaises(ValidationError):
             create_food_version(food_item=food, definition=revised, created_by=None)
 
-    def test_no_op_materialization_retains_shared_but_material_override_stays_private(
-        self,
-    ):
+    def test_restaurant_adjustment_changes_only_one_logged_portion(self):
         food, original = self.publish()
-        item = _catalog_food(original, servings="4")
-        saved_food, saved_version = _materialize_item(owner=self.user, item=item)
-        self.assertEqual((saved_food.pk, saved_version.pk), (food.pk, original.pk))
-        changed = deepcopy(item)
+        base = _catalog_food(original, servings="4", key="standard")
+        changed = deepcopy(base)
+        changed["key"] = "custom"
         changed["nutrients"]["calories"] = "155"
-        personal, version = _materialize_item(owner=self.user, item=changed)
-        self.assertEqual(personal.owner, self.user)
-        self.assertEqual(personal.scope, "personal")
-        self.assertEqual(version.derived_from_id, original.pk)
-        self.assertEqual(FoodItem.objects.active().filter(scope="shared").count(), 1)
+        meal = save_meal_draft(
+            owner=self.user,
+            meal=None,
+            entry_date=date(2026, 11, 11),
+            title="Two portions",
+            notes="",
+            meal_items=[base, changed],
+        )
+        standard, edited = meal.meal_items.all()
+        self.assertEqual(standard.food_version_id, original.pk)
+        self.assertEqual(edited.food_version_id, original.pk)
+        self.assertFalse(standard.is_user_modified)
+        self.assertTrue(edited.is_user_modified)
+        self.assertEqual(standard.calories, original.calories * 4)
+        self.assertEqual(edited.calories, Decimal("620"))
+        self.assertEqual(FoodItem.objects.count(), 1)
+        self.assertEqual(food.versions.count(), 1)
+        self.assertEqual(original.evidence_records.count(), 1)
 
-    def test_normalized_serving_definitions_reuse_the_same_shared_version(self):
+    def test_normalized_serving_definitions_reuse_the_same_public_version(self):
         from ..serializers import FoodDefinitionInputSerializer
 
         original = definition()
         original["natural_servings"] = [
             {"key": "small", "label": "Small", "weight_grams": "40"}
         ]
-        food, first = publish_shared_food(item=self.item, definition=original)
+        food, first = publish_public_food(item=self.item, definition=original)
         incoming = deepcopy(original)
         incoming["natural_servings"] = [
             {"key": "small", "label": "  Small  ", "weight_grams": 40.0}
         ]
-        # Exercise the API normalization boundary before the shared version service.
-        serializer = FoodDefinitionInputSerializer(data=incoming)
+        # Exercise the API normalization boundary before the public version service.
+        serializer = FoodDefinitionInputSerializer(
+            data={k: v for k, v in incoming.items() if not k.startswith("estimation_")}
+        )
         serializer.is_valid(raise_exception=True)
 
         repeated = create_food_version(
@@ -211,16 +218,17 @@ class CanonicalIdentityTests(CanonicalIdentityFixtures, TestCase):
         self.assertEqual(repeated.natural_servings, original["natural_servings"])
         self.assertEqual(food.versions.count(), 1)
 
-    def test_existing_no_op_personal_copy_does_not_shadow_shared_for_its_owner(self):
-        shared, original = self.publish()
-        personal = create_food_item(
-            name=shared.name,
-            scope="personal",
-            origin_type=shared.origin_type,
-            provider_name=shared.provider_name,
+    def test_meal_adjustment_does_not_change_future_catalog_matches(self):
+        food, version = self.publish()
+        item = _catalog_food(version)
+        item["nutrients"]["calories"] = "200"
+        save_meal_draft(
             owner=self.user,
-            definition={**definition(), "derived_from": original},
-            created_by=self.user,
+            meal=None,
+            entry_date=date(2026, 11, 11),
+            title="Adjusted meal",
+            notes="",
+            meal_items=[item],
         )
         for user in (
             self.user,
@@ -231,14 +239,7 @@ class CanonicalIdentityTests(CanonicalIdentityFixtures, TestCase):
             resolution = resolve_catalog_matches(
                 description="4 hash browns mcdonalds", user=user
             )
-            self.assertEqual(resolution["matches"][0]["food"].pk, shared.pk)
-            self.assertEqual(resolution["matches"][0]["servings"], Decimal("4"))
-        create_food_version(
-            food_item=personal,
-            definition={**definition("200"), "derived_from": original},
-            created_by=self.user,
-        )
-        resolution = resolve_catalog_matches(
-            description="4 hash browns mcdonalds", user=self.user
-        )
-        self.assertEqual(resolution["matches"][0]["food"].pk, personal.pk)
+            match = resolution["matches"][0]
+            self.assertEqual(match["food"].pk, food.pk)
+            self.assertEqual(match["food"].current_version_id, version.pk)
+            self.assertEqual(match["servings"], Decimal("4"))

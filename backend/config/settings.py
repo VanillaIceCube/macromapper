@@ -238,7 +238,7 @@ OAUTH2_PROVIDER = oauth_settings(
         "macromapper:spending-report": "Read all users' monthly AI spending and shared pool balances (authorized administrators only)",
         "macromapper:write": "Make additions and edits directly, including item replacements; archiving and permanent deletion require your separate approval in MacroMapper",
         "macromapper:settings": "Read and update your MacroMapper account settings",
-        "macromapper:estimate": "Run paid AI work directly that can spend credits and publish shared food definitions (also requires read/write access); no separate per-action app approval",
+        "macromapper:estimate": "Run paid AI work directly that can spend credits and publish public food definitions (also requires read/write access); no separate per-action app approval",
     },
     required_scopes=MCP_REQUIRED_SCOPES,
 )

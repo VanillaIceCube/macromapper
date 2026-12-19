@@ -2,6 +2,68 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-18
+
+### Added
+
+- Mark a day complete or reopen it below the Meal Log, even when the day is empty or has very few calories. Connected MCP clients can read and change the same status. Saving or removing a meal reopens the affected days.
+- Show provenance and confidence on individual foods and proposal reviews only. Saved meals and Snacks no longer have a single source or score.
+- Log snacks throughout the day in one diary entry below the numbered meals. Review and edit the day's shared 2,000-character note as you add foods. Each meal or Snacks entry can hold 50 foods. Stale drafts stay open for review if another client changes the entry.
+- MCP clients that estimate their own foods can include the provider and model alongside citations when creating a public food. MacroMapper records the labels as client-reported and leaves the nutrition unverified.
+- Create a food from **My Foods** or directly in **Map Your Meal**, including during AI review. Review the serving, nutrients, ingredients and audience before saving. In the meal editor, the new food joins the draft without saving the meal.
+- Build a recipe inside another recipe with **Add ingredient → Create ingredient**. Review the visibility of each new food and save them together. Only the finished dish goes into the meal.
+
+### Fixed
+
+- If a meal or Snacks entry changes while the delete dialog is open, the diary keeps the updated entry and asks you to review it again.
+
+### Changed
+
+- Food labels distinguish MacroMapper estimates, estimates from external AI clients and exact values supplied by users. The same labels appear in the catalog, meal editor and diary.
+- Missing nutrient values, adjusted estimate labels and food names now use a regular hyphen throughout MacroMapper.
+
+### Breaking changes
+
+- The catalog and diary use `/api/food-items/` and `/api/meal-entries/`. REST, the web app and MCP use the [current field names](backend/README.md#food-catalog-api) for food identity, serving choices, evidence, meals, revisions and AI spending. Unsupported request fields are rejected.
+- Manual foods require explicit visibility. Only homemade foods can be created as private. Earlier private data stays private.
+- Saved revision trees and stored verification labels are migrated. Existing meal totals, version identities and source links are preserved. Pending approvals for the preceding contract cannot execute. [Release and recovery](deploy/README.md#food-and-diary-contract-changes)
+
+## 2026-12-17
+
+### Added
+
+- Filter the food catalog by Homemade and credit a recipe creator with an optional byline.
+
+### Fixed
+
+- Meal review retains product codes, including leading zeros.
+- Marking a notification read or unread in admin now updates its read time just as it does in the app.
+- New nutrition citations require successful retrieval and at least one recorded nutrient value. Estimates with no qualifying source can still be saved.
+- Invalid nutrient payloads and ingredients without a current version return validation errors before saving.
+
+### Changed
+
+- Meal items and ingredients now use `food_version_evidence` for the same relationship. Budget and usage fields identify the spending limit, reasoning effort, shared budget and web search count.
+- Proposals read the meal title, date, notes and `meal_items` from `current_revision`. Numbered revisions retain the previous meal contents and record the `revision_type`.
+- Meal proposals now store `estimation_method` as `catalog` or `ai` separately from the provider.
+- New proposal revisions record the meal date with the title, notes and foods. A saved date or notes change now appears in history even when the AI makes no food changes. Deleting a saved meal leaves the original proposal accepted.
+- Saved meals, proposals and revisions now store the meal’s `title`.
+- Each logged ingredient now has a `MealIngredient` row with its own quantity, nutrition evidence and private edits.
+- `MealItem.food_version_evidence` identifies the check used at logging. The catalog uses `FoodVersionEvidence.is_preferred` to select evidence for display. Both logged portions and their ingredients use `portion_key`.
+- Logged portions use the current food name and producer, even in older meals. Serving details come from the version used at logging. Saved nutrition totals and ingredient edits stay with the meal.
+- Editing nutrition or ingredients in a meal keeps the change in that meal. The original food stays available with its original nutrition and visibility, and My Foods stays free of automatic copies.
+- The `FoodIngredient` model records the recipe, ingredient, position and servings. Existing recipes and the catalog API keep their ingredient order.
+- `NutritionSource` links each citation to its `food_version_evidence` record and stores its `publisher` and `retrieved_facts`.
+- Food evidence now separates `holistic_provenance` from required `nutrient_provenance`. Verified AI estimates retain their AI attribution, and manual entries record the origin of each supplied nutrient.
+- Catalog filters and food payloads use visibility (Public or Private), origin, producer and product code. Existing private foods stay private.
+- Food, version and evidence records use `signature` for matching. New citations, confidence scores and verification can support the same nutrition without creating another version. A change to how a recipe calculates nutrition still creates a version.
+- Each observation keeps its own sources and confidence. The catalog can use stronger evidence while preserving original AI attribution and the evidence used for past meals.
+
+### Removed
+
+- Food migration `0012` permanently removes the old links from private copies to their originals and unused migration metadata. Existing foods, meal records and source citations remain.
+- Market and product links no longer split one food into separate catalog entries. Sources still retain regional evidence.
+
 ## 2026-12-16
 
 ### Fixed

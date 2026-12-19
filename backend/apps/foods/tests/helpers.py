@@ -7,41 +7,46 @@ from django.contrib.auth import get_user_model
 from ..models import (
     FoodItem,
     FoodItemVersion,
+    FoodVersionEvidence,
 )
 from ..services import (
     create_food_item,
-    publish_shared_food,
+    publish_public_food,
 )
 
 User = get_user_model()
 
 
-def food_definition(*, calories="100", confidence="0.900", components=None):
+def food_definition(*, calories="100", confidence="0.900", ingredients=None):
     return {
         "serving_quantity": Decimal("1"),
         "serving_unit": FoodItemVersion.ServingUnit.ITEM,
         "serving_label": "one item",
-        "provenance": FoodItemVersion.Provenance.USER_ENTERED,
+        "holistic_provenance": FoodVersionEvidence.Provenance.USER_ENTERED,
         "confidence_score": (Decimal(confidence) if confidence is not None else None),
         "nutrients": {"calories": Decimal(calories)},
         "sources": [],
-        "components": components or [],
+        "ingredients": ingredients or [],
     }
 
 
 def definition(
-    calories="140", *, confidence="0.9", provenance="ai_estimate", sources=None
+    calories="140",
+    *,
+    confidence="0.9",
+    holistic_provenance="internal_ai_estimate",
+    sources=None,
 ):
     return {
         "serving_quantity": Decimal("1"),
         "serving_unit": "item",
         "serving_label": "1 hash brown",
         "serving_weight_grams": Decimal("53"),
-        "provenance": provenance,
+        "holistic_provenance": holistic_provenance,
         "confidence_score": Decimal(confidence),
         "nutrients": {"calories": Decimal(calories)},
         "sources": sources or [],
-        "components": [],
+        "ingredients": [],
         "estimation_provider": "OpenAI",
         "estimation_model": "mock-model",
         "estimation_response_id": "mock-response",
@@ -49,7 +54,12 @@ def definition(
 
 
 def source(url="https://www.mcdonalds.com/us/en-us/product/hash-browns.html"):
-    return {"title": "Product information", "provider": "McDonald's", "url": url}
+    return {
+        "title": "Product information",
+        "publisher": "McDonald's",
+        "url": url,
+        "retrieved_facts": {"retrieved": True, "nutrients": {"calories": "140"}},
+    }
 
 
 class FoodModelFixtures:
@@ -73,58 +83,63 @@ class FoodApiFixtures:
             email="other@example.com",
             password="other-password",
         )
-        self.shared_food = create_food_item(
+        self.public_food = create_food_item(
             name="Shared apple",
-            scope=FoodItem.Scope.SHARED,
-            origin_type=FoodItem.OriginType.BRANDED,
-            provider_name="Example Orchard",
+            visibility=FoodItem.Visibility.PUBLIC,
+            origin=FoodItem.Origin.BRANDED,
+            producer="Example Orchard",
             owner=None,
             definition={
                 **food_definition(calories="95", confidence="0.990"),
-                "provenance": FoodItemVersion.Provenance.OFFICIAL,
+                "holistic_provenance": FoodVersionEvidence.Provenance.OFFICIAL,
                 "sources": [
                     {
                         "title": "Official apple data",
-                        "provider": "Example source",
+                        "publisher": "Example source",
                         "url": "https://example.com/apple",
+                        "retrieved_facts": {
+                            "retrieved": True,
+                            "nutrients": {"calories": "95"},
+                        },
                     }
                 ],
             },
             created_by=self.owner,
         )
-        self.personal_food = create_food_item(
+        self.private_food = create_food_item(
             name="Owner smoothie",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin="homemade",
+            producer="",
             owner=self.owner,
             definition=food_definition(calories="210", confidence=None),
             created_by=self.owner,
         )
         self.other_food = create_food_item(
             name="Other private food",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin="homemade",
+            producer="",
             owner=self.other_user,
             definition=food_definition(calories="300", confidence=None),
             created_by=self.other_user,
         )
 
-    def personal_food_payload(self, **overrides):
+    def private_food_payload(self, **overrides):
         payload = {
             "name": "Personal toast",
-            "origin_type": FoodItem.OriginType.BRANDED,
-            "provider_name": "Example Bakery",
+            "origin": FoodItem.Origin.HOMEMADE,
+            "visibility": "private",
+            "producer": "Example Bakery",
             "definition": {
                 "serving_quantity": "1",
                 "serving_unit": FoodItemVersion.ServingUnit.ITEM,
                 "serving_label": "one slice",
-                "provenance": FoodItemVersion.Provenance.USER_ENTERED,
+                "holistic_provenance": FoodVersionEvidence.Provenance.USER_ENTERED,
                 "confidence_score": None,
                 "nutrients": {"calories": "80", "fiber": "0"},
                 "sources": [],
-                "components": [],
+                "ingredients": [],
             },
         }
         payload.update(overrides)
@@ -136,11 +151,11 @@ class CanonicalIdentityFixtures:
         self.user = get_user_model().objects.create_user(username="identity-owner")
         self.item = {
             "name": "Hash Browns",
-            "provider_name": "McDonald's",
-            "origin_type": "restaurant",
+            "producer": "McDonald's",
+            "origin": "restaurant",
         }
 
     def publish(self, *, item=None, **kwargs):
-        return publish_shared_food(
+        return publish_public_food(
             item=item or self.item, definition=definition(**kwargs)
         )

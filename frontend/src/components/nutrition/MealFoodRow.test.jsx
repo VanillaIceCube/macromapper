@@ -43,7 +43,7 @@ test('gives repeated foods independent disclosures and keeps portion controls in
     .map((term) => within(term.parentElement));
   expect(protein.getByText('0 g')).toBeVisible();
   expect(carbs.getByText('50%')).toBeVisible();
-  expect(fat.getAllByText('—')).toHaveLength(2);
+  expect(fat.getAllByText('-')).toHaveLength(2);
 });
 
 test('keeps calories visible when saved and editable food details are collapsed', async () => {

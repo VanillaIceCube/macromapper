@@ -17,5 +17,5 @@ test('keeps gram amounts and shares distinct for a trace amount, a measured zero
   expect(protein.getByText('<1%')).toBeVisible();
   expect(carbs.getByText('0 g')).toBeVisible();
   expect(carbs.getByText('0%')).toBeVisible();
-  expect(fat.getAllByText('—')).toHaveLength(2);
+  expect(fat.getAllByText('-')).toHaveLength(2);
 });

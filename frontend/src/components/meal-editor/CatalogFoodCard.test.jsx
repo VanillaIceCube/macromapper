@@ -6,10 +6,10 @@ import CatalogFoodCard from './CatalogFoodCard';
 const food = {
   id: 15,
   name: 'Orchard pear',
-  scope: 'shared',
+  visibility: 'public',
   current_version: {
     serving_label: 'one pear',
-    provenance: 'ai_estimate',
+    holistic_provenance: 'internal_ai_estimate',
     confidence_score: '0.85',
     sources: [{ title: 'Nutrition reference', url: 'https://example.com/nutrition' }],
   },
@@ -66,7 +66,7 @@ test.each([
     screen.getByRole('button', { name: 'Hide catalog details for Orchard pear' }),
   ).toHaveAttribute('aria-expanded', 'true');
   expect(screen.getByRole('region', { name: 'Orchard pear catalog details' })).toBeVisible();
-  expect(screen.getByText('Shared')).toBeVisible();
+  expect(screen.getByText('Public')).toBeVisible();
   if (expectedLabel) expect(screen.getByText(expectedLabel)).toBeVisible();
   else expect(screen.queryByText(/% Confidence/)).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Nutrition reference' })).toHaveAttribute(

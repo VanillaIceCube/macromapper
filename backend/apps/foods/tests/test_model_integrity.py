@@ -1,4 +1,4 @@
-"""Food ownership constraints, component boundaries and immutable versions."""
+"""Food ownership constraints, ingredient boundaries and immutable versions."""
 
 from decimal import Decimal
 
@@ -7,9 +7,10 @@ from django.db import IntegrityError, transaction
 from django.test import TestCase
 
 from ..models import (
-    FoodComponent,
+    FoodIngredient,
     FoodItem,
     FoodItemVersion,
+    FoodVersionEvidence,
 )
 from ..services import (
     create_food_item,
@@ -19,106 +20,151 @@ from .helpers import FoodModelFixtures, food_definition
 
 
 class FoodModelIntegrityTests(FoodModelFixtures, TestCase):
-    def test_personal_food_requires_an_owner_at_database_level(self):
+    def test_new_private_food_requires_homemade_origin_and_explicit_visibility(self):
+        private = FoodItem(
+            name="Invalid",
+            origin="restaurant",
+            producer="Example",
+            visibility="private",
+            owner=self.user,
+        )
+        with self.assertRaises(ValidationError) as rejected:
+            private.full_clean()
+        self.assertIn("origin", rejected.exception.message_dict)
+        missing = FoodItem(name="Invalid", origin="homemade", owner=self.user)
+        with self.assertRaises(ValidationError) as rejected:
+            missing.full_clean()
+        self.assertIn("visibility", rejected.exception.message_dict)
+
+    def test_private_food_requires_an_owner_at_database_level(self):
         with self.assertRaises(IntegrityError), transaction.atomic():
             FoodItem.objects.create(
                 name="Ownerless food",
-                scope=FoodItem.Scope.PERSONAL,
+                origin="homemade",
+                visibility=FoodItem.Visibility.PRIVATE,
             )
 
-    def test_personal_food_cannot_use_a_shared_fingerprint(self):
+    def test_private_food_cannot_use_a_signature(self):
         with self.assertRaises(IntegrityError), transaction.atomic():
             FoodItem.objects.create(
                 name="Personal fingerprint",
-                scope=FoodItem.Scope.PERSONAL,
+                origin="homemade",
+                visibility=FoodItem.Visibility.PRIVATE,
                 owner=self.user,
-                shared_fingerprint="a" * 64,
+                signature="a" * 64,
             )
 
-    def test_shared_version_requires_confidence(self):
-        shared_food = FoodItem.objects.create(
-            name="Shared food",
-            scope=FoodItem.Scope.SHARED,
+    def test_public_version_requires_confidence(self):
+        public_food = FoodItem.objects.create(
+            name="Public food",
+            visibility=FoodItem.Visibility.PUBLIC,
         )
-        version = FoodItemVersion(
-            food_item=shared_food,
+        version = FoodItemVersion.objects.create(
+            food_item=public_food,
             version_number=1,
             serving_quantity=Decimal("1"),
             serving_unit=FoodItemVersion.ServingUnit.ITEM,
-            provenance=FoodItemVersion.Provenance.COMMUNITY_ESTIMATE,
+        )
+        evidence_record = FoodVersionEvidence(
+            food_version=version,
+            signature="a" * 64,
+            holistic_provenance=FoodVersionEvidence.Provenance.USER_ENTERED,
+            nutrient_provenance={"status": "unverified", "nutrients": {}},
             confidence_score=None,
         )
 
         with self.assertRaises(ValidationError):
-            version.full_clean()
+            evidence_record.full_clean()
 
-    def test_component_validation_rejects_cycles(self):
+    def test_nutrient_provenance_is_required_in_python_and_database(self):
+        food = create_food_item(
+            name="Toast",
+            visibility="private",
+            origin="homemade",
+            producer="",
+            owner=self.user,
+            definition=food_definition(),
+            created_by=self.user,
+        )
+        row = food.current_version.preferred_evidence
+        for blank in (None, {}, [], ""):
+            with self.subTest(blank=blank):
+                row.nutrient_provenance = blank
+                with self.assertRaises(ValidationError) as error:
+                    row.full_clean()
+                self.assertIn("nutrient_provenance", error.exception.message_dict)
+                with self.assertRaises(IntegrityError), transaction.atomic():
+                    FoodVersionEvidence.objects.filter(pk=row.pk).update(
+                        nutrient_provenance=blank
+                    )
+
+    def test_ingredient_validation_rejects_cycles(self):
         first = create_food_item(
             name="First food",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin="homemade",
+            producer="",
             owner=self.user,
             definition=food_definition(),
             created_by=self.user,
         )
         second = create_food_item(
             name="Second food",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin="homemade",
+            producer="",
             owner=self.user,
             definition=food_definition(),
             created_by=self.user,
         )
-        FoodComponent.objects.create(
-            parent_version=first.current_version,
-            child_version=second.current_version,
+        FoodIngredient.objects.create(
+            recipe=first.current_version,
+            ingredient=second.current_version,
             servings=Decimal("1"),
         )
-        reverse_component = FoodComponent(
-            parent_version=second.current_version,
-            child_version=first.current_version,
+        reverse_ingredient = FoodIngredient(
+            recipe=second.current_version,
+            ingredient=first.current_version,
             servings=Decimal("1"),
         )
 
         with self.assertRaises(ValidationError):
-            reverse_component.full_clean()
+            reverse_ingredient.full_clean()
 
-    def test_shared_composite_cannot_expose_a_personal_component(self):
-        personal_food = create_food_item(
-            name="Private component",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+    def test_public_composite_cannot_expose_a_private_ingredient(self):
+        private_food = create_food_item(
+            name="Private ingredient",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin="homemade",
+            producer="",
             owner=self.user,
             definition=food_definition(confidence=None),
             created_by=self.user,
         )
-        shared_food = create_food_item(
+        public_food = create_food_item(
             name="Shared composite",
-            scope=FoodItem.Scope.SHARED,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PUBLIC,
+            origin=FoodItem.Origin.GENERIC,
+            producer="",
             owner=None,
             definition=food_definition(),
             created_by=self.user,
         )
-        component = FoodComponent(
-            parent_version=shared_food.current_version,
-            child_version=personal_food.current_version,
+        ingredient = FoodIngredient(
+            recipe=public_food.current_version,
+            ingredient=private_food.current_version,
             servings=Decimal("1"),
         )
 
         with self.assertRaises(ValidationError):
-            component.full_clean()
+            ingredient.full_clean()
 
     def test_new_version_preserves_the_old_nutrient_values(self):
         food = create_food_item(
             name="Versioned food",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin="homemade",
+            producer="",
             owner=self.user,
             definition=food_definition(calories="100"),
             created_by=self.user,

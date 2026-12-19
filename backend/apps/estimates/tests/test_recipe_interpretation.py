@@ -21,7 +21,7 @@ from ..services import (
     accept_reviewed_proposal,
     create_proposal,
 )
-from .helpers import shared_food
+from .helpers import public_food
 
 
 class InitialRecipeInterpretationTests(TestCase):
@@ -29,7 +29,7 @@ class InitialRecipeInterpretationTests(TestCase):
     def setUpTestData(cls):
         cls.owner = get_user_model().objects.create_user(username="initial-owner")
 
-    def food(self, name, *, servings=1, components=None, recipe_fraction=None):
+    def food(self, name, *, servings=1, ingredients=None, recipe_fraction=None):
         values = {
             "name": name,
             "servings": servings,
@@ -39,7 +39,7 @@ class InitialRecipeInterpretationTests(TestCase):
             "serving_weight_grams": 100,
             "confidence_score": 0.8,
             "nutrients": {"calories": 100},
-            "components": components or [],
+            "ingredients": ingredients or [],
         }
         if recipe_fraction is not None:
             values["recipe_fraction"] = recipe_fraction
@@ -50,7 +50,7 @@ class InitialRecipeInterpretationTests(TestCase):
         client.responses.parse.return_value = SimpleNamespace(
             id="resp_synthetic_recipe",
             output_parsed=EstimatedMeal(
-                name="Recipe", confidence_score=0.8, items=foods
+                title="Recipe", confidence_score=0.8, meal_items=foods
             ),
         )
         return OpenAIMealEstimationProvider(client=client)
@@ -66,7 +66,7 @@ class InitialRecipeInterpretationTests(TestCase):
                     [
                         self.food(
                             "Chilaquiles rojos",
-                            components=[
+                            ingredients=[
                                 self.food("Tomato", servings=3),
                                 self.food("Tortilla chips"),
                             ],
@@ -80,10 +80,11 @@ class InitialRecipeInterpretationTests(TestCase):
                     f"Chilaquiles, I ate {wording}, plus two chicken breasts and Greek yogurt"
                 )
                 self.assertEqual(
-                    Decimal(estimate["items"][0]["servings"]), Decimal(str(fraction))
+                    Decimal(estimate["meal_items"][0]["servings"]),
+                    Decimal(str(fraction)),
                 )
                 self.assertEqual(
-                    Decimal(estimate["items"][0]["components"][0]["servings"]),
+                    Decimal(estimate["meal_items"][0]["ingredients"][0]["servings"]),
                     Decimal("3"),
                 )
                 with (
@@ -103,16 +104,18 @@ class InitialRecipeInterpretationTests(TestCase):
                     configured.return_value.estimate.return_value = estimate
                     proposal = create_proposal(
                         owner=self.owner,
-                        description=f"I ate {wording} plus chicken and yogurt",
+                        original_description=f"I ate {wording} plus chicken and yogurt",
                         entry_date=date(2026, 11, 11),
                     )
                 meal = accept_reviewed_proposal(self.owner, proposal)
                 self.assertEqual(
-                    sum(item.calories for item in meal.items.all()),
+                    sum(item.calories for item in meal.meal_items.all()),
                     Decimal("400") * Decimal(str(fraction)) + Decimal("300"),
                 )
                 self.assertEqual(
-                    FoodItem.objects.filter(scope="personal", owner=self.owner).count(),
+                    FoodItem.objects.filter(
+                        visibility="private", owner=self.owner
+                    ).count(),
                     0,
                 )
 
@@ -121,7 +124,7 @@ class InitialRecipeInterpretationTests(TestCase):
             [
                 self.food(
                     "Breaded tilapia",
-                    components=[
+                    ingredients=[
                         self.food("Tilapia"),
                         self.food("Egg", servings=2),
                         self.food("Flour"),
@@ -132,25 +135,25 @@ class InitialRecipeInterpretationTests(TestCase):
         ).estimate(
             "I had breaded tilapia made with tilapia, two eggs, flour and breading"
         )
-        self.assertEqual(len(estimate["items"]), 1)
-        components = estimate["items"][0]["components"]
+        self.assertEqual(len(estimate["meal_items"]), 1)
+        ingredients = estimate["meal_items"][0]["ingredients"]
         self.assertEqual(
-            [child["name"] for child in components],
+            [child["name"] for child in ingredients],
             ["Tilapia", "Egg", "Flour", "Breading"],
         )
-        self.assertEqual(Decimal(components[1]["servings"]), Decimal("2"))
+        self.assertEqual(Decimal(ingredients[1]["servings"]), Decimal("2"))
 
     def test_recipe_interpretation_retains_full_context_despite_ingredient_catalog_hits(
         self,
     ):
-        shared_food(name="Egg")
-        shared_food(name="Flour")
+        public_food(name="Egg")
+        public_food(name="Flour")
         description = "I had breaded tilapia. It was made with tilapia, two eggs, flour and breading."
         estimate = self.provider(
             [
                 self.food(
                     "Breaded tilapia",
-                    components=[
+                    ingredients=[
                         self.food("Tilapia"),
                         self.food("Egg", servings=2),
                         self.food("Flour"),
@@ -165,17 +168,19 @@ class InitialRecipeInterpretationTests(TestCase):
             "apps.estimates.services.get_estimation_provider", return_value=configured
         ):
             proposal = create_proposal(
-                owner=self.owner, description=description, entry_date=date(2026, 11, 11)
+                owner=self.owner,
+                original_description=description,
+                entry_date=date(2026, 11, 11),
             )
         configured.extract_intents.assert_not_called()
         configured.estimate.assert_called_once_with(description)
-        self.assertEqual(len(proposal.items), 1)
+        self.assertEqual(len(proposal.meal_items), 1)
         self.assertEqual(
-            [child["name"] for child in proposal.items[0]["components"]],
+            [child["name"] for child in proposal.meal_items[0]["ingredients"]],
             ["Tilapia", "Egg", "Flour", "Breading"],
         )
         self.assertEqual(
-            Decimal(proposal.items[0]["components"][1]["servings"]), Decimal("2")
+            Decimal(proposal.meal_items[0]["ingredients"][1]["servings"]), Decimal("2")
         )
 
     def test_maximum_natural_sizes_and_measurements_survive_review_validation(self):
@@ -200,15 +205,15 @@ class InitialRecipeInterpretationTests(TestCase):
         ):
             proposal = create_proposal(
                 owner=self.owner,
-                description="Fruit smoothie",
+                original_description="Fruit smoothie",
                 entry_date=date(2026, 11, 11),
             )
-        self.assertEqual(len(proposal.items[0]["portion_options"]), 20)
-        reviewed = ProposalItemsField().run_validation(proposal.items)
+        self.assertEqual(len(proposal.meal_items[0]["portion_options"]), 20)
+        reviewed = ProposalItemsField().run_validation(proposal.meal_items)
         self.assertEqual(len(reviewed[0]["portion_options"]), 20)
 
     def sized_apple(self):
-        apple = shared_food(name="Red apple")
+        apple = public_food(name="Red apple")
         create_food_version(
             food_item=apple,
             created_by=None,
@@ -221,11 +226,11 @@ class InitialRecipeInterpretationTests(TestCase):
                     {"key": "small", "label": "Small", "weight_grams": "150"},
                     {"key": "large", "label": "Large", "weight_grams": "225"},
                 ],
-                "provenance": "ai_estimate",
+                "holistic_provenance": "internal_ai_estimate",
                 "confidence_score": Decimal("0.9"),
                 "nutrients": {"calories": Decimal("100")},
                 "sources": [],
-                "components": [],
+                "ingredients": [],
             },
         )
         return apple
@@ -235,27 +240,27 @@ class InitialRecipeInterpretationTests(TestCase):
         with patch("apps.estimates.services.get_estimation_provider") as configured:
             proposal = create_proposal(
                 owner=self.owner,
-                description="one small red apple + one large red apple",
+                original_description="one small red apple + one large red apple",
                 entry_date=date(2026, 11, 11),
             )
         configured.assert_not_called()
-        self.assertEqual(len(proposal.items), 2)
-        self.assertEqual(len({item["key"] for item in proposal.items}), 2)
+        self.assertEqual(len(proposal.meal_items), 2)
+        self.assertEqual(len({item["key"] for item in proposal.meal_items}), 2)
         self.assertEqual(
-            [item["food_item_id"] for item in proposal.items], [apple.pk, apple.pk]
+            [item["food_item_id"] for item in proposal.meal_items], [apple.pk, apple.pk]
         )
         self.assertEqual(
-            [item["selected_portion_key"] for item in proposal.items],
+            [item["portion_key"] for item in proposal.meal_items],
             ["size:small", "size:large"],
         )
         self.assertEqual(
-            [Decimal(item["servings"]) for item in proposal.items],
+            [Decimal(item["servings"]) for item in proposal.meal_items],
             [Decimal("1"), Decimal("1.5")],
         )
-        ProposalItemsField().run_validation(proposal.items)
+        ProposalItemsField().run_validation(proposal.meal_items)
         meal = accept_reviewed_proposal(self.owner, proposal)
         self.assertEqual(
-            sum(item.calories for item in meal.items.all()), Decimal("250")
+            sum(item.calories for item in meal.meal_items.all()), Decimal("250")
         )
 
     def test_extracted_intents_combine_equivalent_sizes_without_losing_other_sizes(
@@ -264,8 +269,8 @@ class InitialRecipeInterpretationTests(TestCase):
         apple = self.sized_apple()
         configured = Mock()
         configured.extract_intents.return_value = {
-            "name": "Mixed-size apples",
-            "items": [
+            "title": "Mixed-size apples",
+            "meal_items": [
                 {
                     "raw_text": text,
                     "search_name": "Red apple",
@@ -285,26 +290,26 @@ class InitialRecipeInterpretationTests(TestCase):
         ):
             proposal = create_proposal(
                 owner=self.owner,
-                description=description,
+                original_description=description,
                 entry_date=date(2026, 11, 11),
             )
         configured.extract_intents.assert_called_once_with(description)
         configured.estimate.assert_not_called()
-        self.assertEqual(len(proposal.items), 2)
-        self.assertEqual(len({item["key"] for item in proposal.items}), 2)
+        self.assertEqual(len(proposal.meal_items), 2)
+        self.assertEqual(len({item["key"] for item in proposal.meal_items}), 2)
         self.assertEqual(
-            [item["food_item_id"] for item in proposal.items], [apple.pk, apple.pk]
+            [item["food_item_id"] for item in proposal.meal_items], [apple.pk, apple.pk]
         )
         self.assertEqual(
-            [item["selected_portion_key"] for item in proposal.items],
+            [item["portion_key"] for item in proposal.meal_items],
             ["size:small", "size:large"],
         )
         self.assertEqual(
-            [Decimal(item["servings"]) for item in proposal.items],
+            [Decimal(item["servings"]) for item in proposal.meal_items],
             [Decimal("2"), Decimal("3")],
         )
-        ProposalItemsField().run_validation(proposal.items)
+        ProposalItemsField().run_validation(proposal.meal_items)
         meal = accept_reviewed_proposal(self.owner, proposal)
         self.assertEqual(
-            sum(item.calories for item in meal.items.all()), Decimal("500")
+            sum(item.calories for item in meal.meal_items.all()), Decimal("500")
         )

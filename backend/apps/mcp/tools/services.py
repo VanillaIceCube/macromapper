@@ -3,7 +3,6 @@
 import hashlib
 import json
 import logging
-from copy import deepcopy
 from datetime import timedelta
 from uuid import UUID
 
@@ -68,6 +67,13 @@ def _pending(record, *, replayed):
     }
 
 
+FOOD_CONTRACT_VERSION = 2
+
+
+def _uses_food_contract(action):
+    return action.startswith(("food.", "meal.", "proposal."))
+
+
 def _complete(record, output, receipt=None):
     outcome = {
         "request_id": str(record.pk),
@@ -77,6 +83,8 @@ def _complete(record, output, receipt=None):
         "replayed": False,
         "result": output,
     }
+    if _uses_food_contract(record.action):
+        outcome["contract_version"] = FOOD_CONTRACT_VERSION
     try:
         outcome = json_value(outcome, maximum=65536)
     except (ValidationError, ValueError, TypeError, OverflowError):
@@ -99,67 +107,28 @@ def _complete(record, output, receipt=None):
 
 
 def _digest(action, target_id, payload):
+    request = {"action": action, "target_id": target_id, "payload": payload}
+    # Retire pre-cutover approvals and receipts without freeing a used request UUID.
+    if _uses_food_contract(action):
+        request["contract"] = FOOD_CONTRACT_VERSION
     return hashlib.sha256(
         json.dumps(
-            {"action": action, "target_id": target_id, "payload": payload},
+            request,
             sort_keys=True,
         ).encode()
     ).hexdigest()
 
 
-def _food_references(action, payload):
-    if not isinstance(payload, dict):
-        return ()
-    if action in {"food.create", "food.update"}:
-        definition = payload.get("definition")
-        references = (
-            definition.get("components") if isinstance(definition, dict) else None
-        )
-    elif action in {"meal.create", "meal.update"}:
-        references = payload.get("item_inputs")
-    else:
-        return ()
-    if not isinstance(references, list):
-        return ()
-    return tuple(reference for reference in references if isinstance(reference, dict))
-
-
-def _require_current_food_reference_name(action, payload):
-    if any("food_item" in reference for reference in _food_references(action, payload)):
-        raise operations.OperationError(
-            "Use food_item_id for the catalog food reference."
-        )
-
-
-def _rename_food_reference(action, payload, source, target):
-    if not any(source in reference for reference in _food_references(action, payload)):
-        return payload
-    renamed = deepcopy(payload)
-    for reference in _food_references(action, renamed):
-        if source in reference:
-            reference[target] = reference.pop(source)
-    return renamed
-
-
-def _stored_payload(pending):
-    return _rename_food_reference(
-        pending.action, pending.payload, "food_item", "food_item_id"
-    )
-
-
-def _matches_request(record, action, target_id, payload, digest):
-    if record.request_digest == digest:
-        return True
-    # Older receipts retain the original hash. Public entry points reject the
-    # former field name before looking up or comparing a receipt.
-    previous = _rename_food_reference(action, payload, "food_item_id", "food_item")
-    return previous is not payload and record.request_digest == _digest(
-        action, target_id, previous
-    )
-
-
 def _outcome(record, *, replayed):
     if record.state == Execution.State.COMPLETED:
+        # Confirmation retries carry only opaque IDs, so they cannot recheck a payload digest.
+        if (
+            _uses_food_contract(record.action)
+            and record.outcome.get("contract_version") != FOOD_CONTRACT_VERSION
+        ):
+            raise operations.OperationError(
+                "This request already completed under an earlier contract. Inspect the saved record. Do not repeat the action."
+            )
         return dict(record.outcome, replayed=replayed)
     if record.state in {Execution.State.CANCELLED, Execution.State.EXPIRED}:
         return {
@@ -218,9 +187,7 @@ def _fresh(record, pending, user):
     ):
         _close(record, Execution.State.CANCELLED)
         return None
-    serializer = operations.validated(
-        record.action, user, target, _stored_payload(pending)
-    )
+    serializer = operations.validated(record.action, user, target, pending.payload)
     operations.validate_draft(record.action, serializer, user, target)
     return target, serializer
 
@@ -241,7 +208,7 @@ def _prepared(record, pending, *, replayed):
                     + str(pending.pk),
                     "expires_at": pending.expires_at.isoformat(),
                     "target_id": pending.target_id,
-                    "changes": _stored_payload(pending),
+                    "changes": pending.payload,
                     "paid": operations.OPERATIONS[pending.action].paid,
                     "detail": "Open the approval URL and explicitly approve this exact action while signed in to MacroMapper. MCP bearer tokens cannot approve it. Then call the matching confirm tool with the same request and confirmation IDs; never automatically resubmit paid work under a new request ID.",
                 },
@@ -265,21 +232,13 @@ def execute_change(raw, request_id, action, target_id, payload, authorized_paid=
     request_id = _request_id(request_id)
     operation = operations.OPERATIONS.get(action)
     payload = json_value(payload)
-    if not isinstance(payload, dict) or operations.requires_approval(action, payload):
+    if operation is None or not operation.direct or not isinstance(payload, dict):
         raise operations.OperationError(
             "This action requires preparation and signed-in app approval."
         )
-    if (
-        operation is None
-        or type(authorized_paid) is not bool
-        or operation.paid != authorized_paid
-    ):
+    if type(authorized_paid) is not bool or operation.paid != authorized_paid:
         raise ValidationError("Use the matching paid or nonpaid execution tool.")
-    if (operation.detail and (type(target_id) is not int or target_id <= 0)) or (
-        not operation.detail and target_id is not None
-    ):
-        raise ValidationError("Supply the action's exact target identifier.")
-    _require_current_food_reference_name(action, payload)
+    operation.validate_target(target_id)
     digest = _digest(action, target_id, payload)
     outer_transaction = connection.in_atomic_block
     with transaction.atomic():
@@ -287,7 +246,7 @@ def execute_change(raw, request_id, action, target_id, payload, authorized_paid=
         record = Execution.objects.select_for_update().filter(pk=request_id).first()
         if record is not None:
             _owned(record, token)
-            if not _matches_request(record, action, target_id, payload, digest):
+            if record.request_digest != digest:
                 raise operations.OperationError(
                     "This request ID belongs to different arguments."
                 )
@@ -341,7 +300,6 @@ def execute_change(raw, request_id, action, target_id, payload, authorized_paid=
                 record,
                 operations.invoke(
                     action,
-                    operation,
                     token.user,
                     target,
                     serializer,
@@ -362,19 +320,15 @@ def prepare_change(raw, request_id, action, target_id, payload, authorized_paid=
         raise ValidationError("Unsupported operation.")
     if type(authorized_paid) is not bool or operation.paid != authorized_paid:
         raise ValidationError("Use the matching paid or nonpaid preparation tool.")
-    if (operation.detail and (type(target_id) is not int or target_id <= 0)) or (
-        not operation.detail and target_id is not None
-    ):
-        raise ValidationError("Supply the action's exact target identifier.")
+    operation.validate_target(target_id)
     payload = json_value(payload)
-    _require_current_food_reference_name(action, payload)
     digest = _digest(action, target_id, payload)
     with transaction.atomic():
         token = principal(raw, required=operation.required_scopes, lock=True)
         record = Execution.objects.select_for_update().filter(pk=request_id).first()
         if record is not None:
             _owned(record, token)
-            if not _matches_request(record, action, target_id, payload, digest):
+            if record.request_digest != digest:
                 raise operations.OperationError(
                     "This request ID belongs to different arguments. Keep the original ID and arguments when recovering an outcome."
                 )
@@ -517,13 +471,10 @@ def action_approval(user, reference, decision=None):
                     "client_id": record.client_id,
                 },
                 user={"username": user.get_username()},
-                changes=_stored_payload(pending),
+                changes=pending.payload,
                 current=current,
                 expires_at=pending.expires_at.isoformat(),
-                destructive=(
-                    operations.requires_approval(record.action, pending.payload)
-                    and not operation.paid
-                ),
+                destructive=not operation.direct and not operation.paid,
             ),
             maximum=327680,
             max_nodes=13000,
@@ -585,7 +536,6 @@ def confirm_change(raw, request_id, confirmation_id, authorized_paid=False):
                 record,
                 operations.invoke(
                     action,
-                    operation,
                     token.user,
                     target,
                     serializer,

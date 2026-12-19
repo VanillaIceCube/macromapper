@@ -5,11 +5,11 @@ from decimal import Decimal
 from django.contrib.auth import get_user_model
 
 from apps.foods.models import FoodItem
-from apps.foods.services import create_food_item
+from apps.foods.services import create_food_item, create_food_version
 
 from ..provider import EstimatedFood, _serialize_food
 from ..services import (
-    _shared_estimate_items,
+    _public_estimate_items,
 )
 
 
@@ -23,9 +23,9 @@ class NaturalServingFixtures:
         ]
         cls.apple = create_food_item(
             name="Red apple",
-            scope="shared",
-            origin_type="generic",
-            provider_name="",
+            visibility="public",
+            origin="generic",
+            producer="",
             owner=None,
             created_by=None,
             definition={
@@ -34,11 +34,11 @@ class NaturalServingFixtures:
                 "serving_label": "1 small apple",
                 "serving_weight_grams": Decimal("150"),
                 "natural_servings": cls.sizes,
-                "provenance": "ai_estimate",
+                "holistic_provenance": "internal_ai_estimate",
                 "confidence_score": Decimal("0.8"),
                 "nutrients": {"calories": Decimal("80")},
                 "sources": [],
-                "components": [],
+                "ingredients": [],
             },
         )
 
@@ -54,18 +54,18 @@ class NaturalServingFixtures:
             ),
             key="small-yellow-apple",
         )
-        item = _shared_estimate_items(self.size_estimate(serialized))[0]
+        item = _public_estimate_items(self.size_estimate(serialized))[0]
         food = FoodItem.objects.get(pk=item["food_item_id"])
         return food, item
 
     def size_estimate(self, item):
         return {
-            "name": "Yellow apples",
+            "title": "Yellow apples",
             "confidence_score": Decimal("0.8"),
-            "provider_name": "OpenAI",
-            "provider_model": "mock-only",
-            "provider_response_id": "mock-size-response",
-            "items": [item],
+            "estimation_provider": "OpenAI",
+            "estimation_model": "mock-only",
+            "estimation_response_id": "mock-size-response",
+            "meal_items": [item],
         }
 
     def large_yellow_apple(self, *, servings=1):
@@ -85,13 +85,13 @@ class NaturalServingFixtures:
             key="large-yellow-apple",
         )
 
-    def weightless_medium_personal_apple(self):
-        return create_food_item(
-            name="Yellow apple",
-            scope="personal",
-            origin_type="generic",
-            provider_name="",
-            owner=self.user,
+    def existing_private_apple(self):
+        # Reproduce the database state before only homemade foods could be private.
+        food = FoodItem.objects.create(
+            name="Yellow apple", visibility="private", origin="generic", owner=self.user
+        )
+        create_food_version(
+            food_item=food,
             created_by=self.user,
             definition={
                 "serving_quantity": Decimal("1"),
@@ -101,10 +101,11 @@ class NaturalServingFixtures:
                 "natural_servings": [
                     {"key": "large", "label": "Large", "weight_grams": "225"}
                 ],
-                "provenance": "user_entered",
+                "holistic_provenance": "user_entered",
                 "confidence_score": None,
                 "nutrients": {"calories": Decimal("80")},
                 "sources": [],
-                "components": [],
+                "ingredients": [],
             },
         )
+        return food

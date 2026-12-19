@@ -16,7 +16,7 @@ export default function MacroLegend({ values, percentages, showBars = false, ren
     >
       {MACRO_CALORIE_FIELDS.map(({ key, label, color }) => {
         const grams = formatNutritionAmount(values[key]);
-        const quantity = grams === '—' ? grams : `${grams} g`;
+        const quantity = grams === '-' ? grams : `${grams} g`;
         const percentage = percentages?.[key];
         return (
           <div

@@ -9,7 +9,7 @@ ENV UV_PROJECT_ENVIRONMENT=/opt/venv \
     PYTHONUNBUFFERED=1
 
 # Reviewed PyPI wheels for every platform in the pinned base image (2026-11-15).
-# https://pypi.org/pypi/uv/0.13.8/json — amd64, arm/v7, arm64/v8, 386, ppc64le.
+# https://pypi.org/pypi/uv/0.13.8/json - amd64, arm/v7, arm64/v8, 386, ppc64le.
 RUN printf '%s\n' 'uv==0.13.8 \
     --hash=sha256:e18a57b8b352eb7c8feb317b9f6f533c8f0ad9673fd6cf34bbe3cf1a9f6a8984 \
     --hash=sha256:0b3e8b1a4f5e405e31e2ff33de8af4744831e9f7338539671efbd8c3c94e791d \

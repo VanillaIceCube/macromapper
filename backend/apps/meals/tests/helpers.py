@@ -5,7 +5,7 @@ from decimal import Decimal
 from django.contrib.auth import get_user_model
 from rest_framework import status
 
-from apps.foods.models import FoodItem, FoodItemVersion
+from apps.foods.models import FoodItem, FoodItemVersion, FoodVersionEvidence
 from apps.foods.services import (
     create_food_item,
 )
@@ -13,19 +13,19 @@ from apps.foods.services import (
 User = get_user_model()
 
 
-def definition(*, calories="100", protein="5", components=None):
+def definition(*, calories="100", protein="5", ingredients=None):
     return {
         "serving_quantity": Decimal("1"),
         "serving_unit": FoodItemVersion.ServingUnit.ITEM,
         "serving_label": "one item",
-        "provenance": FoodItemVersion.Provenance.USER_ENTERED,
+        "holistic_provenance": FoodVersionEvidence.Provenance.USER_ENTERED,
         "confidence_score": None,
         "nutrients": {
             "calories": Decimal(calories),
             "protein": Decimal(protein),
         },
         "sources": [],
-        "components": components or [],
+        "ingredients": ingredients or [],
     }
 
 
@@ -43,31 +43,31 @@ class MealEntryFixtures:
         )
         self.apple = create_food_item(
             name="Apple",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin="homemade",
+            producer="",
             owner=self.owner,
             definition=definition(calories="95", protein="0.5"),
             created_by=self.owner,
         )
         self.toast = create_food_item(
             name="Toast",
-            scope=FoodItem.Scope.SHARED,
-            origin_type=FoodItem.OriginType.BRANDED,
-            provider_name="Example Bakery",
+            visibility=FoodItem.Visibility.PUBLIC,
+            origin=FoodItem.Origin.BRANDED,
+            producer="Example Bakery",
             owner=None,
             definition={
                 **definition(calories="80", protein="3"),
-                "provenance": FoodItemVersion.Provenance.OFFICIAL,
+                "holistic_provenance": FoodVersionEvidence.Provenance.OFFICIAL,
                 "confidence_score": Decimal("0.990"),
             },
             created_by=self.owner,
         )
         self.other_food = create_food_item(
             name="Private pear",
-            scope=FoodItem.Scope.PERSONAL,
-            origin_type=FoodItem.OriginType.GENERIC,
-            provider_name="",
+            visibility=FoodItem.Visibility.PRIVATE,
+            origin="homemade",
+            producer="",
             owner=self.other_user,
             definition=definition(),
             created_by=self.other_user,
@@ -76,11 +76,11 @@ class MealEntryFixtures:
     def payload(self, **overrides):
         payload = {
             "entry_date": "2026-08-16",
-            "name": "Breakfast",
+            "title": "Breakfast",
             "notes": "Before work",
-            "item_inputs": [
-                {"food_item_id": self.apple.id, "servings": "2", "order": 0},
-                {"food_item_id": self.toast.id, "servings": "1", "order": 1},
+            "meal_items": [
+                {"food_item_id": self.apple.id, "servings": "2", "position": 0},
+                {"food_item_id": self.toast.id, "servings": "1", "position": 1},
             ],
         }
         payload.update(overrides)
@@ -89,7 +89,7 @@ class MealEntryFixtures:
     def create_meal(self, **overrides):
         self.client.force_authenticate(user=self.owner)
         response = self.client.post(
-            "/api/meals/", self.payload(**overrides), format="json"
+            "/api/meal-entries/", self.payload(**overrides), format="json"
         )
         self.assertEqual(response.status_code, status.HTTP_201_CREATED, response.data)
         return response

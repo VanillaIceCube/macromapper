@@ -71,7 +71,7 @@ export default function NutrientFooter({
     >
       {nutrients.map(({ key, label: name, unit }) => {
         const amount = formatNutritionAmount(values[key]);
-        const unavailable = amount === '—';
+        const unavailable = amount === '-';
         return (
           <Box
             key={key}

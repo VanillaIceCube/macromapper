@@ -14,6 +14,7 @@ import NavigationBridge from './components/app-core/NavigationBridge';
 import appTheme from './theme';
 
 const DiaryPage = lazy(() => import('./pages/diary/DiaryPage'));
+const MyFoodsPage = lazy(() => import('./pages/foods/MyFoodsPage'));
 const ForgotPassword = lazy(() => import('./pages/authentication/ForgotPassword'));
 const Login = lazy(() => import('./pages/authentication/Login'));
 const Register = lazy(() => import('./pages/authentication/Register'));
@@ -27,6 +28,7 @@ function ApplicationSession() {
   const { showSnackbar } = useSnackbar();
   const isCurrentSession = useSessionGuard();
   const connectionsRoute = useMatch('/connections/*');
+  const myFoods = useMatch('/my-foods');
   const connectionsTitle = connectionsRoute?.params['*'] ? 'Connected Apps' : 'Account';
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerGestureRef = useRef(null);
@@ -50,7 +52,7 @@ function ApplicationSession() {
     <>
       <NavigationBridge />
       <AppHeader
-        title={connectionsRoute ? connectionsTitle : 'Meal Diary'}
+        title={connectionsRoute ? connectionsTitle : myFoods ? 'My Foods' : 'Meal Diary'}
         titleComponent={connectionsRoute ? 'span' : 'h1'}
         setDrawerOpen={setDrawerOpen}
       />
@@ -94,6 +96,14 @@ function ApplicationSession() {
           <Route path="/reset-password" element={<ResetPassword showSnackbar={showSnackbar} />} />
           <Route path="/" element={diary} />
           <Route path="/diary" element={diary} />
+          <Route
+            path="/my-foods"
+            element={
+              <AuthenticatedRoute>
+                <MyFoodsPage />
+              </AuthenticatedRoute>
+            }
+          />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </RouteContent>

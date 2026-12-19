@@ -199,9 +199,9 @@ function ActionApproval({ reference, search }) {
                   )}
                   {approval.paid && (
                     <Alert severity="warning">
-                      This action can spend AI credits and publish shared food definitions and
-                      proposal data. It does not save a diary meal. No automatic paid retry is
-                      permitted.
+                      This action can spend AI credits and publish foods to signed-in MacroMapper
+                      users. Proposals stay private and your diary stays unchanged. Do not retry
+                      paid work automatically.
                     </Alert>
                   )}
                   <Typography variant="h6">Exact changes</Typography>

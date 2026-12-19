@@ -2,6 +2,7 @@ import NavigationDrawerFooter from './NavigationDrawerFooter';
 import GestureDrawer from './GestureDrawer';
 import CloseIcon from '@mui/icons-material/Close';
 import RestaurantMenuIcon from '@mui/icons-material/RestaurantMenu';
+import BookmarksOutlinedIcon from '@mui/icons-material/BookmarksOutlined';
 import {
   Box,
   Divider,
@@ -22,6 +23,7 @@ export default function AppNavigationDrawer({ open, setOpen, onOpenSettings, dra
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const { pathname } = useLocation();
   const isDiary = pathname === '/' || Boolean(matchPath('/diary', pathname));
+  const isMyFoods = Boolean(matchPath('/my-foods', pathname));
 
   return (
     <GestureDrawer
@@ -106,6 +108,20 @@ export default function AppNavigationDrawer({ open, setOpen, onOpenSettings, dra
               </ListItemIcon>
               <ListItemText primary="Meal Diary" />
             </ListItemButton>
+            {accessToken && (
+              <ListItemButton
+                component={Link}
+                to="/my-foods"
+                onClick={() => setOpen(false)}
+                selected={isMyFoods}
+                aria-current={isMyFoods ? 'page' : undefined}
+              >
+                <ListItemIcon>
+                  <BookmarksOutlinedIcon fontSize="small" />
+                </ListItemIcon>
+                <ListItemText primary="My Foods" />
+              </ListItemButton>
+            )}
           </List>
         </Box>
         {accessToken && (

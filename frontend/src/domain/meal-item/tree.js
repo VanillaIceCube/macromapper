@@ -9,11 +9,11 @@ import {
 
 const adjusted = (item) => ({
   ...item,
-  provenance: 'user_modified_estimate',
+  holistic_provenance: 'user_modified_estimate',
   source_kind: 'user_modified_estimate',
   confidence_score: null,
-  evidence: {
-    ...item.evidence,
+  nutrient_provenance: {
+    ...item.nutrient_provenance,
     status: 'user_modified_estimate',
     nutrients: {},
     confidence: { model: null, evidence: null, combined: null },
@@ -23,16 +23,16 @@ const adjusted = (item) => ({
 function updateMealItemTree(items, key, update, affectsNutrition = true) {
   return items.map((item) => {
     if (item.key === key) return update(item);
-    const components = updateMealItemTree(item.components || [], key, update, affectsNutrition);
-    const changed = components.some((child, index) => child !== item.components[index]);
+    const ingredients = updateMealItemTree(item.ingredients || [], key, update, affectsNutrition);
+    const changed = ingredients.some((child, index) => child !== item.ingredients[index]);
     const nutritionChanged =
       typeof affectsNutrition === 'function'
-        ? components.some((child, index) => affectsNutrition(item.components[index], child))
+        ? ingredients.some((child, index) => affectsNutrition(item.ingredients[index], child))
         : affectsNutrition;
     return changed
       ? nutritionChanged
-        ? adjusted({ ...item, components })
-        : { ...item, components }
+        ? adjusted({ ...item, ingredients })
+        : { ...item, ingredients }
       : item;
   });
 }
@@ -41,11 +41,11 @@ export function removeMealItemFromTree(items, key) {
   return items
     .filter((item) => item.key !== key)
     .map((item) => {
-      const components = removeMealItemFromTree(item.components || [], key);
+      const ingredients = removeMealItemFromTree(item.ingredients || [], key);
       const changed =
-        components.length !== (item.components || []).length ||
-        components.some((child, index) => child !== item.components[index]);
-      return changed ? adjusted({ ...item, components }) : item;
+        ingredients.length !== (item.ingredients || []).length ||
+        ingredients.some((child, index) => child !== item.ingredients[index]);
+      return changed ? adjusted({ ...item, ingredients }) : item;
     });
 }
 
@@ -63,19 +63,19 @@ export function undoMealItemRemoval(items, before, after) {
   return items.map((item) => {
     if (item.key !== original.key) return item;
     if (item === after[index]) return original;
-    const removalEvidenceUnchanged = item.evidence === after[index].evidence;
+    const removalEvidenceUnchanged = item.nutrient_provenance === after[index].nutrient_provenance;
     return {
       ...item,
       ...(removalEvidenceUnchanged && {
-        provenance: original.provenance,
+        holistic_provenance: original.holistic_provenance,
         source_kind: original.source_kind,
         confidence_score: original.confidence_score,
-        evidence: original.evidence,
+        nutrient_provenance: original.nutrient_provenance,
       }),
-      components: undoMealItemRemoval(
-        item.components,
-        original.components,
-        after[index].components,
+      ingredients: undoMealItemRemoval(
+        item.ingredients,
+        original.ingredients,
+        after[index].ingredients,
       ),
     };
   });
@@ -98,27 +98,27 @@ export function changeMealItemServings(items, key, amount, item) {
   return updateMealItemTree(items, key, (currentItem) => ({
     ...currentItem,
     servings,
-    selected_portion_key: activePortion?.key || 'base',
+    portion_key: activePortion?.key || 'base',
   }));
 }
 
-export const changeMealItemPortion = (items, key, selectedPortionKey) =>
+export const changeMealItemPortion = (items, key, portionKey) =>
   updateMealItemTree(
     items,
     key,
     (item) => {
-      const nextPortion = portionOptions(item).find((option) => option.key === selectedPortionKey);
+      const nextPortion = portionOptions(item).find((option) => option.key === portionKey);
       if (!nextPortion) return item;
       const currentPortion = selectedPortion(item);
       const changesSize =
         (currentPortion.key.startsWith('size:') ||
           (currentPortion.key === 'base' && !standardPortionLabels[item.serving_unit])) &&
-        selectedPortionKey.startsWith('size:');
+        portionKey.startsWith('size:');
       const count = servingAmountValue(item);
       const multiplier = Number(nextPortion.serving_multiplier);
       return {
         ...item,
-        selected_portion_key: selectedPortionKey,
+        portion_key: portionKey,
         ...(changesSize &&
         count !== '' &&
         Number.isFinite(Number(count)) &&
@@ -129,7 +129,8 @@ export const changeMealItemPortion = (items, key, selectedPortionKey) =>
       };
     },
     (before, after) =>
-      Number(before.servings) !== Number(after.servings) || before.evidence !== after.evidence,
+      Number(before.servings) !== Number(after.servings) ||
+      before.nutrient_provenance !== after.nutrient_provenance,
   );
 
 const zeroNutrients = (item) => ({
@@ -140,7 +141,7 @@ const zeroNutrients = (item) => ({
       value === null || value === undefined || value === '' ? value : '0',
     ]),
   ),
-  components: (item.components || []).map(zeroNutrients),
+  ingredients: (item.ingredients || []).map(zeroNutrients),
 });
 
 export const changeMealItemNutrient = (items, key, nutrient, totalValue) =>
@@ -149,12 +150,12 @@ export const changeMealItemNutrient = (items, key, nutrient, totalValue) =>
     const numeric = Number.isFinite(rawNumeric) && rawNumeric < 0 ? 0 : rawNumeric;
     const clampedTotalValue = Number.isFinite(rawNumeric) && rawNumeric < 0 ? '0' : totalValue;
 
-    if (item.components?.length) {
-      // Once edited, a composite uses its component totals. An official parent
-      // can differ from inferred components, so scale against those components.
+    if (item.ingredients?.length) {
+      // Once edited, a composite uses its ingredient totals. An official parent
+      // can differ from inferred ingredients, so scale against those ingredients.
       const currentCalories =
-        item.components.reduce(
-          (total, component) => total + (itemNutrientTotal(component, 'calories') || 0),
+        item.ingredients.reduce(
+          (total, ingredient) => total + (itemNutrientTotal(ingredient, 'calories') || 0),
           0,
         ) * servingsValue(item);
       if (
@@ -169,12 +170,12 @@ export const changeMealItemNutrient = (items, key, nutrient, totalValue) =>
       const scale = numeric / currentCalories;
       return adjusted({
         ...item,
-        components: item.components.map((component) => ({
-          ...(scale === 0 ? zeroNutrients(component) : component),
+        ingredients: item.ingredients.map((ingredient) => ({
+          ...(scale === 0 ? zeroNutrients(ingredient) : ingredient),
           servings:
             scale === 0
-              ? component.servings
-              : roundedNumberString(servingsValue(component) * scale),
+              ? ingredient.servings
+              : roundedNumberString(servingsValue(ingredient) * scale),
         })),
       });
     }

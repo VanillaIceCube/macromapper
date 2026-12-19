@@ -4,35 +4,63 @@ from decimal import Decimal
 from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import serializers
 
-from .evidence import version_evidence
+from .evidence import display_evidence, has_retrieved_nutrition
 from .models import (
-    FoodComponent,
+    FoodIngredient,
     FoodItem,
     FoodItemVersion,
-    SourceReference,
+    FoodVersionEvidence,
+    NutritionSource,
 )
-from .nutrients import NUTRIENT_METADATA
+from .nutrients import NUTRIENT_FIELDS, NUTRIENT_METADATA
 from .portions import clean_natural_servings, portion_options_for_version
-from .services import create_personal_food, update_personal_food, validate_food_data
+from .services import create_manual_food, update_private_food, validate_food_data
 
 
 def _actor(context):
     return context.get("actor") or getattr(context.get("request"), "user", None)
 
 
-class SourceReferenceSerializer(serializers.ModelSerializer):
+class StrictInputMixin:
+    """Reject unsupported or read-only payload keys before DRF discards them."""
+
+    def to_internal_value(self, data):
+        if isinstance(data, Mapping):
+            allowed = {
+                name for name, field in self.fields.items() if not field.read_only
+            }
+            # A PATCH can omit a whole nested record. Once supplied, a replacement
+            # must be complete even though DRF marks every child as partial.
+            if self.parent is not None and self.root.partial:
+                missing = {
+                    name
+                    for name in allowed
+                    if self.fields[name].required and name not in data
+                }
+                if missing:
+                    raise serializers.ValidationError(
+                        {key: "This field is required." for key in sorted(missing)}
+                    )
+            if unknown := data.keys() - allowed:
+                raise serializers.ValidationError(
+                    {key: "Unsupported field." for key in sorted(unknown)}
+                )
+        return super().to_internal_value(data)
+
+
+class NutritionSourceSerializer(serializers.ModelSerializer):
     class Meta:
-        model = SourceReference
+        model = NutritionSource
         fields = (
             "id",
             "title",
-            "provider",
+            "publisher",
             "url",
             "accessed_on",
             "is_official",
-            "evidence",
+            "retrieved_facts",
         )
-        read_only_fields = ("is_official", "evidence")
+        read_only_fields = fields
 
 
 def _serialized_nutrients(version):
@@ -48,7 +76,7 @@ def _serialized_nutrients(version):
     ]
 
 
-def _selected_portion_key(version):
+def _default_portion_key(version):
     return next(
         (
             option["key"]
@@ -60,106 +88,130 @@ def _selected_portion_key(version):
     )
 
 
-def _components_for_version(version, context):
-    component_map = context.get("component_map")
-    if component_map is None:
-        return version.components.select_related(
-            "child_version__food_item"
-        ).prefetch_related("child_version__sources")
-    return component_map.get(version.pk, ())
+def _ingredients_for_version(version, context):
+    ingredient_map = context.get("ingredient_map")
+    if ingredient_map is None:
+        return version.ingredients.select_related(
+            "ingredient__food_item"
+        ).prefetch_related("ingredient__evidence_records__sources")
+    return ingredient_map.get(version.pk, ())
 
 
-class FoodComponentSerializer(serializers.ModelSerializer):
+class FoodIngredientSerializer(serializers.ModelSerializer):
     natural_servings = serializers.JSONField(
-        source="child_version.natural_servings", read_only=True
+        source="ingredient.natural_servings", read_only=True
     )
-    evidence = serializers.SerializerMethodField()
+    nutrient_provenance = serializers.SerializerMethodField()
 
-    def get_evidence(self, instance):
-        return version_evidence(instance.child_version)
+    def get_nutrient_provenance(self, instance):
+        return display_evidence(instance.ingredient.preferred_evidence)
 
-    food_item_id = serializers.IntegerField(source="child_version.food_item_id")
-    food_item_name = serializers.CharField(source="child_version.food_item.name")
-    food_version_id = serializers.IntegerField(source="child_version_id")
-    provider_name = serializers.CharField(
-        source="child_version.food_item.provider_name"
-    )
-    origin_type = serializers.CharField(source="child_version.food_item.origin_type")
+    food_item_id = serializers.IntegerField(source="ingredient.food_item_id")
+    name = serializers.CharField(source="ingredient.food_item.name")
+    food_version_id = serializers.IntegerField(source="ingredient_id")
+    producer = serializers.CharField(source="ingredient.food_item.producer")
+    origin = serializers.CharField(source="ingredient.food_item.origin")
+    product_code = serializers.CharField(source="ingredient.food_item.product_code")
     serving_quantity = serializers.DecimalField(
-        source="child_version.serving_quantity",
+        source="ingredient.serving_quantity",
         max_digits=10,
         decimal_places=3,
     )
-    serving_unit = serializers.CharField(source="child_version.serving_unit")
-    serving_label = serializers.CharField(source="child_version.serving_label")
-    provenance = serializers.CharField(source="child_version.provenance")
+    serving_unit = serializers.CharField(source="ingredient.serving_unit")
+    serving_label = serializers.CharField(source="ingredient.serving_label")
+    holistic_provenance = serializers.CharField(
+        source="ingredient.preferred_evidence.holistic_provenance"
+    )
     confidence_score = serializers.DecimalField(
-        source="child_version.confidence_score",
+        source="ingredient.preferred_evidence.confidence_score",
         max_digits=4,
         decimal_places=3,
         allow_null=True,
     )
     nutrients = serializers.SerializerMethodField()
     sources = serializers.SerializerMethodField()
-    components = serializers.SerializerMethodField()
+    ingredients = serializers.SerializerMethodField()
     portion_options = serializers.SerializerMethodField()
 
     class Meta:
-        model = FoodComponent
+        model = FoodIngredient
         fields = (
             "id",
             "food_item_id",
-            "food_item_name",
+            "name",
             "food_version_id",
-            "provider_name",
-            "origin_type",
+            "producer",
+            "origin",
+            "product_code",
             "servings",
-            "order",
+            "position",
             "serving_quantity",
             "serving_unit",
             "serving_label",
             "natural_servings",
             "portion_options",
-            "provenance",
-            "evidence",
+            "holistic_provenance",
+            "nutrient_provenance",
             "confidence_score",
             "nutrients",
             "sources",
-            "components",
+            "ingredients",
         )
 
     def get_nutrients(self, instance):
-        return _serialized_nutrients(instance.child_version)
+        return _serialized_nutrients(instance.ingredient)
 
     def get_sources(self, instance):
-        return SourceReferenceSerializer(
-            instance.child_version.sources.all(),
+        return NutritionSourceSerializer(
+            instance.ingredient.sources,
             many=True,
             context=self.context,
         ).data
 
-    def get_components(self, instance):
-        return FoodComponentSerializer(
-            _components_for_version(instance.child_version, self.context),
+    def get_ingredients(self, instance):
+        return FoodIngredientSerializer(
+            _ingredients_for_version(instance.ingredient, self.context),
             many=True,
             context=self.context,
         ).data
 
     def get_portion_options(self, instance):
-        return portion_options_for_version(instance.child_version)
+        return portion_options_for_version(instance.ingredient)
 
 
 class FoodItemVersionSerializer(serializers.ModelSerializer):
-    evidence = serializers.SerializerMethodField()
+    holistic_provenance = serializers.CharField(
+        source="preferred_evidence.holistic_provenance", read_only=True
+    )
+    confidence_score = serializers.DecimalField(
+        source="preferred_evidence.confidence_score",
+        max_digits=4,
+        decimal_places=3,
+        allow_null=True,
+        read_only=True,
+    )
+    estimation_provider = serializers.CharField(
+        source="original_evidence.estimation_provider", read_only=True
+    )
+    estimation_model = serializers.CharField(
+        source="original_evidence.estimation_model", read_only=True
+    )
+    client_reported_provider = serializers.CharField(
+        source="original_evidence.client_reported_provider", read_only=True
+    )
+    client_reported_model = serializers.CharField(
+        source="original_evidence.client_reported_model", read_only=True
+    )
+    nutrient_provenance = serializers.SerializerMethodField()
 
-    def get_evidence(self, instance):
-        return version_evidence(instance)
+    def get_nutrient_provenance(self, instance):
+        return display_evidence(instance.preferred_evidence)
 
     nutrients = serializers.SerializerMethodField()
-    sources = SourceReferenceSerializer(many=True, read_only=True)
-    components = serializers.SerializerMethodField()
+    sources = NutritionSourceSerializer(many=True, read_only=True)
+    ingredients = serializers.SerializerMethodField()
     portion_options = serializers.SerializerMethodField()
-    selected_portion_key = serializers.SerializerMethodField()
+    portion_key = serializers.SerializerMethodField()
 
     class Meta:
         model = FoodItemVersion
@@ -173,25 +225,26 @@ class FoodItemVersionSerializer(serializers.ModelSerializer):
             "serving_weight_grams",
             "serving_volume_ml",
             "portion_options",
-            "selected_portion_key",
-            "provenance",
-            "evidence",
+            "portion_key",
+            "holistic_provenance",
+            "nutrient_provenance",
             "confidence_score",
-            "derived_from",
             "estimation_provider",
             "estimation_model",
+            "client_reported_provider",
+            "client_reported_model",
             "nutrients",
             "sources",
-            "components",
+            "ingredients",
             "created_at",
         )
 
     def get_nutrients(self, instance):
         return _serialized_nutrients(instance)
 
-    def get_components(self, instance):
-        return FoodComponentSerializer(
-            _components_for_version(instance, self.context),
+    def get_ingredients(self, instance):
+        return FoodIngredientSerializer(
+            _ingredients_for_version(instance, self.context),
             many=True,
             context=self.context,
         ).data
@@ -199,37 +252,19 @@ class FoodItemVersionSerializer(serializers.ModelSerializer):
     def get_portion_options(self, instance):
         return portion_options_for_version(instance)
 
-    def get_selected_portion_key(self, instance):
-        return _selected_portion_key(instance)
+    def get_portion_key(self, instance):
+        return _default_portion_key(instance)
 
 
-class NutrientValuesInputSerializer(serializers.Serializer):
-    calories = serializers.DecimalField(
-        max_digits=12, decimal_places=4, min_value=0, required=False, allow_null=True
-    )
-    protein = serializers.DecimalField(
-        max_digits=12, decimal_places=4, min_value=0, required=False, allow_null=True
-    )
-    carbohydrates = serializers.DecimalField(
-        max_digits=12, decimal_places=4, min_value=0, required=False, allow_null=True
-    )
-    fat = serializers.DecimalField(
-        max_digits=12, decimal_places=4, min_value=0, required=False, allow_null=True
-    )
-    fiber = serializers.DecimalField(
-        max_digits=12, decimal_places=4, min_value=0, required=False, allow_null=True
-    )
-    sugar = serializers.DecimalField(
-        max_digits=12, decimal_places=4, min_value=0, required=False, allow_null=True
-    )
-    sodium = serializers.DecimalField(
-        max_digits=12, decimal_places=4, min_value=0, required=False, allow_null=True
-    )
-    cholesterol = serializers.DecimalField(
-        max_digits=12, decimal_places=4, min_value=0, required=False, allow_null=True
-    )
+class NutrientValuesInputSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = FoodItemVersion
+        fields = NUTRIENT_FIELDS
+        extra_kwargs = {field: {"min_value": 0} for field in NUTRIENT_FIELDS}
 
     def to_internal_value(self, data):
+        if not isinstance(data, Mapping):
+            return super().to_internal_value(data)
         unknown_fields = set(data) - set(self.fields)
         if unknown_fields:
             raise serializers.ValidationError(
@@ -241,14 +276,20 @@ class NutrientValuesInputSerializer(serializers.Serializer):
         return super().to_internal_value(data)
 
 
-class SourceReferenceInputSerializer(serializers.Serializer):
+class NutritionSourceInputSerializer(StrictInputMixin, serializers.Serializer):
+    retrieved_facts = serializers.JSONField()
     title = serializers.CharField(max_length=200)
-    provider = serializers.CharField(max_length=160, required=False, allow_blank=True)
+    publisher = serializers.CharField(max_length=160, required=False, allow_blank=True)
     url = serializers.URLField(max_length=500)
     accessed_on = serializers.DateField(required=False, allow_null=True)
 
+    def validate_retrieved_facts(self, value):
+        if not has_retrieved_nutrition(value):
+            raise serializers.ValidationError("Include a retrieved nutrient amount.")
+        return value
 
-class FoodItemReferenceSerializer(serializers.Serializer):
+
+class FoodItemReferenceSerializer(StrictInputMixin, serializers.Serializer):
     food_item_id = serializers.PrimaryKeyRelatedField(
         source="food_item", queryset=FoodItem.objects.all()
     )
@@ -261,13 +302,23 @@ class FoodItemReferenceSerializer(serializers.Serializer):
         return super().to_internal_value(data)
 
 
-class FoodComponentInputSerializer(FoodItemReferenceSerializer):
+class FoodIngredientInputSerializer(FoodItemReferenceSerializer):
+    food_version_id = serializers.IntegerField(min_value=1, required=False)
     servings = serializers.DecimalField(
         max_digits=10,
         decimal_places=4,
         min_value=Decimal("0.0001"),
     )
-    order = serializers.IntegerField(min_value=0, max_value=32767, default=0)
+    position = serializers.IntegerField(min_value=0, max_value=32767, default=0)
+
+    def validate(self, attrs):
+        expected = attrs.pop("food_version_id", None)
+        food = attrs["food_item"]
+        if expected is not None and expected != food.current_version_id:
+            raise serializers.ValidationError(
+                f"{food.name} changed. Remove it and select it again before saving."
+            )
+        return attrs
 
     def validate_food_item_id(self, food_item):
         actor = _actor(self.context)
@@ -284,7 +335,7 @@ class FoodComponentInputSerializer(FoodItemReferenceSerializer):
         return food_item
 
 
-class FoodDefinitionInputSerializer(serializers.Serializer):
+class FoodDefinitionInputSerializer(StrictInputMixin, serializers.Serializer):
     natural_servings = serializers.JSONField(required=False)
 
     def validate_natural_servings(self, value):
@@ -318,7 +369,9 @@ class FoodDefinitionInputSerializer(serializers.Serializer):
         required=False,
         allow_null=True,
     )
-    provenance = serializers.ChoiceField(choices=FoodItemVersion.Provenance)
+    holistic_provenance = serializers.ChoiceField(
+        choices=FoodVersionEvidence.Provenance
+    )
     confidence_score = serializers.DecimalField(
         max_digits=4,
         decimal_places=3,
@@ -328,8 +381,8 @@ class FoodDefinitionInputSerializer(serializers.Serializer):
         allow_null=True,
     )
     nutrients = NutrientValuesInputSerializer(required=False)
-    sources = SourceReferenceInputSerializer(many=True, required=False)
-    components = FoodComponentInputSerializer(many=True, required=False)
+    sources = NutritionSourceInputSerializer(many=True, required=False)
+    ingredients = FoodIngredientInputSerializer(many=True, required=False)
 
     def validate(self, attrs):
         sources = attrs.get("sources", [])
@@ -339,21 +392,22 @@ class FoodDefinitionInputSerializer(serializers.Serializer):
                 {"sources": "Each source URL may appear only once."}
             )
 
-        components = attrs.get("components", [])
-        component_ids = [item["food_item"].pk for item in components]
-        if len(component_ids) != len(set(component_ids)):
+        ingredients = attrs.get("ingredients", [])
+        ingredient_ids = [item["food_item"].pk for item in ingredients]
+        if len(ingredient_ids) != len(set(ingredient_ids)):
             raise serializers.ValidationError(
-                {"components": "Each component food may appear only once."}
+                {"ingredients": "Each ingredient food may appear only once."}
             )
-        orders = [item["order"] for item in components]
-        if len(orders) != len(set(orders)):
+        positions = [item.setdefault("position", 0) for item in ingredients]
+        if len(positions) != len(set(positions)):
             raise serializers.ValidationError(
-                {"components": "Each component order must be unique."}
+                {"ingredients": "Each ingredient position must be unique."}
             )
         return attrs
 
 
-class FoodItemSerializer(serializers.ModelSerializer):
+class FoodItemSerializer(StrictInputMixin, serializers.ModelSerializer):
+    visibility = serializers.ChoiceField(choices=FoodItem.Visibility)
     current_version = FoodItemVersionSerializer(read_only=True)
     definition = FoodDefinitionInputSerializer(write_only=True, required=False)
 
@@ -362,12 +416,10 @@ class FoodItemSerializer(serializers.ModelSerializer):
         fields = (
             "id",
             "name",
-            "scope",
-            "origin_type",
-            "provider_name",
-            "market",
-            "product_identifier",
-            "identity_url",
+            "visibility",
+            "origin",
+            "producer",
+            "product_code",
             "merged_into",
             "current_version",
             "definition",
@@ -376,7 +428,6 @@ class FoodItemSerializer(serializers.ModelSerializer):
         )
         read_only_fields = (
             "id",
-            "scope",
             "merged_into",
             "current_version",
             "created_at",
@@ -387,7 +438,43 @@ class FoodItemSerializer(serializers.ModelSerializer):
         return validate_food_data(_actor(self.context), attrs, self.instance)
 
     def create(self, validated_data):
-        return create_personal_food(_actor(self.context), validated_data)
+        food, self.submitted_version = create_manual_food(
+            _actor(self.context), validated_data
+        )
+        return food
 
     def update(self, instance, validated_data):
-        return update_personal_food(_actor(self.context), instance, validated_data)
+        return update_private_food(_actor(self.context), instance, validated_data)
+
+
+def create_food_tree(data, context, *, depth=0):
+    """Resolve new ingredients inside the POST transaction, never during validation."""
+    if depth >= 10:
+        raise serializers.ValidationError("Use at most 10 levels of new foods.")
+    definition = data.get("definition") if isinstance(data, Mapping) else None
+    rows = definition.get("ingredients") if isinstance(definition, Mapping) else None
+    submitted = {}
+    if isinstance(rows, list):
+        resolved = []
+        for index, row in enumerate(rows):
+            if isinstance(row, Mapping) and "new_food" in row:
+                if "food_item_id" in row or "food_version_id" in row:
+                    raise serializers.ValidationError(
+                        "Choose a catalog ingredient or create a new one."
+                    )
+                row = dict(row)
+                child, version = create_food_tree(
+                    row.pop("new_food"), context, depth=depth + 1
+                )
+                row["food_item_id"] = child.pk
+                submitted[index] = version
+            resolved.append(row)
+        data = {**data, "definition": {**definition, "ingredients": resolved}}
+    serializer = FoodItemSerializer(data=data, context=context)
+    serializer.is_valid(raise_exception=True)
+    # A stronger catalog version may remain preferred after a public submission.
+    for index, version in submitted.items():
+        serializer.validated_data["definition"]["ingredients"][index][
+            "food_version"
+        ] = version
+    return serializer.save(), serializer.submitted_version

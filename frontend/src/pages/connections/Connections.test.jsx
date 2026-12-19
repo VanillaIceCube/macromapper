@@ -262,6 +262,7 @@ test.each([
     expect(screen.getByText('Target ID: 42')).toBeInTheDocument();
     expect(screen.getByText(/permanently delete or archive/)).toBeInTheDocument();
     expect(screen.getByText(/spend AI credits/)).toBeInTheDocument();
+    expect(screen.getByText(/Proposals stay private/)).toBeInTheDocument();
     expect(screen.getByText(/<img src=x onerror=alert/)).toBeInTheDocument();
     expect(screen.queryByRole('img')).not.toBeInTheDocument();
     expect(screen.getByText(/Current record/, { selector: 'pre' }).textContent).toContain(

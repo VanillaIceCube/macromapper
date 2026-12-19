@@ -6,7 +6,7 @@ from decimal import Decimal
 from django.contrib.admin.sites import AdminSite
 from django.test import RequestFactory, TestCase
 
-from apps.foods.models import FoodItem, FoodItemVersion
+from apps.foods.models import FoodItem, FoodItemVersion, FoodVersionEvidence
 from apps.foods.services import (
     create_food_item,
 )
@@ -27,13 +27,16 @@ class MealAdminTests(TestCase):
         )
         self.shake = create_food_item(
             name="Chocolate Shake",
-            scope=FoodItem.Scope.SHARED,
-            origin_type=FoodItem.OriginType.RESTAURANT,
-            provider_name="In-N-Out",
+            visibility=FoodItem.Visibility.PUBLIC,
+            origin=FoodItem.Origin.RESTAURANT,
+            producer="In-N-Out",
             owner=None,
             definition={
                 **definition(calories="610", protein="16"),
-                "provenance": FoodItemVersion.Provenance.OFFICIAL,
+                "serving_quantity": Decimal("15"),
+                "serving_unit": FoodItemVersion.ServingUnit.FLUID_OUNCE,
+                "serving_label": "15 fl oz shake",
+                "holistic_provenance": FoodVersionEvidence.Provenance.OFFICIAL,
                 "confidence_score": Decimal("0.990"),
                 "nutrients": {
                     "calories": Decimal("610"),
@@ -47,19 +50,14 @@ class MealAdminTests(TestCase):
         self.meal = MealEntry.objects.create(
             owner=self.owner,
             entry_date=date(2026, 8, 10),
-            name="Monday snack",
+            title="Monday snack",
             notes="Chocolate shake from In-N-Out",
         )
         self.meal_item = MealItem.objects.create(
             meal_entry=self.meal,
-            food_version=self.shake.current_version,
+            food_version_evidence=self.shake.current_version.preferred_evidence,
             servings=Decimal("1"),
-            order=0,
-            food_name="Chocolate Shake",
-            provider_name="In-N-Out",
-            serving_quantity=Decimal("15"),
-            serving_unit=FoodItemVersion.ServingUnit.FLUID_OUNCE,
-            serving_label="15 fl oz shake",
+            position=0,
             calories=Decimal("610"),
             protein=Decimal("16"),
             carbohydrates=Decimal("74"),
@@ -100,3 +98,13 @@ class MealAdminTests(TestCase):
         self.assertContains(response, "Meal items")
         self.assertContains(response, "Chocolate Shake")
         self.assertContains(response, "610 kcal")
+        self.assertContains(response, "15 fl oz shake")
+
+    def test_search_meals_and_portions_by_catalog_name_or_producer(self):
+        self.client.force_login(self.owner)
+        for model in ("mealentry", "mealitem"):
+            for query in ("Chocolate Shake", "In-N-Out"):
+                with self.subTest(model=model, query=query):
+                    response = self.client.get(f"/admin/meals/{model}/", {"q": query})
+                    self.assertEqual(response.status_code, 200)
+                    self.assertEqual(response.context["cl"].result_count, 1)

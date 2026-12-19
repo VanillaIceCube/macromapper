@@ -82,7 +82,7 @@ class FoodServingOptionTests(FoodModelFixtures, TestCase):
             Decimal(by_key["fl_oz"]["serving_multiplier"]), Decimal("1") / 12
         )
 
-    def test_estimated_liquid_components_use_clean_fluid_ounce_amounts(self):
+    def test_estimated_liquid_ingredients_use_clean_fluid_ounce_amounts(self):
         expected_amounts = (("330", Decimal("11")), ("143", Decimal("5")))
 
         for volume_milliliters, expected_fluid_ounces in expected_amounts:

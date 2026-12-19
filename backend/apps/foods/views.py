@@ -1,32 +1,17 @@
+from django.db import transaction
 from rest_framework import status, viewsets
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
-from .permissions import IsPersonalFoodOwnerOrReadOnly
-from .serializers import FoodItemSerializer
-from .services import archive_personal_food, build_component_map, foods_for
+from .permissions import IsPrivateFoodOwnerOrReadOnly
+from .serializers import FoodItemSerializer, FoodItemVersionSerializer, create_food_tree
+from .services import archive_private_food, build_ingredient_map, foods_for
 
 
 class FoodItemViewSet(viewsets.ModelViewSet):
     serializer_class = FoodItemSerializer
-    permission_classes = [IsAuthenticated, IsPersonalFoodOwnerOrReadOnly]
+    permission_classes = [IsAuthenticated, IsPrivateFoodOwnerOrReadOnly]
     filter_backends = []
-    search_fields = [
-        "name",
-        "provider_name",
-        "current_version__sources__title",
-        "current_version__sources__provider",
-    ]
-    ordering_fields = [
-        "id",
-        "name",
-        "created_at",
-        "updated_at",
-        "relevance",
-        "has_logged",
-        "last_logged_on",
-    ]
-    ordering = ["name", "id"]
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
 
     def get_queryset(self):
@@ -52,44 +37,47 @@ class FoodItemViewSet(viewsets.ModelViewSet):
         elif requested_offset > 0:
             queryset = queryset[requested_offset:]
         foods = list(queryset)
-        component_map = build_component_map(
+        ingredient_map = build_ingredient_map(
             food.current_version_id for food in foods if food.current_version_id
         )
         serializer = self.get_serializer(
             foods,
             many=True,
-            context={"request": request, "component_map": component_map},
+            context={"request": request, "ingredient_map": ingredient_map},
         )
         return Response(serializer.data)
+
+    def _serialize_food(self, food, submitted=None):
+        version_ids = [food.current_version_id]
+        if submitted is not None:
+            version_ids.append(submitted.pk)
+        context = self.get_serializer_context()
+        context["ingredient_map"] = build_ingredient_map(version_ids)
+        data = self.get_serializer(food, context=context).data
+        # The submitted version may differ from the preferred catalog version.
+        if submitted is not None and submitted.pk != food.current_version_id:
+            data["submitted_version"] = FoodItemVersionSerializer(
+                submitted, context=context
+            ).data
+        return data
 
     def retrieve(self, request, *args, **kwargs):
-        instance = self.get_object()
-        version_ids = (
-            [instance.current_version_id] if instance.current_version_id else []
-        )
-        component_map = build_component_map(version_ids)
-        serializer = self.get_serializer(
-            instance,
-            context={"request": request, "component_map": component_map},
-        )
-        return Response(serializer.data)
+        return Response(self._serialize_food(self.get_object()))
 
+    @transaction.atomic
     def create(self, request, *args, **kwargs):
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
-        self.perform_create(serializer)
-        instance = serializer.instance
-        version_ids = (
-            [instance.current_version_id] if instance.current_version_id else []
+        instance, submitted = create_food_tree(
+            request.data, self.get_serializer_context()
         )
-        component_map = build_component_map(version_ids)
-        output_serializer = self.get_serializer(
-            instance,
-            context={"request": request, "component_map": component_map},
+        data = self._serialize_food(instance, submitted)
+        data["in_my_foods"] = (
+            instance.owner_id == request.user.pk
+            or submitted.created_by_id == request.user.pk
+            or instance.versions.filter(created_by=request.user).exists()
         )
-        headers = self.get_success_headers(output_serializer.data)
+        headers = self.get_success_headers(data)
         return Response(
-            output_serializer.data,
+            data,
             status=status.HTTP_201_CREATED,
             headers=headers,
         )
@@ -103,15 +91,7 @@ class FoodItemViewSet(viewsets.ModelViewSet):
         instance = serializer.instance
         if getattr(instance, "_prefetched_objects_cache", None):
             instance._prefetched_objects_cache = {}
-        version_ids = (
-            [instance.current_version_id] if instance.current_version_id else []
-        )
-        component_map = build_component_map(version_ids)
-        output_serializer = self.get_serializer(
-            instance,
-            context={"request": request, "component_map": component_map},
-        )
-        return Response(output_serializer.data)
+        return Response(self._serialize_food(instance))
 
     def perform_destroy(self, instance):
-        archive_personal_food(self.request.user, instance)
+        archive_private_food(self.request.user, instance)

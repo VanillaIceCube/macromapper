@@ -2,6 +2,7 @@ import RequestStatus from '../../components/app-core/RequestStatus';
 import useSession, { useSessionGuard } from '../../hooks/authentication/useSession';
 import AddIcon from '@mui/icons-material/Add';
 import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
+import CheckIcon from '@mui/icons-material/Check';
 import DiaryDatePicker from '../../components/diary/DiaryDatePicker';
 import ChevronLeftIcon from '@mui/icons-material/ChevronLeft';
 import ChevronRightIcon from '@mui/icons-material/ChevronRight';
@@ -17,15 +18,18 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  FormControlLabel,
   IconButton,
   Paper,
   Skeleton,
   Stack,
+  Switch,
   Typography,
   useMediaQuery,
 } from '@mui/material';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { deleteMeal, fetchDailyDiary } from '../../services/meals/mealApiClient';
+import { deleteMeal, fetchDailyDiary, setDayCompletion } from '../../services/meals/mealApiClient';
+import { formatWholeNutritionAmount } from '../../utils/nutritionFormatting';
 import { savedMealNutrientValues, savedNutrientValues } from '../../domain/nutrition';
 import CalorieContributionChart from '../../components/nutrition/CalorieContributionChart';
 import MacroBalance from '../../components/nutrition/MacroBalance';
@@ -35,7 +39,7 @@ import MealEditorDialog from '../../components/meal-editor/MealEditorDialog';
 import PullToRefreshIndicator from '../../components/app-core/PullToRefreshIndicator';
 import { usePageGestures } from '../../hooks/gestures/usePageGestures';
 
-const emptyDiary = { meals: [], totals: [] };
+const emptyDiary = { meal_entries: [], totals: [] };
 
 const localDate = (value = new Date()) => {
   const offset = value.getTimezoneOffset() * 60_000;
@@ -63,6 +67,67 @@ const compactDiaryDate = (date) =>
     day: 'numeric',
   });
 
+function DailyTotal({ calories, complete, saving, onChange }) {
+  return (
+    <Stack
+      direction="row"
+      sx={{
+        mt: 2,
+        pt: 1.5,
+        borderTop: '1px solid var(--atlas-border-strong)',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 1,
+        flexWrap: 'wrap',
+      }}
+    >
+      <Box>
+        <Typography variant="body2" sx={{ color: 'var(--muted-text)' }}>
+          Daily total
+        </Typography>
+        <Typography component="p" variant="h6">
+          {formatWholeNutritionAmount(calories)} kcal
+        </Typography>
+      </Box>
+      <FormControlLabel
+        label="Day complete"
+        labelPlacement="start"
+        sx={{ m: 0, minHeight: 44, gap: 0.5 }}
+        slotProps={{ typography: { variant: 'body2', sx: { fontWeight: 700 } } }}
+        control={
+          <Switch
+            name="day-complete"
+            checked={complete}
+            disabled={saving}
+            onChange={onChange}
+            slotProps={{ input: { role: 'switch' } }}
+            checkedIcon={<CheckIcon sx={{ fontSize: 20, p: '2px' }} />}
+            sx={{
+              width: 56,
+              height: 36,
+              p: '4px',
+              '& .MuiSwitch-switchBase': { p: '8px' },
+              '& .MuiSwitch-track': {
+                borderRadius: '14px',
+                bgcolor: 'var(--muted-text)',
+                opacity: 1,
+              },
+              '& .MuiSwitch-thumb, & .MuiSvgIcon-root': {
+                bgcolor: 'var(--surface-background)',
+                borderRadius: '50%',
+              },
+              '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': {
+                bgcolor: 'var(--atlas-forest)',
+                opacity: 1,
+              },
+            }}
+          />
+        }
+      />
+    </Stack>
+  );
+}
+
 export default function DiaryPage({
   showSnackbar = () => {},
   gesturesEnabled = true,
@@ -73,9 +138,10 @@ export default function DiaryPage({
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const [date, setDate] = useState(localDate);
   const [diary, setDiary] = useState(null);
+  const [savingCompletion, setSavingCompletion] = useState(false);
   const [error, setError] = useState('');
   const loading = !diary && !error;
-  const { meals, totals } = diary ?? emptyDiary;
+  const { meal_entries: entries, totals } = diary ?? emptyDiary;
   const [mealEditor, setMealEditor] = useState({ open: false, meal: null, launchMode: 'add' });
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState('');
@@ -115,6 +181,7 @@ export default function DiaryPage({
     if (nextDate === selectedDateRef.current) return;
     selectedDateRef.current = nextDate;
     requestRef.current?.abort();
+    setDiary(null);
     setDate(nextDate);
   }
 
@@ -122,29 +189,65 @@ export default function DiaryPage({
   const { gestureRef, ...pull } = usePageGestures({
     active: isSignedIn,
     enabled: gesturesEnabled && !mealEditor.open && !deleteDialog.open,
-    refreshEnabled: !loading,
+    refreshEnabled: !loading && !savingCompletion,
     onOpenDrawer,
     drawerGestureRef,
     onRefresh: refreshDiary,
   });
 
-  const savedFoodCount = meals.reduce((total, meal) => total + meal.items.length, 0);
+  const savedFoodCount = entries.reduce((total, meal) => total + meal.meal_items.length, 0);
   const dailyNutrientValues = useMemo(() => savedNutrientValues(totals), [totals]);
 
-  const mealsWithNutrition = useMemo(
+  const meals = useMemo(
     () =>
-      meals.map((meal) => ({
-        meal,
-        nutrients: savedMealNutrientValues(meal.items),
-      })),
-    [meals],
+      entries
+        .toSorted((a, b) => Number(a.category === 'snack') - Number(b.category === 'snack'))
+        .map((meal) => ({ meal, nutrients: savedMealNutrientValues(meal.meal_items) })),
+    [entries],
   );
-  const mealCalorieContributions = mealsWithNutrition.map(({ meal, nutrients }) => ({
+  const mealCalorieContributions = meals.map(({ meal, nutrients }) => ({
     ...nutrients,
     key: meal.id,
-    name: meal.name,
-    calories: nutrients.calories == null ? null : Math.max(nutrients.calories, 0),
+    name: meal.category === 'snack' ? 'Snacks' : meal.title,
   }));
+
+  async function changeCompletion(event) {
+    if (savingCompletion || !isCurrentSession()) return;
+    const request = requestRef.current;
+    request?.abort();
+    setSavingCompletion(true);
+    try {
+      const complete = await setDayCompletion(date, event.target.checked);
+      if (!isCurrentSession() || selectedDateRef.current !== date) return;
+      if (requestRef.current !== request) {
+        await refreshDiary();
+        return;
+      }
+      setDiary((current) => ({ ...current, is_complete: complete }));
+    } catch (error) {
+      if (isCurrentSession() && selectedDateRef.current === date) {
+        showSnackbar('error', error.message);
+      }
+    } finally {
+      if (isCurrentSession()) setSavingCompletion(false);
+    }
+  }
+
+  function openEditor(launchMode, meal = null) {
+    const dailySnacks = entries.find((entry) => entry.category === 'snack');
+    setMealEditor({ open: true, meal, launchMode, dailySnacks });
+  }
+
+  function editEntry(meal) {
+    openEditor('edit', meal);
+  }
+
+  function confirmDeleteEntry(meal) {
+    setDeleteError('');
+    setDeleteDialog({ open: true, meal });
+  }
+
+  const deletionLabel = deleteDialog.meal?.category === 'snack' ? 'snacks' : 'meal';
 
   function cancelDelete() {
     if (deleting) return;
@@ -156,13 +259,25 @@ export default function DiaryPage({
     setDeleting(true);
     setDeleteError('');
     try {
-      await deleteMeal(deleteDialog.meal.id);
+      await deleteMeal(deleteDialog.meal.id, deleteDialog.meal.updated_at);
       if (!isCurrentSession()) return;
       setDeleteDialog((current) => ({ ...current, open: false }));
-      showSnackbar('success', 'Meal deleted.');
+      showSnackbar('success', `${deletionLabel === 'snacks' ? 'Snacks' : 'Meal'} deleted.`);
       await loadDiary();
     } catch (error) {
-      if (isCurrentSession()) setDeleteError(error.message || 'Could not delete this meal.');
+      if (!isCurrentSession()) return;
+      if (error.status === 409 || error.status === 404) {
+        setDeleteDialog((current) => ({ ...current, open: false }));
+        showSnackbar(
+          'warning',
+          error.status === 409
+            ? 'Entry changed. Review it before deleting.'
+            : 'This entry is no longer available.',
+        );
+        await loadDiary();
+        return;
+      }
+      setDeleteError(error.message || `Could not delete this ${deletionLabel}.`);
     } finally {
       if (isCurrentSession()) setDeleting(false);
     }
@@ -349,7 +464,7 @@ export default function DiaryPage({
                     <Stack direction="row" spacing={0.75}>
                       <Chip
                         size="small"
-                        label={`${meals.length} ${meals.length === 1 ? 'entry' : 'entries'}`}
+                        label={`${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`}
                         sx={{
                           bgcolor: 'var(--atlas-forest-soft)',
                           color: 'var(--atlas-forest-dark)',
@@ -391,7 +506,7 @@ export default function DiaryPage({
                   variant={isPhone ? 'outlined' : 'contained'}
                   color="secondary"
                   startIcon={<AutoAwesomeIcon />}
-                  onClick={() => setMealEditor({ open: true, meal: null, launchMode: 'estimate' })}
+                  onClick={() => openEditor('estimate')}
                   sx={isPhone ? { color: 'var(--atlas-persimmon-dark)' } : undefined}
                 >
                   {isPhone ? 'AI estimate' : 'Map your Meal with AI'}
@@ -400,7 +515,7 @@ export default function DiaryPage({
                   name="add-meal"
                   variant="contained"
                   startIcon={<AddIcon />}
-                  onClick={() => setMealEditor({ open: true, meal: null, launchMode: 'add' })}
+                  onClick={() => openEditor('add')}
                 >
                   {isPhone ? 'Add manually' : 'Chart your Course Manually'}
                 </Button>
@@ -413,7 +528,7 @@ export default function DiaryPage({
                 ))}
               </Stack>
             )}
-            {diary && meals.length === 0 && (
+            {diary && entries.length === 0 && (
               <Paper
                 elevation={0}
                 sx={{
@@ -440,9 +555,9 @@ export default function DiaryPage({
                 </Box>
               </Paper>
             )}
-            {meals.length > 0 && (
+            {entries.length > 0 && (
               <Stack spacing={1.25} aria-label="meal log">
-                {mealsWithNutrition.map(({ meal, nutrients }, index) => (
+                {meals.map(({ meal, nutrients }, index) => (
                   <DiaryMealCard
                     key={meal.id}
                     meal={meal}
@@ -450,16 +565,19 @@ export default function DiaryPage({
                     nutrients={nutrients}
                     dailyCalories={Number(dailyNutrientValues.calories)}
                     compact={isPhone}
-                    onEdit={(selectedMeal) =>
-                      setMealEditor({ open: true, meal: selectedMeal, launchMode: 'edit' })
-                    }
-                    onDelete={(meal) => {
-                      setDeleteError('');
-                      setDeleteDialog({ open: true, meal });
-                    }}
+                    onEdit={editEntry}
+                    onDelete={confirmDeleteEntry}
                   />
                 ))}
               </Stack>
+            )}
+            {diary && (
+              <DailyTotal
+                calories={entries.length ? dailyNutrientValues.calories : 0}
+                complete={diary.is_complete === true}
+                saving={savingCompletion}
+                onChange={changeCompletion}
+              />
             )}
           </Box>
         </Stack>
@@ -467,6 +585,8 @@ export default function DiaryPage({
         <MealEditorDialog
           date={date}
           meal={mealEditor.meal}
+          dailySnacks={mealEditor.dailySnacks}
+          onConflict={refreshDiary}
           open={mealEditor.open}
           launchMode={mealEditor.launchMode}
           onClose={() => setMealEditor((current) => ({ ...current, open: false }))}
@@ -488,11 +608,11 @@ export default function DiaryPage({
             },
           }}
         >
-          <DialogTitle>Delete {deleteDialog.meal?.name}?</DialogTitle>
+          <DialogTitle>Delete {deleteDialog.meal?.title}?</DialogTitle>
           <DialogContent>
             <Typography id="delete-meal-description" sx={{ mb: deleteError ? 2 : 0 }}>
-              This removes the meal from {dateParts.weekday}, {dateParts.date}. This cannot be
-              undone.
+              This removes {deletionLabel === 'snacks' ? 'all snacks' : 'the meal'} from{' '}
+              {dateParts.weekday}, {dateParts.date}. This cannot be undone.
             </Typography>
             {deleteError && <RequestStatus error>{deleteError}</RequestStatus>}
           </DialogContent>
@@ -501,7 +621,7 @@ export default function DiaryPage({
               Cancel
             </Button>
             <Button color="error" variant="contained" disabled={deleting} onClick={removeMeal}>
-              {deleting ? 'Deleting…' : deleteError ? 'Retry' : 'Delete meal'}
+              {deleting ? 'Deleting…' : deleteError ? 'Retry' : `Delete ${deletionLabel}`}
             </Button>
           </DialogActions>
         </Dialog>

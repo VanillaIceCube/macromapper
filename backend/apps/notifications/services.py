@@ -8,11 +8,7 @@ from .models import Notification
 
 
 def notifications_for(actor, selected_ids=None):
-    rows = (
-        Notification.objects.filter(recipient=actor)
-        .select_related("actor")
-        .order_by("-created_at", "-id")
-    )
+    rows = Notification.objects.filter(recipient=actor).select_related("actor")
     return rows if selected_ids is None else rows.filter(pk__in=selected_ids)
 
 
@@ -26,12 +22,8 @@ def update_notification(actor, notification, data):
     notification = Notification.objects.select_for_update().get(pk=notification.pk)
     require_recipient(actor, notification)
     if "is_read" in data:
-        notification.is_read = data["is_read"]
-        if notification.is_read and not notification.read_at:
-            notification.read_at = timezone.now()
-        elif not notification.is_read:
-            notification.read_at = None
-    notification.save()
+        notification.set_read(data["is_read"])
+        notification.save(update_fields=["is_read", "read_at"])
     return notification
 
 

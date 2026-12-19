@@ -256,10 +256,10 @@ export function useMealItems(items, mealCalories, getFoods) {
   let parentServings = 1;
   for (const key of path) {
     const parent = rows.find(({ item }) => item.key === key);
-    if (!parent?.item.components?.length) break;
+    if (!parent?.item.ingredients?.length) break;
     trail.push(parent);
     parentServings *= servingsValue(parent.item);
-    rows = getFoods(parent.item.components, mealCalories, parentServings);
+    rows = getFoods(parent.item.ingredients, mealCalories, parentServings);
   }
   // Removing a recipe or replacing a draft returns to its nearest surviving level.
   if (trail.length < path.length) setPath(path.slice(0, trail.length));
@@ -363,7 +363,7 @@ export function MealItemsView({
           >
             {rows.map((food) => {
               const { item } = food;
-              const count = item.components?.length ?? 0;
+              const count = item.ingredients?.length ?? 0;
               const noun = count === 1 ? 'ingredient' : 'ingredients';
               const ingredientLabel = `${count} ${noun}`;
               return (
