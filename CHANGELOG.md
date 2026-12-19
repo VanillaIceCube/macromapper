@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-19
+
+### Fixed
+
+- Preserve older diary citations and unverified ingredient adjustments when upgrading saved meals. Historical source labels stay with the logged portion and leave catalog verification unchanged.
+
 ## 2026-12-18
 
 ### Added

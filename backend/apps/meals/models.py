@@ -160,6 +160,8 @@ class MealIngredient(models.Model):
 
     # Absent keys inherit the pinned value. An explicit null clears a value.
     nutrient_overrides = models.JSONField(default=dict, blank=True)
+    # Private attribution saved by older diaries but absent from the catalog.
+    evidence_overrides = models.JSONField(null=True, editable=False)
 
     is_user_modified = models.BooleanField(default=False, editable=False)
 

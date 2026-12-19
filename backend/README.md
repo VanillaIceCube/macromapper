@@ -321,6 +321,8 @@ Each `MealIngredient` belongs to one meal item. Its `food_version_evidence` poin
 
 The diary reads unchanged nutrient values from the recorded version or its ingredients. `nutrient_overrides` keeps only differences per serving. A missing key inherits the calculated value, zero records a known amount and `null` records an unknown amount. Meal migration `0010` moves saved ingredient trees into rows. The `ingredient_snapshot` property rebuilds the tree from those rows. The API returns `ingredient_snapshot` with nested `ingredients`. Proposal revisions keep their own draft data. [Ingredient tests](apps/meals/tests/test_ingredient_graph.py)
 
+Migration `0010` accepts omitted citation facts only when the recorded facts are empty. If an older diary marked a source official while the catalog classification was unknown, `MealIngredient.evidence_overrides` keeps that flag private to the logged ingredient. It also preserves the original unverified label on older adjusted portions. Migration `0017` adds this nullable column to databases that already ran the earlier version of `0010`.
+
 Migration `0010` stops and identifies the meal item for review if an ingredient's evidence or serving count is ambiguous. Meal migration `0011` renames the item's evidence link and uses `portion_key` for the portion choice on both models. The diary, editor and proposal API all use `portion_key`. [Migration tests](apps/meals/tests/test_migrations.py)
 
 An adjustment to a saved meal returns a draft for review and cleans up its temporary proposal. A successful builder adjustment retains its proposal. Only saving the reviewed draft changes the diary. [Adjustment lifecycle tests](apps/estimates/tests/test_adjustment_lifecycle.py)
