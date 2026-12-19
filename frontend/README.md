@@ -24,7 +24,9 @@ The navigation drawer opens **My Foods** at `/my-foods`. The same **Create food*
 
 **Add ingredient** offers catalog search and **Create ingredient**. The [recipe trail](src/components/foods/FoodTree.jsx) shows one recipe at a time. Select an ingredient card to adjust its servings with the half-serving buttons or type an exact amount. Open a draft from its ingredient count or **Edit ingredient**. Choose a parent in the trail to jump back. **Done** returns one level without publishing anything. The summary shows nutrition for the finished dish.
 
-**Review foods** lists each new food and its audience. A public food can only use public ingredients. The server saves the whole tree together. Only one serving of the finished dish joins the meal draft, using the submitted version. The meal stays editable until **Save meal**. Cancelling the meal does not undo a food publication.
+Each ingredient uses the same small macro bar as a meal item. Bar length compares calories with the largest contribution in the current recipe. The colors show the mix of protein, carbohydrates, and fat for the selected portion.
+
+Return to the main recipe and select **Review foods** to check each new food and its audience. A public food can only use public ingredients. The server saves the whole tree together. Only one serving of the finished dish joins the meal draft, using the submitted version. The meal stays editable until **Save meal**. Cancelling the meal does not undo a food publication.
 
 <a id="-domain-architecture"></a>
 

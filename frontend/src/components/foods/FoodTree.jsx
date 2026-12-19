@@ -12,6 +12,7 @@ import {
   replaceDraft,
   validateFood,
 } from '../../domain/food/foodDraft';
+import { scaleCalorieContributions } from '../../domain/nutrition';
 import { formatNutritionAmount } from '../../utils/nutritionFormatting';
 import MacroCalorieBar from '../nutrition/MacroCalorieBar';
 import MacroLegend from '../nutrition/MacroLegend';
@@ -26,7 +27,7 @@ function calories(value) {
   return value == null || value === '' ? '-' : formatNutritionAmount(value) + ' kcal';
 }
 
-function IngredientCard({ row, selected, select, open, error }) {
+function IngredientCard({ row, nutrition, selected, select, open, error }) {
   const { food, draft, servings } = row;
   const name = ingredientName(row);
   const item = draft ?? food;
@@ -36,33 +37,43 @@ function IngredientCard({ row, selected, select, open, error }) {
     version.serving_label?.trim() || [version.serving_quantity, version.serving_unit].join(' ');
   return (
     <div className={styles.card} data-selected={selected}>
-      <ButtonBase
-        className={styles.pick}
-        aria-label={'Adjust ' + name}
-        aria-pressed={selected}
-        onClick={select}
-      >
-        <span>
-          <Typography component="span" variant="subtitle2">
-            {name}
-          </Typography>
-          <Typography component="span" variant="caption" color="text.secondary">
-            {[
-              item.producer,
-              (servings || '-') + ' × ' + portion,
-              item.visibility === 'private' ? 'Private' : 'Public',
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </Typography>
-          {error && !selected && (
-            <Typography component="span" variant="caption" color="error">
-              {error}
+      <div className={styles.ingredient}>
+        <ButtonBase
+          className={styles.pick}
+          aria-label={'Adjust ' + name}
+          aria-pressed={selected}
+          onClick={select}
+        >
+          <span>
+            <Typography component="span" variant="subtitle2">
+              {name}
             </Typography>
-          )}
-        </span>
-        <span className={styles.calories}>{calories(recipeNutrition([row]).calories)}</span>
-      </ButtonBase>
+            <Typography component="span" variant="caption" color="text.secondary">
+              {[
+                item.producer,
+                (servings || '-') + ' × ' + portion,
+                item.visibility === 'private' ? 'Private' : 'Public',
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </Typography>
+            {error && !selected && (
+              <Typography component="span" variant="caption" color="error">
+                {error}
+              </Typography>
+            )}
+          </span>
+          <span className={styles.calories}>{calories(nutrition.calories)}</span>
+        </ButtonBase>
+        <div className={styles.bar}>
+          <MacroCalorieBar
+            name={name}
+            values={nutrition}
+            widthPercentage={nutrition.relativeBarWidth}
+            height={5}
+          />
+        </div>
+      </div>
       {draft && (
         <ButtonBase className={styles.open} aria-label={'Open ' + name} onClick={open}>
           {count ? count + (count === 1 ? ' ingredient' : ' ingredients') : 'Edit ingredient'}
@@ -132,7 +143,6 @@ export default function FoodTree({
   onCreate,
   errors,
   onEdit,
-  onReview,
   headingRef,
 }) {
   const [adding, setAdding] = useState(false);
@@ -140,6 +150,7 @@ export default function FoodTree({
   for (const index of path) chain.push(chain.at(-1).ingredients[index].draft);
   const active = chain.at(-1);
   const rows = active.ingredients;
+  const contributions = scaleCalorieContributions(rows.map((item) => recipeNutrition([item])));
   const [selection, setSelection] = useState(rows.length - 1);
   const currentName = active.name.trim() || (path.length ? 'New ingredient' : 'New food');
   const rootName = root.name.trim() || 'New food';
@@ -229,6 +240,7 @@ export default function FoodTree({
         <IngredientCard
           key={i}
           row={item}
+          nutrition={contributions[i]}
           selected={selection === i}
           select={() => setSelection(i)}
           open={() => navigate([...path, i])}
@@ -261,7 +273,6 @@ export default function FoodTree({
           )}
         </div>
       )}
-      {nested && <Button onClick={onReview}>Review foods</Button>}
     </div>
   );
 }

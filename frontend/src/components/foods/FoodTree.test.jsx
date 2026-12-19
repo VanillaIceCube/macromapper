@@ -1,10 +1,41 @@
 import { act, screen, within } from '@testing-library/react';
+import { newFood } from '../../domain/food/foodDraft';
 import { clearSession, startSession } from '../../services/authentication/sessionState';
 import { createFood, searchFoods } from '../../services/meals/mealApiClient';
 import { renderWithProviders } from '../../test-helpers/utils';
 import MealEditorDialog from '../meal-editor/MealEditorDialog';
+import FoodTree from './FoodTree';
 
 vi.mock('../../services/meals/mealApiClient');
+
+test('scales ingredient bars against their siblings and keeps incomplete macros distinct', () => {
+  const oil = { ...newFood('Oil'), nutrients: { calories: '90', fat: '10' } };
+  const rice = { ...newFood('Rice'), nutrients: { calories: '180', carbohydrates: '45' } };
+  const bowl = newFood('Bowl');
+  const trail = (servings) => (
+    <FoodTree
+      root={{
+        ...bowl,
+        ingredients: [
+          { draft: oil, servings },
+          { draft: rice, servings: '1' },
+          { draft: newFood('Unfinished'), servings: '1' },
+        ],
+      }}
+      path={[]}
+      tree
+      errors={{}}
+    />
+  );
+  const { rerender } = renderWithProviders(trail('1'));
+  const fill = (name) => screen.getByRole('img', { name }).firstElementChild;
+  expect(fill('Oil macro calorie stack: fat 90 kcal')).toHaveStyle({ width: '50%' });
+  expect(fill('Rice macro calorie stack: carbs 180 kcal')).toHaveStyle({ width: '100%' });
+  expect(fill('Unfinished macro calorie stack unavailable')).toHaveStyle({ width: '0%' });
+  rerender(trail('4'));
+  expect(fill('Oil macro calorie stack: fat 360 kcal')).toHaveStyle({ width: '100%' });
+  expect(fill('Rice macro calorie stack: carbs 180 kcal')).toHaveStyle({ width: '50%' });
+});
 
 describe.runIf(import.meta.env.MODE === 'phone')('food tree layout', () => {
   afterEach(() =>
@@ -62,7 +93,11 @@ describe.runIf(import.meta.env.MODE === 'phone')('food tree layout', () => {
           current_version: {
             id: 7,
             serving_label: '1 cup',
-            nutrients: [{ key: 'calories', amount: '120' }],
+            nutrients: [
+              { key: 'calories', amount: '120' },
+              { key: 'protein', amount: '8' },
+              { key: 'carbohydrates', amount: '22' },
+            ],
           },
         },
       ]);
@@ -73,14 +108,23 @@ describe.runIf(import.meta.env.MODE === 'phone')('food tree layout', () => {
       expect(servings.getBoundingClientRect().width).toBeGreaterThan(50);
       await fill('Servings of Beans', '0.25');
       expect(button('Adjust Beans').textContent).toContain('30 kcal');
+      const beansBar = screen.getByRole('img', {
+        name: 'Beans macro calorie stack: protein 8 kcal, carbs 22 kcal',
+      });
+      expect(beansBar.getBoundingClientRect().height).toBe(5);
+      expect(beansBar.getBoundingClientRect().width).toBeGreaterThan(100);
       await click('Remove Beans ingredient');
+      expect(beansBar).not.toBeInTheDocument();
       expect(screen.queryByLabelText('Servings of Beans')).not.toBeInTheDocument();
       for (const name of ['Rice', 'Herb oil', 'Seasoning blend']) {
         await click('Add ingredient');
         await click('Create ingredient');
         await fill('Food name', name);
+        expect(screen.queryByRole('button', { name: 'Review foods' })).not.toBeInTheDocument();
+        expect(button('Done')).toBeVisible();
       }
       await fill('Calories', '8');
+      await fill('Protein', '2');
       const tree = screen.getByRole('navigation', { name: 'Recipe trail' });
       const active = within(tree).getByRole('button', { current: true });
       expect(active.textContent).toMatch(/Seasoning blend.*8 kcal/);
@@ -106,6 +150,9 @@ describe.runIf(import.meta.env.MODE === 'phone')('food tree layout', () => {
       await expect.element(screen.getByLabelText('Servings of Herb oil')).toHaveValue('0.5');
       await expect.element(button('Decrease servings of Herb oil')).toBeDisabled();
       expect(button('Adjust Herb oil').textContent).toContain('4 kcal');
+      expect(
+        screen.getByRole('img', { name: 'Herb oil macro calorie stack: protein 4 kcal' }),
+      ).toBeVisible();
       await click('Increase servings of Herb oil');
       await expect.element(screen.getByLabelText('Servings of Herb oil')).toHaveValue('1');
       await fill('Servings of Herb oil', '0');

@@ -104,8 +104,20 @@
   background: var(--atlas-forest-soft);
   border-color: var(--atlas-forest);
 }
+.ingredient {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
 .card .pick {
-  padding: 10px 12px;
+  grid-area: 1 / 1;
+  padding: 9px 12px 20px;
+}
+.bar {
+  grid-area: 1 / 1;
+  align-self: end;
+  margin: 0 12px 9px;
+  position: relative;
+  pointer-events: none;
 }
 .pick > span:first-child {
   display: grid;

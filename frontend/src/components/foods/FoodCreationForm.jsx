@@ -386,7 +386,6 @@ export default function FoodCreationForm({
       onCreate={path.length < 9 ? createIngredient : undefined}
       errors={errors}
       headingRef={tree ? topRef : undefined}
-      onReview={reviewTree}
       onEdit={() => nameRef.current?.focus()}
     />
   );
