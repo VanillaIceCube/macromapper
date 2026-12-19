@@ -22,7 +22,7 @@ Start with the entry points below. The architecture guide covers folder ownershi
 
 The navigation drawer opens **My Foods** at `/my-foods`. The same **Create food** form opens inside the catalog panel for manual meals and AI review. Public is preselected. Only Homemade offers Private. The review step shows who can reuse the food and requires an explicit save or publication. Leaving the form keeps its draft while the picker remains open.
 
-**Add ingredient** offers catalog search and **Create ingredient**. In the [food tree](src/components/foods/FoodTree.jsx), select a food to edit it. On a phone, use the path above the form to return to a parent. **Done** returns to the parent without publishing anything. Changes to portions update totals up the tree.
+**Add ingredient** offers catalog search and **Create ingredient**. The [recipe trail](src/components/foods/FoodTree.jsx) shows one recipe at a time. Select an ingredient card to adjust its servings with the half-serving buttons or type an exact amount. Open a draft from its ingredient count or **Edit ingredient**. Choose a parent in the trail to jump back. **Done** returns one level without publishing anything. The summary shows nutrition for the finished dish.
 
 **Review foods** lists each new food and its audience. A public food can only use public ingredients. The server saves the whole tree together. Only one serving of the finished dish joins the meal draft, using the submitted version. The meal stays editable until **Save meal**. Cancelling the meal does not undo a food publication.
 

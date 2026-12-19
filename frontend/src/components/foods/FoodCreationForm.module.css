@@ -13,14 +13,6 @@
 .workspace .visibility {
   padding-top: 8px;
 }
-.workspace .ingredient {
-  grid-template-columns: minmax(0, 1fr) 92px 40px;
-}
-.workspace .form .ingredient button {
-  white-space: normal;
-  text-align: start;
-  justify-content: start;
-}
 .workspace .form :global(.MuiButton-root) {
   overflow-wrap: anywhere;
 }
@@ -30,60 +22,6 @@
   width: 100%;
   margin: auto;
 }
-.tree {
-  min-width: 0;
-  overflow-wrap: anywhere;
-}
-.treeDesktop {
-  display: grid;
-  gap: 16px;
-  position: sticky;
-  top: 0;
-  border-radius: var(--atlas-radius-surface);
-  padding: 18px;
-  background: var(--page-background);
-  border: 1px solid var(--atlas-border);
-}
-.tree .branchName,
-.tree .trail button {
-  display: flex;
-  width: 100%;
-  gap: 8px;
-  min-height: 42px;
-  justify-content: flex-start;
-  text-align: left;
-  padding-inline: 10px;
-}
-.tree .branchName span:last-child,
-.trail button span:last-child {
-  margin-inline-start: auto;
-  white-space: nowrap;
-}
-.tree button[aria-current='true'] {
-  background: var(--atlas-forest-soft);
-  color: var(--atlas-forest-dark);
-  border: 1px solid var(--atlas-forest);
-}
-.branch .branch,
-.leaf {
-  border-inline-start: 1px solid var(--atlas-border-strong);
-  margin-inline-start: 8px;
-  padding-inline-start: 8px;
-}
-.leaf {
-  display: flex;
-  gap: 8px;
-  justify-content: space-between;
-  align-items: center;
-  padding-block: 5px;
-}
-.leaf :global(.MuiTextField-root) {
-  width: 80px;
-  flex-shrink: 0;
-}
-.trail {
-  display: none;
-}
 .reviewRow {
   display: grid;
   gap: 10px;
@@ -91,16 +29,8 @@
   border-bottom: 1px solid var(--atlas-border);
 }
 @container tree (max-width:740px) {
-  .workspace > .form,
-  .tree {
+  .workspace > * {
     grid-column: 1/-1;
-  }
-  .treeDesktop {
-    display: none;
-  }
-  .trail {
-    display: grid;
-    gap: 2px;
   }
 }
 .form {
@@ -143,8 +73,7 @@
 }
 .identity,
 .serving,
-.nutrients,
-.ingredient {
+.nutrients {
   display: grid;
   align-items: start;
   gap: 16px 10px;
@@ -155,14 +84,6 @@
 }
 .nutrients {
   grid-template-columns: repeat(4, minmax(0, 1fr));
-}
-.ingredient {
-  grid-template-columns: minmax(0, 1fr) 98px 44px;
-  gap: 6px;
-}
-.ingredient :global(.MuiFormHelperText-root) {
-  margin-inline: 0;
-  text-align: center;
 }
 .nutrients :global(.MuiInputBase-root) {
   padding-right: 8px;

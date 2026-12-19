@@ -52,7 +52,7 @@ Within [components/](../frontend/src/components/), [pages/](../frontend/src/page
 | [components/app/](../frontend/src/components/app/) | [AppSettings](../frontend/src/components/app/AppSettings.jsx) loads account preferences and supplies the content of the Settings dialog. |
 | [components/diary/](../frontend/src/components/diary/) | Views of saved diary records, such as a meal card. |
 | [components/meal-editor/](../frontend/src/components/meal-editor/) | The manual and estimate review dialog, editable ingredient rows, catalog picker and search result cards. |
-| [components/foods/](../frontend/src/components/foods/) | Food creation, ingredient search, tree navigation and audience review. The catalog picker retains the draft for both [My Foods](../frontend/src/pages/foods/) and the meal editor. |
+| [components/foods/](../frontend/src/components/foods/) | Food creation, ingredient search, recipe trail navigation, portion controls and audience review. The catalog picker retains the draft for both [My Foods](../frontend/src/pages/foods/) and the meal editor. |
 | [components/nutrition/](../frontend/src/components/nutrition/) | `MealItemsSection` owns recipe navigation and the active calorie total. The editor and Meal Log share `MealFoodRow` and `NutritionSourceDetails`. `MacroBalance`, `MacroLegend`, `MacroCalorieBar` and `NutrientFooter` render charts and amounts using display labels and colors from `nutritionPresentation.js`. |
 | [pages/authentication/](../frontend/src/pages/authentication/) | Login, registration and password recovery/reset screens, including form submission and navigation. |
 | [pages/connections/](../frontend/src/pages/connections/) | Signed-in OAuth consent, action approval and connected-app screens. |

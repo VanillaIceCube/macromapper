@@ -1,119 +1,267 @@
-import { Button, Chip, TextField, Typography } from '@mui/material';
+import { useState } from 'react';
+import { Alert, Button, ButtonBase, Chip, IconButton, TextField, Typography } from '@mui/material';
+import AddIcon from '@mui/icons-material/Add';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import EditOutlinedIcon from '@mui/icons-material/EditOutlined';
-import { draftNutrients, replaceDraft } from '../../domain/food/foodDraft';
-import { NutritionCards } from '../nutrition/NutritionCards';
+import LayersOutlinedIcon from '@mui/icons-material/LayersOutlined';
+import RemoveIcon from '@mui/icons-material/Remove';
+import {
+  draftNutrients,
+  recipeNutrition,
+  replaceDraft,
+  validateFood,
+} from '../../domain/food/foodDraft';
 import { formatNutritionAmount } from '../../utils/nutritionFormatting';
-import styles from './FoodCreationForm.module.css';
+import MacroCalorieBar from '../nutrition/MacroCalorieBar';
+import MacroLegend from '../nutrition/MacroLegend';
+import { IngredientSearch } from './FoodSearch';
+import styles from './FoodTree.module.css';
 
 export function ingredientName(row) {
   return (row.draft ?? row.food).name.trim() || 'New ingredient';
 }
 
-function TreeBranch({ food, path, active, navigate, change }) {
-  const selected = food === active;
-  const name = food.name.trim() || (path.length ? 'New ingredient' : 'New food');
-  const calories = draftNutrients(food).calories;
-  function portion(index, value) {
-    const ingredients = food.ingredients.slice();
-    ingredients[index] = { ...ingredients[index], servings: value };
-    change(path, { ...food, ingredients });
-  }
+function calories(value) {
+  return value == null || value === '' ? '-' : formatNutritionAmount(value) + ' kcal';
+}
+
+function IngredientCard({ row, selected, select, open, error }) {
+  const { food, draft, servings } = row;
+  const name = ingredientName(row);
+  const item = draft ?? food;
+  const version = draft ?? food.current_version;
+  const count = draft?.ingredients.length;
+  const portion =
+    version.serving_label?.trim() || [version.serving_quantity, version.serving_unit].join(' ');
   return (
-    <div className={styles.branch}>
-      <Button
-        className={styles.branchName}
-        aria-current={selected ? 'true' : undefined}
-        onClick={() => navigate(path)}
-        aria-label={'Edit ' + name}
+    <div className={styles.card} data-selected={selected}>
+      <ButtonBase
+        className={styles.pick}
+        aria-label={'Adjust ' + name}
+        aria-pressed={selected}
+        onClick={select}
       >
-        {selected && <EditOutlinedIcon fontSize="small" />}
-        <span>{name}</span>
-        <Typography component="span" variant="caption">
-          {calories == null || calories === ''
-            ? 'Draft'
-            : formatNutritionAmount(calories) + ' kcal'}
-        </Typography>
-      </Button>
-      {food.ingredients.map((row, index) =>
-        row.draft ? (
-          <TreeBranch
-            key={index}
-            food={row.draft}
-            path={[...path, index]}
-            active={active}
-            navigate={navigate}
-            change={change}
-          />
-        ) : (
-          <div key={index} className={styles.leaf}>
-            <Typography variant="body2">{row.food.name}</Typography>
-            {selected ? (
-              <Typography variant="caption">× {row.servings}</Typography>
-            ) : (
-              <TextField
-                size="small"
-                value={row.servings}
-                onChange={(event) => portion(index, event.target.value)}
-                slotProps={{
-                  htmlInput: { 'aria-label': 'Servings of ' + row.food.name, inputMode: 'decimal' },
-                }}
-              />
-            )}
-          </div>
-        ),
+        <span>
+          <Typography component="span" variant="subtitle2">
+            {name}
+          </Typography>
+          <Typography component="span" variant="caption" color="text.secondary">
+            {[
+              item.producer,
+              (servings || '-') + ' × ' + portion,
+              item.visibility === 'private' ? 'Private' : 'Public',
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </Typography>
+          {error && !selected && (
+            <Typography component="span" variant="caption" color="error">
+              {error}
+            </Typography>
+          )}
+        </span>
+        <span className={styles.calories}>{calories(recipeNutrition([row]).calories)}</span>
+      </ButtonBase>
+      {draft && (
+        <ButtonBase className={styles.open} aria-label={'Open ' + name} onClick={open}>
+          {count ? count + (count === 1 ? ' ingredient' : ' ingredients') : 'Edit ingredient'}
+          <ChevronRightIcon fontSize="small" />
+        </ButtonBase>
       )}
     </div>
   );
 }
 
-export default function FoodTree({ root, active, path, onChange, navigate, onReview, inMeal }) {
-  const totals = draftNutrients(root);
-  const chain = [root];
-  for (const index of path) chain.push(chain.at(-1).ingredients[index].draft);
+function ServingEditor({ row, parent, change, remove, error }) {
+  const name = ingredientName(row);
+  const value = Number(row.servings);
+  const step = (delta) => change(String(Number((value + delta).toFixed(4))));
   return (
-    <nav aria-label="Food tree" className={styles.tree}>
-      <div className={styles.treeDesktop}>
-        <div className={styles.row}>
-          <Typography component="h3" variant="h5">
-            Ingredients
-          </Typography>
-          <Chip label="Draft" size="small" />
-        </div>
-        <TreeBranch
-          food={root}
-          path={[]}
-          active={active}
-          navigate={navigate}
-          change={(where, value) => onChange(replaceDraft(root, where, value))}
-        />
-        <NutritionCards values={totals} ariaLabel="Whole food nutrition" />
-        <div className={styles.row}>
-          {active !== root && <Button onClick={() => navigate([])}>Edit food</Button>}
-          {active !== root && <Button onClick={onReview}>Review foods</Button>}
-        </div>
-        <Typography variant="body2" color="text.secondary">
-          {inMeal ? 'Only the finished food goes into your meal. ' : ''}Nothing is saved until you
-          confirm.
+    <div className={styles.editor}>
+      <div>
+        <Typography variant="h6" component="h4">
+          {name}
+        </Typography>
+        <Typography variant="caption" color="text.secondary">
+          Servings in {parent}
         </Typography>
       </div>
-      <div className={styles.trail}>
-        {chain.map((item, index) => (
-          <Button
-            key={index}
-            size="small"
-            onClick={() => navigate(path.slice(0, index))}
-            aria-current={item === active ? 'true' : undefined}
+      <div className={styles.controls}>
+        <div className={styles.step}>
+          <IconButton
+            aria-label={'Decrease servings of ' + name}
+            disabled={!(value > 0.5)}
+            onClick={() => step(-0.5)}
           >
-            {index > 0 && '↳ '}
-            {item.name.trim() || (index ? 'New ingredient' : 'New food')}
-            <span>
-              {draftNutrients(item).calories
-                ? formatNutritionAmount(draftNutrients(item).calories) + ' kcal'
-                : 'Draft'}
-            </span>
-          </Button>
-        ))}
+            <RemoveIcon fontSize="small" />
+          </IconButton>
+          <TextField
+            size="small"
+            value={row.servings}
+            autoComplete="off"
+            error={Boolean(error)}
+            helperText={error}
+            onChange={(event) => change(event.target.value)}
+            slotProps={{ htmlInput: { 'aria-label': 'Servings of ' + name, inputMode: 'decimal' } }}
+          />
+          <IconButton
+            aria-label={'Increase servings of ' + name}
+            disabled={!(value >= 0 && value < 999999.5)}
+            onClick={() => step(0.5)}
+          >
+            <AddIcon fontSize="small" />
+          </IconButton>
+        </div>
+        {remove && (
+          <IconButton aria-label={'Remove ' + name + ' ingredient'} onClick={remove}>
+            <DeleteOutlineIcon fontSize="small" />
+          </IconButton>
+        )}
       </div>
-    </nav>
+    </div>
+  );
+}
+
+export default function FoodTree({
+  root,
+  path,
+  tree,
+  navigate,
+  onChange,
+  onCreate,
+  errors,
+  onEdit,
+  onReview,
+  headingRef,
+}) {
+  const [adding, setAdding] = useState(false);
+  const chain = [root];
+  for (const index of path) chain.push(chain.at(-1).ingredients[index].draft);
+  const active = chain.at(-1);
+  const rows = active.ingredients;
+  const [selection, setSelection] = useState(rows.length - 1);
+  const currentName = active.name.trim() || (path.length ? 'New ingredient' : 'New food');
+  const rootName = root.name.trim() || 'New food';
+  const totals = tree ? draftNutrients(root) : null;
+  const nested = path.length > 0;
+  const editingParent = selection === -1 && nested;
+  const parent = editingParent ? chain.at(-2) : active;
+  const index = editingParent ? path.at(-1) : selection;
+  const row = parent.ingredients[index];
+
+  function update(ingredients) {
+    onChange(replaceDraft(root, path, { ...active, ingredients }));
+  }
+  function changeServings(servings) {
+    const ingredients = parent.ingredients.map((item, i) =>
+      i === index ? { ...item, servings } : item,
+    );
+    onChange(
+      replaceDraft(root, editingParent ? path.slice(0, -1) : path, { ...parent, ingredients }),
+    );
+  }
+  function remove() {
+    update(rows.filter((_, i) => i !== selection));
+    setSelection(Math.min(selection, rows.length - 2));
+  }
+
+  return (
+    <div className={tree ? styles.panel : styles.inline}>
+      <div ref={headingRef} className={styles.heading}>
+        {tree && <LayersOutlinedIcon className={styles.layers} />}
+        <Typography variant="h6" component="h4">
+          Ingredients
+        </Typography>
+        {tree && <Chip size="small" label="Draft" />}
+        <Button
+          size="small"
+          startIcon={adding ? null : <AddIcon />}
+          onClick={() => setAdding(!adding)}
+        >
+          {adding ? 'Close search' : 'Add ingredient'}
+        </Button>
+      </div>
+      {tree && (
+        <nav className={styles.trail} aria-label="Recipe trail">
+          {nested && (
+            <div className={styles.parents}>
+              {chain.slice(0, -1).map((food, i) => {
+                const name = food.name.trim() || (i ? 'New ingredient' : 'New food');
+                return (
+                  <span key={i}>
+                    <Button size="small" onClick={() => navigate(path.slice(0, i))}>
+                      {name}
+                    </Button>
+                    <ChevronRightIcon fontSize="small" />
+                  </span>
+                );
+              })}
+            </div>
+          )}
+          <ButtonBase
+            className={styles.current}
+            aria-current="true"
+            onClick={() => {
+              if (nested) setSelection(-1);
+              onEdit();
+            }}
+          >
+            <Typography variant="h6" component="span">
+              {currentName} <EditOutlinedIcon fontSize="inherit" />
+            </Typography>
+            <span className={styles.calories}>{calories(draftNutrients(active).calories)}</span>
+          </ButtonBase>
+        </nav>
+      )}
+      {adding && (
+        <IngredientSearch
+          ingredients={rows}
+          onCreate={onCreate}
+          onPick={(food) => {
+            setSelection(rows.length);
+            update([...rows, { food, servings: '1' }]);
+            setAdding(false);
+          }}
+        />
+      )}
+      {rows.map((item, i) => (
+        <IngredientCard
+          key={i}
+          row={item}
+          selected={selection === i}
+          select={() => setSelection(i)}
+          open={() => navigate([...path, i])}
+          error={errors['servings-' + i]}
+        />
+      ))}
+      {errors.ingredients && <Alert severity="error">{errors.ingredients}</Alert>}
+      {(row || tree) && (
+        <div className={styles.summary}>
+          {row && (
+            <ServingEditor
+              row={row}
+              parent={parent.name.trim() || 'New food'}
+              change={changeServings}
+              remove={editingParent ? null : remove}
+              error={(editingParent ? validateFood(parent) : errors)['servings-' + index]}
+            />
+          )}
+          {tree && (
+            <div className={styles.totals} aria-label="Whole food nutrition">
+              <div className={styles.total}>
+                <Typography variant="subtitle2">{rootName}</Typography>
+                <span className={styles.calories} aria-live="polite">
+                  {calories(totals.calories)}
+                </span>
+              </div>
+              <MacroCalorieBar name={rootName} values={totals} height={7} />
+              <MacroLegend values={totals} />
+            </div>
+          )}
+        </div>
+      )}
+      {nested && <Button onClick={onReview}>Review foods</Button>}
+    </div>
   );
 }

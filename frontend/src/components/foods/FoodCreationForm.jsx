@@ -3,18 +3,14 @@ import {
   Alert,
   Box,
   Button,
-  IconButton,
   InputAdornment,
-  Stack,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
   Typography,
 } from '@mui/material';
-import AddIcon from '@mui/icons-material/Add';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
-import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlineOutlined';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import PublicIcon from '@mui/icons-material/Public';
@@ -32,7 +28,7 @@ import { createFood } from '../../services/meals/mealApiClient';
 import { NUTRIENT_FIELDS } from '../nutrition/nutritionPresentation';
 import { NutritionCards } from '../nutrition/NutritionCards';
 import NutrientFooter from '../nutrition/NutrientFooter';
-import { IngredientSearch, SimilarFoods } from './FoodSearch';
+import { SimilarFoods } from './FoodSearch';
 import styles from './FoodCreationForm.module.css';
 
 const origins = {
@@ -53,18 +49,7 @@ const units = {
   serving: 'serving',
 };
 
-function FoodField({
-  label,
-  value,
-  change,
-  error,
-  choices,
-  decimal,
-  unit,
-  maxLength,
-  accessibleName,
-  ...props
-}) {
+function FoodField({ label, value, change, error, choices, decimal, unit, maxLength, ...props }) {
   return (
     <TextField
       fullWidth
@@ -79,7 +64,6 @@ function FoodField({
       slotProps={{
         inputLabel: { shrink: true },
         htmlInput: {
-          'aria-label': accessibleName,
           inputMode: decimal ? 'decimal' : undefined,
           maxLength,
         },
@@ -138,87 +122,6 @@ function Visibility({ food, change, disabled }) {
         </Typography>
       )}
     </div>
-  );
-}
-
-function Ingredients({ ingredients, change, errors, onCreate, onEdit }) {
-  const [adding, setAdding] = useState(false);
-  return (
-    <Stack spacing={1.5}>
-      <div className={styles.row}>
-        <Typography variant="h6" component="h4">
-          Ingredients{' '}
-          <Typography component="span" variant="caption" color="text.secondary">
-            {ingredients.length || 'Optional'}
-          </Typography>
-        </Typography>
-        <Button
-          size="small"
-          sx={{ px: 0 }}
-          startIcon={adding ? null : <AddIcon />}
-          onClick={() => setAdding(!adding)}
-        >
-          {adding ? 'Close search' : 'Add ingredient'}
-        </Button>
-      </div>
-      {adding && (
-        <IngredientSearch
-          onCreate={onCreate}
-          ingredients={ingredients}
-          onPick={(food) => {
-            change([...ingredients, { food, servings: '1' }]);
-            setAdding(false);
-          }}
-        />
-      )}
-      {ingredients.map((row, index) => {
-        const { food, draft, servings } = row;
-        const name = ingredientName(row);
-        const version = draft ?? food.current_version;
-        return (
-          <div key={index} className={styles.ingredient}>
-            <div>
-              {draft ? (
-                <Button size="small" onClick={() => onEdit(index)}>
-                  {name}
-                </Button>
-              ) : (
-                <Typography variant="subtitle2">{name}</Typography>
-              )}
-              <Typography variant="caption" component="div" color="text.secondary">
-                {[
-                  (draft ?? food).producer,
-                  version.serving_label ||
-                    Number(version.serving_quantity) + ' ' + version.serving_unit,
-                  (draft ?? food).visibility === 'private' ? 'Private' : 'Public',
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-              </Typography>
-            </div>
-            <FoodField
-              decimal
-              label="Servings"
-              accessibleName={'Servings of ' + name}
-              value={servings}
-              error={errors['servings-' + index]}
-              change={(value) =>
-                change(
-                  ingredients.map((item) => (item === row ? { ...item, servings: value } : item)),
-                )
-              }
-            />
-            <IconButton
-              aria-label={'Remove ' + name + ' ingredient'}
-              onClick={() => change(ingredients.filter((item) => item !== row))}
-            >
-              <DeleteOutlineIcon fontSize="small" />
-            </IconButton>
-          </div>
-        );
-      })}
-      {errors.ingredients && <Alert severity="error">{errors.ingredients}</Alert>}
-    </Stack>
   );
 }
 
@@ -356,6 +259,8 @@ export default function FoodCreationForm({
   const [checked, setChecked] = useState(false);
   const [failure, setFailure] = useState('');
   const topRef = useRef(null);
+  const nameRef = useRef(null);
+  const workspaceRef = useRef(null);
   const current = useSessionGuard();
   const isPublic = food.visibility === 'public';
   const homemade = food.origin === 'homemade';
@@ -436,7 +341,7 @@ export default function FoodCreationForm({
     if (Object.keys(problems).length) {
       if (NUTRIENT_FIELDS.some((field) => !field.primary && problems[field.key])) setMore(true);
       requestAnimationFrame(() =>
-        topRef.current?.parentElement
+        workspaceRef.current
           ?.querySelector('[aria-invalid=true], [role=alert]')
           ?.scrollIntoView?.({ block: 'nearest' }),
       );
@@ -470,21 +375,31 @@ export default function FoodCreationForm({
       : inMeal
         ? 'Save & add'
         : 'Save privately';
+  const ingredients = (
+    <FoodTree
+      key={path.join('.')}
+      root={root}
+      path={path}
+      tree={tree}
+      navigate={navigate}
+      onChange={onChange}
+      onCreate={path.length < 9 ? createIngredient : undefined}
+      errors={errors}
+      headingRef={tree ? topRef : undefined}
+      onReview={reviewTree}
+      onEdit={() => nameRef.current?.focus()}
+    />
+  );
+
   return (
-    <div data-food-tree={tree || undefined} className={tree ? styles.workspace : undefined}>
-      {tree && !review && (
-        <FoodTree
-          root={root}
-          active={food}
-          path={path}
-          onChange={onChange}
-          navigate={navigate}
-          onReview={reviewTree}
-          inMeal={inMeal}
-        />
-      )}
+    <div
+      ref={workspaceRef}
+      data-food-tree={tree || undefined}
+      className={tree ? styles.workspace : undefined}
+    >
+      {tree && !review && ingredients}
       <section className={styles.form} aria-label="Create food">
-        <div ref={topRef} className={styles.row}>
+        <div ref={!tree || review ? topRef : undefined} className={styles.row}>
           <Typography variant="h5" component="h3">
             {review
               ? tree
@@ -561,7 +476,7 @@ export default function FoodCreationForm({
         ) : (
           <>
             <div className={styles.identity}>
-              {field('name', 'Food name', { maxLength: 200 })}
+              {field('name', 'Food name', { maxLength: 200, inputRef: nameRef })}
               {field('origin', 'Origin', { choices: origins })}
             </div>
             {isPublic &&
@@ -592,14 +507,7 @@ export default function FoodCreationForm({
                 placeholder: 'e.g. ½ cup',
               })}
             </div>
-            <Ingredients
-              key={path.join('.')}
-              onCreate={path.length < 9 ? createIngredient : undefined}
-              onEdit={(index) => navigate([...path, index])}
-              ingredients={food.ingredients}
-              change={(rows) => update('ingredients', rows)}
-              errors={errors}
-            />
+            {!tree && ingredients}
             <div className={styles.row}>
               <Typography variant="h6" component="h4">
                 {recipe ? 'Calculated per serving' : 'Nutrition per serving'}

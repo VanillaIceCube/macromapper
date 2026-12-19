@@ -54,22 +54,60 @@ describe.runIf(import.meta.env.MODE === 'phone')('food tree layout', () => {
       };
       checkVisibility(screen, 'Signed-in users can find and reuse it.');
       expect(Math.abs(center(message) - center(button('Retry')))).toBeLessThan(2);
-      await click('Close search');
+      searchFoods.mockResolvedValueOnce([
+        {
+          id: 1,
+          name: 'Beans',
+          visibility: 'public',
+          current_version: {
+            id: 7,
+            serving_label: '1 cup',
+            nutrients: [{ key: 'calories', amount: '120' }],
+          },
+        },
+      ]);
+      await click('Retry');
+      await press(screen.getByRole('combobox', { name: 'Find an ingredient' }));
+      await press(await screen.findByRole('option', { name: /Beans/ }));
+      const servings = screen.getByLabelText('Servings of Beans');
+      expect(servings.getBoundingClientRect().width).toBeGreaterThan(50);
+      await fill('Servings of Beans', '0.25');
+      expect(button('Adjust Beans').textContent).toContain('30 kcal');
+      await click('Remove Beans ingredient');
+      expect(screen.queryByLabelText('Servings of Beans')).not.toBeInTheDocument();
       for (const name of ['Rice', 'Herb oil', 'Seasoning blend']) {
         await click('Add ingredient');
         await click('Create ingredient');
         await fill('Food name', name);
       }
       await fill('Calories', '8');
-      const tree = screen.getByRole('navigation', { name: 'Food tree' });
+      const tree = screen.getByRole('navigation', { name: 'Recipe trail' });
       const active = within(tree).getByRole('button', { current: true });
       expect(active.textContent).toMatch(/Seasoning blend.*8 kcal/);
       expect(tree.scrollWidth).toBeLessThanOrEqual(tree.clientWidth);
       const pane = screen.getByRole('region', { name: 'Create food' }).parentElement.parentElement;
       expect(pane.scrollWidth).toBeLessThanOrEqual(pane.clientWidth);
-      const rice = within(tree).getByRole('button', { name: width >= 900 ? 'Edit Rice' : /Rice/ });
+      expect(
+        within(tree)
+          .getAllByRole('button')
+          .map((node) => node.textContent),
+      ).toEqual(['Lunch bowl', 'Rice', 'Herb oil', expect.stringContaining('Seasoning blend')]);
+      const rice = within(tree).getByRole('button', { name: 'Rice' });
       await press(rice);
       await expect.element(screen.getByLabelText('Food name')).toHaveValue('Rice');
+      expect(
+        screen.queryByRole('button', { name: 'Open Seasoning blend' }),
+      ).not.toBeInTheDocument();
+      await click('Open Herb oil');
+      await click('Open Seasoning blend');
+      await expect.element(screen.getByLabelText('Calories')).toHaveValue('8');
+      await click('Rice');
+      await click('Decrease servings of Herb oil');
+      await expect.element(screen.getByLabelText('Servings of Herb oil')).toHaveValue('0.5');
+      await expect.element(button('Decrease servings of Herb oil')).toBeDisabled();
+      expect(button('Adjust Herb oil').textContent).toContain('4 kcal');
+      await click('Increase servings of Herb oil');
+      await expect.element(screen.getByLabelText('Servings of Herb oil')).toHaveValue('1');
       await fill('Servings of Herb oil', '0');
       await click('Done');
       const expectSingleLine = (text) => {
