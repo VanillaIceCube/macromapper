@@ -17,7 +17,9 @@ async function requestMeal(path, options, failureMessage, networkMessage = failu
     throw new Error(networkMessage, { cause: error });
   }
   if (!response.ok) {
-    throw new Error(await getResponseErrorMessage(response, failureMessage));
+    const error = new Error(await getResponseErrorMessage(response, failureMessage));
+    error.status = response.status;
+    throw error;
   }
   return response;
 }
@@ -92,10 +94,10 @@ export async function updateMealProposal(proposalId, payload) {
   );
 }
 
-export async function acceptMealProposal(proposalId) {
+export async function acceptMealProposal(proposalId, review) {
   await requestMeal(
     `/api/meal-proposals/${proposalId}/accept/`,
-    { method: 'POST' },
+    review ? jsonRequest('POST', review) : { method: 'POST' },
     'Could not add this meal to your diary.',
     saveNetworkMessage,
   );

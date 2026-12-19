@@ -5,6 +5,7 @@ from decimal import Decimal
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
+from django.utils import timezone
 
 
 class MealItemMigrationTests(TransactionTestCase):
@@ -12,6 +13,69 @@ class MealItemMigrationTests(TransactionTestCase):
         executor = MigrationExecutor(connection)
         executor.migrate(targets)
         return executor.loader.project_state(targets).apps
+
+    def test_daily_snacks_merge_keeps_portions_and_accepted_proposals(self):
+        latest = MigrationExecutor(connection).loader.graph.leaf_nodes()
+        self.addCleanup(self.migrate, latest)
+        old = self.migrate(
+            [
+                ("meals", "0014_diary_entry_category"),
+                ("estimates", "0014_diary_entry_category"),
+                ("foods", "0021_ai_provenance"),
+            ]
+        )
+        owner = old.get_model("authentication", "User").objects.create(
+            username="snacker"
+        )
+        food = old.get_model("foods", "FoodItem").objects.create(
+            name="Apple", visibility="public"
+        )
+        version = old.get_model("foods", "FoodItemVersion").objects.create(
+            food_item=food,
+            version_number=1,
+            serving_quantity=1,
+            serving_unit="item",
+            calories=95,
+        )
+        evidence = old.get_model("foods", "FoodVersionEvidence").objects.create(
+            food_version=version,
+            signature="a" * 64,
+            holistic_provenance="user_entered",
+            nutrient_provenance={"status": "user_entered"},
+            is_original=True,
+            is_preferred=True,
+        )
+        item_ids = []
+        for index in (1, 2):
+            snack = old.get_model("meals", "MealEntry").objects.create(
+                owner=owner,
+                entry_date="2026-12-01",
+                title=f"Snack {index}",
+                category="snack",
+                notes=f"Note {index}",
+            )
+            item = old.get_model("meals", "MealItem").objects.create(
+                meal_entry=snack,
+                food_version_evidence=evidence,
+                position=0,
+                servings=index,
+                calories=index * 95,
+            )
+            item_ids.append(item.pk)
+            old.get_model("estimates", "MealProposal").objects.create(
+                owner=owner,
+                meal_entry=snack,
+                estimation_method="catalog",
+                accepted_at=timezone.now(),
+            )
+        new = self.migrate(latest)
+        entry = new.get_model("meals", "MealEntry").objects.get(owner_id=owner.pk)
+        self.assertEqual(entry.notes, "Note 1\n\nNote 2")
+        self.assertEqual(entry.accepted_proposals.count(), 2)
+        self.assertEqual(
+            list(entry.meal_items.values_list("pk", "position", "calories")),
+            [(item_ids[0], 0, 95), (item_ids[1], 1, 190)],
+        )
 
     def test_position_and_adjustments_survive_both_directions(self):
         before = [

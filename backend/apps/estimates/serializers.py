@@ -8,6 +8,7 @@ from apps.foods.models import FoodItem, FoodItemVersion, FoodVersionEvidence
 from apps.foods.nutrients import NUTRIENT_FIELDS
 from apps.foods.portions import clean_natural_servings, portion_options_for_serving
 from apps.foods.serializers import StrictInputMixin
+from apps.meals.models import MAX_MEAL_ITEMS, MAX_MEAL_NOTES, MealCategory
 
 from .models import MealProposal, MealProposalRevision
 from .services import secure_review_items, validate_proposal_data
@@ -338,9 +339,9 @@ class ProposalItemsField(serializers.JSONField):
     def to_internal_value(self, data):
         if not isinstance(data, list) or not data:
             raise serializers.ValidationError("Add at least one food to the proposal.")
-        if len(data) > 20:
+        if len(data) > MAX_MEAL_ITEMS:
             raise serializers.ValidationError(
-                "A proposal may contain at most 20 foods."
+                f"A proposal may contain at most {MAX_MEAL_ITEMS} foods."
             )
         seen_keys = set()
         # Normalize only after services restore server-owned evidence. Otherwise
@@ -352,8 +353,10 @@ class MapYourMealItemsField(serializers.JSONField):
     def to_internal_value(self, data):
         if not isinstance(data, list):
             raise serializers.ValidationError("Meal items must be a list.")
-        if len(data) > 20:
-            raise serializers.ValidationError("A meal may contain at most 20 foods.")
+        if len(data) > MAX_MEAL_ITEMS:
+            raise serializers.ValidationError(
+                f"A meal may contain at most {MAX_MEAL_ITEMS} foods."
+            )
         seen_keys = set()
         # Normalize only after services restore server-owned evidence. Otherwise
         # an unchanged official composite is replaced by inferred child totals.
@@ -361,15 +364,30 @@ class MapYourMealItemsField(serializers.JSONField):
 
 
 class MapYourMealDraftSerializer(StrictInputMixin, serializers.Serializer):
+    expected_snacks_updated_at = serializers.DateTimeField(
+        required=False, allow_null=True, write_only=True
+    )
     entry_date = serializers.DateField()
+    category = serializers.ChoiceField(choices=MealCategory.choices, required=False)
     title = serializers.CharField(
         max_length=120,
         trim_whitespace=True,
         allow_blank=True,
         required=False,
     )
-    notes = serializers.CharField(max_length=2000, allow_blank=True, required=False)
+    notes = serializers.CharField(
+        max_length=MAX_MEAL_NOTES, allow_blank=True, required=False
+    )
     meal_items = ProposalItemsField()
+
+    def validate(self, attrs):
+        if "expected_snacks_updated_at" in attrs and "notes" not in attrs:
+            raise serializers.ValidationError(
+                {
+                    "notes": "Supply the reviewed snack notes, or an empty string to clear them."
+                }
+            )
+        return attrs
 
     def validate_title(self, value):
         if self.context.get("meal") is not None and not value:
@@ -377,11 +395,22 @@ class MapYourMealDraftSerializer(StrictInputMixin, serializers.Serializer):
         return value
 
 
+class MealDraftUpdateSerializer(MapYourMealDraftSerializer):
+    expected_updated_at = serializers.DateTimeField(write_only=True)
+
+
+class MealProposalAcceptanceSerializer(StrictInputMixin, serializers.Serializer):
+    expected_snacks_updated_at = serializers.DateTimeField(
+        required=False, allow_null=True
+    )
+
+
 class MealProposalFollowUpSerializer(StrictInputMixin, serializers.Serializer):
     change_request = serializers.CharField(max_length=500, trim_whitespace=True)
     title = serializers.CharField(max_length=120, trim_whitespace=True)
     notes = serializers.CharField(max_length=2000, allow_blank=True, required=False)
     entry_date = serializers.DateField(required=False)
+    category = serializers.ChoiceField(choices=MealCategory.choices, required=False)
     meal_items = ProposalItemsField()
 
     def validate_change_request(self, value):
@@ -416,6 +445,7 @@ class MealProposalFollowUpSerializer(StrictInputMixin, serializers.Serializer):
 class MapYourMealAdjustmentSerializer(StrictInputMixin, serializers.Serializer):
     change_request = serializers.CharField(max_length=500, trim_whitespace=True)
     entry_date = serializers.DateField()
+    category = serializers.ChoiceField(choices=MealCategory.choices, required=False)
     title = serializers.CharField(
         max_length=120,
         trim_whitespace=True,
@@ -439,6 +469,7 @@ class MealProposalRevisionSerializer(serializers.ModelSerializer):
             "revision_number",
             "revision_type",
             "entry_date",
+            "category",
             "title",
             "notes",
             "meal_items",
@@ -458,12 +489,15 @@ class MealEstimateSourceSerializer(serializers.ModelSerializer):
 
 class MealProposalSerializer(StrictInputMixin, serializers.ModelSerializer):
     estimate_fields = frozenset({"original_description", "entry_date"})
-    review_fields = frozenset({"title", "notes", "entry_date", "meal_items"})
+    review_fields = frozenset(
+        {"title", "notes", "entry_date", "category", "meal_items"}
+    )
 
     original_description = serializers.CharField(max_length=2000)
     title = serializers.CharField(max_length=120, required=False)
     meal_items = ProposalItemsField(required=False)
     entry_date = serializers.DateField()
+    category = serializers.ChoiceField(choices=MealCategory.choices, required=False)
     notes = serializers.CharField(required=False, allow_blank=True, max_length=2000)
     revisions = MealProposalRevisionSerializer(many=True, read_only=True)
 
@@ -473,6 +507,7 @@ class MealProposalSerializer(StrictInputMixin, serializers.ModelSerializer):
             "id",
             "original_description",
             "entry_date",
+            "category",
             "title",
             "notes",
             "status",

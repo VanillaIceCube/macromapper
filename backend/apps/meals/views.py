@@ -9,6 +9,7 @@ from apps.estimates.provider import EstimationProviderError, get_estimation_prov
 from apps.estimates.serializers import (
     MapYourMealAdjustmentSerializer,
     MapYourMealDraftSerializer,
+    MealDraftUpdateSerializer,
     MealProposalOutcomeSerializer,
 )
 from apps.estimates.services import adjust_meal, save_draft
@@ -81,7 +82,12 @@ class MealEntryViewSet(viewsets.ModelViewSet):
         return Response(response_data)
 
     def _save_draft(self, request, meal=None):
-        serializer = MapYourMealDraftSerializer(
+        serializer_type = (
+            MealDraftUpdateSerializer
+            if meal is not None
+            else MapYourMealDraftSerializer
+        )
+        serializer = serializer_type(
             data=request.data, context={"request": request, "meal": meal}
         )
         serializer.is_valid(raise_exception=True)

@@ -26,7 +26,7 @@ from apps.foods.models import (
 )
 from apps.foods.serializers import FoodItemSerializer
 from apps.meals import services as meal_services
-from apps.meals.models import MealEntry, MealIngredient, MealItem
+from apps.meals.models import MAX_MEAL_ITEMS, MealEntry, MealIngredient, MealItem
 from apps.meals.serializers import MealEntrySerializer, MealItemSerializer
 from apps.meals.services import daily_totals
 from apps.notifications import services as notification_services
@@ -361,7 +361,8 @@ def meal_summary(meal):
         "id": meal.pk,
         "title": meal.title[:120],
         "entry_date": meal.entry_date,
-        "updated_at": meal.updated_at,
+        "category": meal.category,
+        "updated_at": meal.updated_at.isoformat(),
         "item_count": MealItem.objects.filter(meal_entry=meal).count(),
         "truncated": True,
         "detail": "Summary only. Use get_meal with item_limit/item_offset for complete item pages. If a single item exceeds the budget, review full details in MacroMapper before editing.",
@@ -518,6 +519,7 @@ def proposal_summary(proposal):
         "id": proposal.pk,
         "title": proposal.title,
         "entry_date": proposal.entry_date,
+        "category": proposal.category,
         "status": proposal.status,
         "estimation_method": proposal.estimation_method,
         "item_count": len(proposal.meal_items),
@@ -620,12 +622,12 @@ def snapshot(action, target, user, payload, selected_ids, *, details=False):
                 target.meal_items.select_for_update()
                 .order_by("pk")
                 .values(food_version_id=F("food_version_evidence__food_version_id"))[
-                    :21
+                    : MAX_MEAL_ITEMS + 1
                 ]
             )
-            if len(items) > 20:
+            if len(items) > MAX_MEAL_ITEMS:
                 raise ValidationError(
-                    "Use the website for meals with more than twenty items."
+                    f"Use the website for meals with more than {MAX_MEAL_ITEMS} items."
                 )
             state["meal_items"] = items
             # Approval covers the exact ingredient tree, including moved ingredients

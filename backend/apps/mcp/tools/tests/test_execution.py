@@ -869,8 +869,14 @@ class TieredExecutionTests(MealToolFixtures, TestCase):
         request = self.request("meal.update", meal.pk, payload)
         self.assertEqual(self.direct(request)["status"], "completed")
         self.assertEqual(str(meal.meal_items.get().servings), "2.0000")
+        meal.refresh_from_db()
         draft = self.request(
-            "meal.draft_update", meal.pk, self.draft_payload([self.food])
+            "meal.draft_update",
+            meal.pk,
+            {
+                **self.draft_payload([self.food]),
+                "expected_updated_at": meal.updated_at.isoformat(),
+            },
         )
         self.assertEqual(self.direct(draft)["status"], "completed")
         self.assertTrue(self.direct(draft)["replayed"])

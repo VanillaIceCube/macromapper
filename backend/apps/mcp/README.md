@@ -155,8 +155,7 @@ The food, meal and proposal contract changed together. Refresh the tool list and
 
 `execute_change(request_id, action, changes, target_id?)` accepts only this closed
 non-removal allowlist. Unknown/read-only fields and ownership changes fail validation.
-Meal creation and draft saving require a nonblank `title`. `proposal.accept` creates a new diary meal;
-it does not replace an existing meal. Ordinary item collection edits are not deletion
+Meal creation and draft saving require a nonblank `title`. `proposal.accept` saves the reviewed entry. A snack joins the existing Snacks entry for that date when present. Ordinary item collection edits are not deletion
 of the meal/proposal itself. Only `food.archive`, `meal.delete`, `proposal.delete`,
 `notification.delete` and `notification.clear_all` require app approval. Unknown
 actions fail closed until their execution policy is explicitly reviewed.
@@ -214,7 +213,7 @@ the change and reservation.
 Meal drafts validate the same catalog authorization and ingredient rules as
 saving. Every draft item must reference a visible catalog food/version pair. For
 a manual food, first execute `food.create`, then use its returned food/version
-IDs in `meal.draft_create` or `meal.draft_update`. Supply `origin`, `producer` and any `product_code` as food identity fields. Manual creation requires explicit `visibility`. Confirm public sharing with the contributor. Only a homemade food can be private. Updating a private food cannot publish it. Draft creation saves the diary directly without calling AI.
+IDs in `meal.draft_create` or `meal.draft_update`. Supply `origin`, `producer` and any `product_code` as food identity fields. Manual creation requires explicit `visibility`. Confirm public sharing with the contributor. Only a homemade food can be private. Updating a private food cannot publish it. Draft creation saves the diary directly without calling AI. Set `category` to `snack` on a meal or draft. Additional snack creates append to the existing entry for that owner and date. The response identifies the combined entry. An entry supports 50 foods within the existing request budget. Read all pages before replacing the list. For `meal.draft_update`, send the complete list and the exact `updated_at` value as `expected_updated_at`. After a conflict, re-read the entry before editing. When adding a snack via a draft, omit `expected_snacks_updated_at` to append new notes, or supply the destination timestamp and a complete reviewed note to replace it. Combined snack notes cannot exceed 2,000 characters. New entries default to `meal`. Use `meal.update` to move an existing entry between categories or `proposal.update` to set the category before accepting an estimate. Meal reads return `category`.
 Invalid drafts fail before a request receipt or business change is stored.
 
 Pages contain at most 20 records. Nutrition totals cover at most 31 days, 500 meals

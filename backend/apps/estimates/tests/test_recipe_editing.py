@@ -111,6 +111,7 @@ class RecipeEditingTests(TestCase):
         resaved = self.client.put(
             f"/api/meal-entries/{meal.pk}/draft/",
             {
+                "expected_updated_at": response.data["updated_at"],
                 "entry_date": "2026-11-11",
                 "title": meal.title,
                 "notes": "",

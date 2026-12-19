@@ -71,6 +71,58 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
         self.assertEqual(MealProposalRevision.objects.count(), 1)
         self.assertFalse(MealEntry.objects.exists())
 
+    def test_accept_snack_uses_reviewed_note_and_checks_for_changes_before_linking(
+        self,
+    ):
+        public_food(name="Apple")
+        timestamp = None
+        for index in range(2):
+            created = self.client.post(
+                "/api/meal-proposals/",
+                {"entry_date": "2026-08-16", "original_description": "Apple"},
+                format="json",
+            )
+            detail = f"/api/meal-proposals/{created.data['id']}/"
+            note = "x" * 2000 if index == 0 else "After lunch"
+            self.client.patch(
+                detail, {"category": "snack", "notes": note}, format="json"
+            )
+            url = f"{detail}accept/"
+            if index:
+                rejected = self.client.post(
+                    url, {"expected_snacks_updated_at": None}, format="json"
+                )
+                self.assertEqual(rejected.status_code, 409)
+                self.assertEqual(MealEntry.objects.get().meal_items.count(), 1)
+            accepted = self.client.post(
+                url, {"expected_snacks_updated_at": timestamp}, format="json"
+            )
+            self.assertEqual(accepted.status_code, 201, accepted.data)
+            self.assertEqual(accepted.data["notes"], note)
+            timestamp = accepted.data["updated_at"]
+        self.assertEqual(MealEntry.objects.get().meal_items.count(), 2)
+
+    def test_two_accepted_snack_estimates_share_one_entry_and_keep_both_histories(self):
+        public_food(name="Apple")
+        for _ in range(2):
+            created = self.client.post(
+                "/api/meal-proposals/",
+                {"entry_date": "2026-08-16", "original_description": "Apple"},
+                format="json",
+            )
+            detail = f"/api/meal-proposals/{created.data['id']}/"
+            reviewed = self.client.patch(detail, {"category": "snack"}, format="json")
+            self.assertEqual(reviewed.status_code, 200, reviewed.data)
+            accepted = self.client.post(f"{detail}accept/")
+            self.assertEqual(accepted.status_code, 201, accepted.data)
+        entry = MealEntry.objects.get(owner=self.user)
+        self.assertEqual(entry.meal_items.count(), 2)
+        self.assertEqual(entry.accepted_proposals.count(), 2)
+        self.assertIsNone(accepted.data["estimate_source"])
+        self.assertIsNone(accepted.data["confidence_score"])
+        self.assertEqual(self.client.post(f"{detail}accept/").status_code, 400)
+        self.assertEqual(entry.meal_items.count(), 2)
+
     def test_catalog_proposal_keys_include_the_full_ingredient_path(self):
         leaf = public_food(name="Shared garnish")
         reused = public_food(
@@ -147,7 +199,14 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
             created.data["original_description"], "A restaurant burger without cheese"
         )
         self.assertNotIn("description", created.data)
+        self.assertEqual(created.data["category"], "meal")
         proposal_id = created.data["id"]
+        rejected = self.client.patch(
+            f"/api/meal-proposals/{proposal_id}/",
+            {"category": "dessert"},
+            format="json",
+        )
+        self.assertEqual(rejected.status_code, 400)
         item = created.data["meal_items"][0]
         shared_parent = FoodItem.objects.get(pk=item["food_item_id"])
         shared_child = FoodItem.objects.get(pk=item["ingredients"][0]["food_item_id"])
@@ -166,6 +225,7 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
             f"/api/meal-proposals/{proposal_id}/",
             {
                 "title": "Cheese-free burger",
+                "category": "snack",
                 "notes": "Extra crispy, please.",
                 "entry_date": "2026-08-17",
                 "meal_items": [item],
@@ -175,6 +235,10 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
         self.assertEqual(updated.status_code, 200)
         self.assertEqual(str(updated.data["entry_date"]), "2026-08-17")
         self.assertEqual(updated.data["title"], "Cheese-free burger")
+        self.assertEqual(
+            [revision["category"] for revision in updated.data["revisions"]],
+            ["meal", "snack"],
+        )
         self.assertEqual(
             [revision["title"] for revision in updated.data["revisions"]],
             [created.data["title"], "Cheese-free burger"],
@@ -207,6 +271,8 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
         self.assertEqual(meal.owner, self.user)
         self.assertEqual(str(meal.entry_date), "2026-08-17")
         self.assertEqual(meal.title, "Cheese-free burger")
+        self.assertEqual(accepted.data["category"], "snack")
+        self.assertEqual(proposal.current_revision.category, "snack")
         self.assertEqual(accepted.data["title"], meal.title)
         self.assertEqual(proposal.title, meal.title)
         self.assertEqual(

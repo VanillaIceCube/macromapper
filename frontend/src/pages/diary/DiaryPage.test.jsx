@@ -224,6 +224,7 @@ const estimatedProposal = {
 
 const meal = {
   id: 11,
+  updated_at: '2026-08-16T11:00:00.123456Z',
   entry_date: '2026-08-16',
   title: 'Breakfast',
   notes: 'Early meal',
@@ -315,6 +316,7 @@ describe('DiaryPage', () => {
     renderWithProviders(<DiaryPage />);
 
     expect(await screen.findByRole('heading', { name: 'Breakfast' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Snacks' })).not.toBeInTheDocument();
     const dailySummary = screen.getByRole('region', { name: 'Daily Summary' });
     const energy = within(dailySummary).getByRole('img', { name: /^Macro Balance:/ });
     expect(energy).toHaveAccessibleDescription('95 kcal');
@@ -345,6 +347,100 @@ describe('DiaryPage', () => {
     expect(nutritionColumns).toHaveStyle({ alignItems: 'start' });
     expect(foodList).toBeVisible();
     expect(macroBalance).toBeVisible();
+  });
+
+  test('groups all snacks below consecutively numbered meals and sums their nutrition once', async () => {
+    const user = userEvent.setup();
+    const snack = {
+      ...meal,
+      id: 12,
+      title: 'Throughout the day',
+      category: 'snack',
+      meal_items: [
+        { ...meal.meal_items[0], id: 23 },
+        { ...meal.meal_items[0], id: 24, name: 'Pear', food_item_id: 8, food_version_id: 10 },
+      ],
+    };
+    fetchDailyDiary.mockResolvedValue({
+      meal_entries: [snack, meal, { ...meal, id: 13, title: 'Dinner', category: 'meal' }],
+      totals: [{ key: 'calories', amount: 380 }],
+    });
+    renderWithProviders(<DiaryPage />);
+
+    const snacks = within(await screen.findByRole('region', { name: 'Snacks' }));
+    const log = within(screen.getByLabelText('meal log'));
+    expect(log.getAllByRole('heading', { level: 3 }).map((heading) => heading.textContent)).toEqual(
+      ['Breakfast', 'Dinner', 'Throughout the day'],
+    );
+    expect(log.getByText('Meal 01')).toBeVisible();
+    expect(log.getByText('Meal 02')).toBeVisible();
+    expect(log.queryByText('Meal 03')).not.toBeInTheDocument();
+    expect(snacks.getByText('Snacks', { exact: true })).toBeVisible();
+    expect(
+      snacks.getByRole('img', { name: /^Throughout the day Macro Balance/ }),
+    ).toHaveAccessibleDescription('190 kcal');
+    const snackFoods = within(
+      snacks.getByRole('list', { name: 'Throughout the day food breakdown' }),
+    );
+    expect(snackFoods.getAllByRole('listitem')).toHaveLength(2);
+    const chart = within(screen.getByRole('table', { name: 'Meal calorie chart' }));
+    expect(chart.getByRole('row', { name: /^Snacks / })).toHaveTextContent('190 kcal');
+    expect(chart.queryByText('Throughout the day')).not.toBeInTheDocument();
+    const day = within(screen.getByRole('region', { name: 'Daily Summary' }));
+    expect(day.getByRole('img', { name: /^Macro Balance/ })).toHaveAccessibleDescription(
+      '380 kcal',
+    );
+
+    await user.click(
+      snacks.getByRole('button', { name: 'Expand all meal items for Throughout the day' }),
+    );
+    expect(
+      snacks.getByRole('button', { name: 'Collapse all meal items for Throughout the day' }),
+    ).toHaveAttribute('aria-expanded', 'true');
+    await user.click(snacks.getByRole('button', { name: 'More actions for Throughout the day' }));
+    const actions = within(
+      await screen.findByRole('menu', { name: 'Actions for Throughout the day' }),
+    );
+    expect(actions.getByRole('menuitem', { name: 'Edit snacks' })).toBeVisible();
+    expect(actions.getByRole('menuitem', { name: 'Delete snacks' })).toBeVisible();
+    expect(actions.getAllByRole('menuitem')).toHaveLength(2);
+    await user.click(actions.getByRole('menuitem', { name: 'Edit snacks' }));
+    const editor = within(await screen.findByRole('dialog', { name: 'Edit snacks' }));
+    expect(editor.getByLabelText('Calories for Apple')).toBeVisible();
+    expect(editor.getByLabelText('Calories for Pear')).toBeVisible();
+  });
+
+  test('moves an existing snack to meals and hides the snacks section after the last snack moves', async () => {
+    const user = userEvent.setup();
+    const snack = { ...meal, title: 'Afternoon apple', category: 'snack' };
+    const moved = { ...snack, category: 'meal' };
+    fetchDailyDiary
+      .mockResolvedValueOnce({ meal_entries: [snack], totals: [] })
+      .mockResolvedValue({ meal_entries: [moved], totals: [] });
+    updateMealFromDraft.mockResolvedValue(moved);
+    renderWithProviders(<DiaryPage />);
+
+    await screen.findByRole('region', { name: 'Snacks' });
+    expect(screen.queryByText('Meal 01')).not.toBeInTheDocument();
+    expect(screen.queryByText('Nothing logged yet')).not.toBeInTheDocument();
+    await chooseMealAction(user, snack.title, 'Edit snacks');
+    const editor = within(await screen.findByRole('dialog', { name: 'Edit snacks' }));
+    const entryType = editor.getByRole('combobox', { name: 'Entry type' });
+    expect(entryType).toHaveValue('snack');
+    await user.selectOptions(entryType, 'meal');
+    await user.click(editor.getByRole('button', { name: 'Save changes' }));
+
+    expect(await screen.findByRole('heading', { name: snack.title })).toBeVisible();
+    expect(screen.queryByRole('region', { name: 'Snacks' })).not.toBeInTheDocument();
+    expect(screen.getByText('Meal 01')).toBeVisible();
+    expect(updateMealFromDraft).toHaveBeenCalledWith(
+      snack.id,
+      expect.objectContaining({
+        category: 'meal',
+        title: snack.title,
+        entry_date: snack.entry_date,
+      }),
+    );
   });
 
   test('includes saved meals with zero or unrecorded calories in the daily comparison', async () => {
@@ -543,6 +639,78 @@ describe('DiaryPage', () => {
       screen.getByText('A single apple AI follow-ups: - I only ate half the apple'),
     ).toBeVisible();
     expect(screen.queryByText(/Estimated from:/i)).not.toBeInTheDocument();
+  });
+
+  test('reviews a single daily snack note before adding foods and retains edits across category changes', async () => {
+    const user = userEvent.setup();
+    const snack = { ...meal, title: 'Day snacks', category: 'snack', notes: 'After lunch' };
+    fetchDailyDiary.mockImplementation(async (date) => ({
+      entry_date: date,
+      meal_entries: [{ ...snack, entry_date: date }],
+      totals: [],
+    }));
+    createMealFromDraft.mockResolvedValue(snack);
+    renderWithProviders(<DiaryPage />);
+    await screen.findByRole('region', { name: 'Snacks' });
+    await user.click(screen.getByRole('button', { name: 'Chart your Course Manually' }));
+    const editor = within(await screen.findByRole('dialog', { name: /Map Your Meal/ }));
+    await user.type(editor.getByRole('textbox', { name: 'Search catalog' }), 'Apple');
+    await user.click(editor.getByRole('button', { name: 'search foods' }));
+    await user.click(await editor.findByRole('button', { name: /^Add .+ to meal$/ }));
+    const category = editor.getByRole('combobox', { name: 'Entry type' });
+    await user.selectOptions(category, 'snack');
+    await user.click(editor.getByRole('button', { name: 'Date & notes' }));
+    const notes = await editor.findByRole('textbox', { name: /Notes/ });
+    expect(notes).toHaveValue('After lunch');
+    fireEvent.change(notes, { target: { value: 'x'.repeat(2001) } });
+    await user.click(editor.getByRole('button', { name: 'Save snack' }));
+    expect(editor.getByText('2,001 / 2,000')).toBeVisible();
+    expect(createMealFromDraft).not.toHaveBeenCalled();
+    fireEvent.change(notes, { target: { value: 'Lunch and tea' } });
+    await user.selectOptions(category, 'meal');
+    expect(notes).toHaveValue('');
+    await user.selectOptions(category, 'snack');
+    expect(notes).toHaveValue('Lunch and tea');
+    await user.click(editor.getByRole('button', { name: 'Save snack' }));
+    expect(createMealFromDraft).toHaveBeenCalledWith(
+      expect.objectContaining({
+        notes: 'Lunch and tea',
+        expected_snacks_updated_at: snack.updated_at,
+        category: 'snack',
+      }),
+    );
+  });
+
+  test('keeps the old draft open and refreshes the diary after another client adds a snack', async () => {
+    const user = userEvent.setup();
+    const snack = { ...meal, title: 'Day snacks', category: 'snack' };
+    fetchDailyDiary
+      .mockImplementationOnce(async (date) => ({
+        meal_entries: [{ ...snack, entry_date: date }],
+        totals: [],
+      }))
+      .mockResolvedValue({
+        meal_entries: [{ ...snack, notes: 'New note', updated_at: '2026-08-16T12:00:00Z' }],
+        totals: [],
+      });
+    updateMealFromDraft.mockRejectedValueOnce(
+      Object.assign(new Error('Review the latest foods.'), { status: 409 }),
+    );
+    renderWithProviders(<DiaryPage />);
+    await screen.findByRole('region', { name: 'Snacks' });
+    await chooseMealAction(user, snack.title, 'Edit snacks');
+    const editor = within(await screen.findByRole('dialog', { name: 'Edit snacks' }));
+    await user.click(editor.getByRole('button', { name: 'Date & notes' }));
+    const notes = await editor.findByRole('textbox', { name: /Notes/ });
+    await user.type(notes, ' edited');
+    await user.click(editor.getByRole('button', { name: 'Save changes' }));
+    expect(await editor.findByText('Review the latest foods.')).toBeVisible();
+    expect(notes).toHaveValue('Early meal edited');
+    expect(fetchDailyDiary).toHaveBeenCalledTimes(2);
+    expect(updateMealFromDraft).toHaveBeenCalledWith(
+      snack.id,
+      expect.objectContaining({ expected_updated_at: snack.updated_at }),
+    );
   });
 
   test('creates a meal from a searched catalog food', async () => {
@@ -1319,13 +1487,17 @@ describe('DiaryPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'search foods' }));
     await user.click(await within(dialog).findByRole('button', { name: /^Add .+ to meal$/ }));
     expect(within(dialog).getByLabelText('Calories for Apple')).toBeVisible();
-    await user.click(within(dialog).getByRole('button', { name: 'Save meal' }));
+    const entryType = within(dialog).getByRole('combobox', { name: 'Entry type' });
+    expect(entryType).toHaveValue('meal');
+    await user.selectOptions(entryType, 'snack');
+    await user.click(within(dialog).getByRole('button', { name: 'Save snack' }));
 
     await waitFor(() => {
       expect(updateMealProposal).toHaveBeenCalledWith(
         90,
         expect.objectContaining({
           title: 'Estimated lunch',
+          category: 'snack',
           meal_items: expect.arrayContaining([
             expect.objectContaining({ food_item_id: 7, food_version_id: 9 }),
             expect.objectContaining({ food_item_id: 8, food_version_id: 10 }),
@@ -1333,7 +1505,7 @@ describe('DiaryPage', () => {
         }),
       );
     });
-    expect(acceptMealProposal).toHaveBeenCalledWith(90);
+    expect(acceptMealProposal).toHaveBeenCalledWith(90, { expected_snacks_updated_at: null });
     expect(createMealFromDraft).not.toHaveBeenCalled();
   });
 

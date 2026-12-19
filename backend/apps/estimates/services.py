@@ -37,13 +37,14 @@ from apps.foods.portions import (
     portion_options_for_version,
 )
 from apps.foods.services import build_ingredient_map
-from apps.meals.models import MealEntry
+from apps.meals.models import MAX_MEAL_ITEMS, MealCategory, MealEntry
 from apps.meals.services import (
+    UNREVIEWED_SNACK_NOTES,
+    StaleMealDraft,
     _effective_nutrients,
-    default_meal_title,
     diary_items,
-    replace_meal_items,
     require_meal_owner,
+    save_meal_entry,
 )
 
 from .models import MealProposal, MealProposalRevision
@@ -697,7 +698,7 @@ def _validated_search_intents(result):
     if not isinstance(result, dict) or not isinstance(result.get("meal_items"), list):
         return []
     intents = []
-    for item in result["meal_items"][:20]:
+    for item in result["meal_items"][:MAX_MEAL_ITEMS]:
         if not isinstance(item, dict):
             return []
         raw_text = str(item.get("raw_text", "")).strip()
@@ -857,7 +858,7 @@ def _resolve_catalog_clause(*, description, user, foods):
             continue
         selected.append(candidate)
         claimed_name_indexes.update(candidate["name_indexes"])
-        if len(selected) == 20:
+        if len(selected) == MAX_MEAL_ITEMS:
             break
 
     used_quantity_indexes = set()
@@ -999,7 +1000,14 @@ def _items_by_key(items):
 
 @transaction.atomic
 def start_proposal(
-    *, title, entry_date, meal_items, notes="", created_by=None, **metadata
+    *,
+    title,
+    entry_date,
+    meal_items,
+    category=MealCategory.MEAL,
+    notes="",
+    created_by=None,
+    **metadata,
 ):
     proposal = MealProposal.objects.create(**metadata)
     create_proposal_revision(
@@ -1008,6 +1016,7 @@ def start_proposal(
         created_by=created_by,
         title=title,
         entry_date=entry_date,
+        category=category,
         notes=notes,
         meal_items=meal_items,
     )
@@ -1021,6 +1030,7 @@ def create_proposal_revision(
     created_by,
     title=None,
     entry_date=None,
+    category=None,
     notes=None,
     meal_items=None,
     change_request="",
@@ -1034,6 +1044,7 @@ def create_proposal_revision(
         revision_type=revision_type,
         title=proposal.title if title is None else title,
         entry_date=proposal.entry_date if entry_date is None else entry_date,
+        category=proposal.category if category is None else category,
         notes=proposal.notes if notes is None else notes,
         meal_items=deepcopy(proposal.meal_items if meal_items is None else meal_items),
         change_request=change_request,
@@ -1377,7 +1388,7 @@ def _public_estimate_items(estimate):
     if (
         not isinstance(estimate.get("meal_items"), list)
         or not estimate["meal_items"]
-        or len(estimate["meal_items"]) > 20
+        or len(estimate["meal_items"]) > MAX_MEAL_ITEMS
     ):
         raise _catalog_publication_error()
     normalized = normalize_items(
@@ -1593,7 +1604,7 @@ def index_tree(items):
     def visit(nodes, depth):
         if not nodes:
             return
-        if depth > 4 or len(nodes) > (20 if depth == 0 else 30):
+        if depth > 4 or len(nodes) > (MAX_MEAL_ITEMS if depth == 0 else 30):
             raise ValidationError("Meal hierarchy exceeds its depth or item limit.")
         for node in nodes:
             key = node["key"]
@@ -1816,7 +1827,15 @@ def _follow_up_search_intent(item):
 
 @transaction.atomic
 def apply_proposal_follow_up(
-    *, proposal, owner, change_request, meal_items, result, entry_date=None, notes=None
+    *,
+    proposal,
+    owner,
+    change_request,
+    meal_items,
+    result,
+    entry_date=None,
+    category=None,
+    notes=None,
 ):
     proposal = MealProposal.objects.select_for_update().get(pk=proposal.pk, owner=owner)
     if proposal.status != MealProposal.Status.DRAFT:
@@ -1908,8 +1927,8 @@ def apply_proposal_follow_up(
         pending_additions.append((is_catalog_item, added_item))
         items_by_identity[identity] = added_item
 
-    if len(retained_items) + len(pending_additions) > 20:
-        raise ValidationError("A proposal may contain at most 20 foods.")
+    if len(retained_items) + len(pending_additions) > MAX_MEAL_ITEMS:
+        raise ValidationError(f"A proposal may contain at most {MAX_MEAL_ITEMS} foods.")
     if not retained_items and not pending_additions:
         raise ValidationError("Keep at least one food in the proposal.")
 
@@ -1937,14 +1956,17 @@ def apply_proposal_follow_up(
         and not added_items
         and not merged_addition
     ):
-        if (entry_date is not None and proposal.entry_date != entry_date) or (
-            notes is not None and proposal.notes != notes
+        if (
+            (entry_date is not None and proposal.entry_date != entry_date)
+            or (category is not None and proposal.category != category)
+            or (notes is not None and proposal.notes != notes)
         ):
             create_proposal_revision(
                 proposal=proposal,
                 revision_type=MealProposalRevision.RevisionType.USER_REVIEWED,
                 created_by=owner,
                 entry_date=entry_date,
+                category=category,
                 notes=notes,
             )
         return {
@@ -1994,6 +2016,7 @@ def apply_proposal_follow_up(
         created_by=owner,
         title=_brief_generated_meal_title(result.get("title") or proposal.title),
         entry_date=entry_date,
+        category=category,
         notes=notes,
         meal_items=reviewed_items,
         change_request=change_request,
@@ -2307,7 +2330,9 @@ def secure_builder_items(*, owner, items, meal=None):
     return reviewed, catalog_versions_map
 
 
-def prepare_builder_proposal(*, owner, entry_date, title, notes, meal_items, meal=None):
+def prepare_builder_proposal(
+    *, owner, entry_date, title, notes, meal_items, meal=None, category=None
+):
     secured_items, _ = secure_builder_items(
         owner=owner,
         items=meal_items,
@@ -2318,6 +2343,9 @@ def prepare_builder_proposal(*, owner, entry_date, title, notes, meal_items, mea
         owner=owner,
         original_description="",
         entry_date=entry_date,
+        category=category
+        if category is not None
+        else (meal.category if meal else MealCategory.MEAL),
         title=_brief_generated_meal_title(title or default_title or "Meal"),
         notes=notes,
         estimation_method=MealProposal.EstimationMethod.CATALOG,
@@ -2327,7 +2355,9 @@ def prepare_builder_proposal(*, owner, entry_date, title, notes, meal_items, mea
 
 
 @transaction.atomic
-def create_builder_proposal(*, owner, entry_date, title, notes, meal_items, meal=None):
+def create_builder_proposal(
+    *, owner, entry_date, title, notes, meal_items, meal=None, category=None
+):
     return start_proposal(
         created_by=owner,
         **prepare_builder_proposal(
@@ -2337,6 +2367,7 @@ def create_builder_proposal(*, owner, entry_date, title, notes, meal_items, meal
             notes=notes,
             meal_items=meal_items,
             meal=meal,
+            category=category,
         ),
     )
 
@@ -2603,35 +2634,50 @@ def save_draft(actor, data, meal=None):
 
 
 @transaction.atomic
-def save_meal_draft(*, owner, meal, entry_date, title, notes, meal_items):
+def save_meal_draft(
+    *,
+    owner,
+    meal,
+    entry_date,
+    title,
+    notes,
+    meal_items,
+    category=None,
+    expected_updated_at=None,
+    expected_snacks_updated_at=UNREVIEWED_SNACK_NOTES,
+):
     if meal is not None:
-        meal = MealEntry.objects.select_for_update().get(pk=meal.pk, owner=owner)
+        expected = expected_updated_at or meal.updated_at
+        meal = (
+            MealEntry.objects.select_for_update()
+            .filter(pk=meal.pk, owner=owner)
+            .first()
+        )
+        if meal is None or meal.updated_at != expected:
+            raise StaleMealDraft()
     secured_items, catalog_versions_map = secure_builder_items(
         owner=owner, items=meal_items, meal=meal
     )
     item_inputs = _reviewed_meal_items(secured_items, catalog_versions_map)
 
-    if meal is None:
-        meal = MealEntry.objects.create(
-            owner=owner,
-            entry_date=entry_date,
-            title=title,
-            notes=notes,
-        )
-        if not meal.title:
-            meal.title = default_meal_title(meal)
-            meal.save(update_fields=["title"])
-    else:
-        meal.entry_date = entry_date
-        meal.title = title
-        meal.notes = notes
-        meal.save(update_fields=["entry_date", "title", "notes", "updated_at"])
-    replace_meal_items(meal_entry=meal, item_inputs=item_inputs)
-    return meal
+    if category is None:
+        category = meal.category if meal else MealCategory.MEAL
+    return save_meal_entry(
+        owner=owner,
+        meal=meal,
+        entry_date=entry_date,
+        category=category,
+        title=title,
+        notes=notes,
+        item_inputs=item_inputs,
+        expected_snacks_updated_at=expected_snacks_updated_at,
+    )
 
 
 @transaction.atomic
-def accept_reviewed_proposal(actor, proposal):
+def accept_reviewed_proposal(
+    actor, proposal, *, expected_snacks_updated_at=UNREVIEWED_SNACK_NOTES
+):
     proposal = _locked_proposal(actor, proposal)
     if proposal.status != MealProposal.Status.DRAFT:
         raise ValidationError("This proposal has already been accepted.")
@@ -2669,14 +2715,18 @@ def accept_reviewed_proposal(actor, proposal):
         section for section in (proposal.notes.strip(), saved_context) if section
     )
 
-    meal = MealEntry.objects.create(
+    meal = save_meal_entry(
         owner=proposal.owner,
+        meal=None,
         entry_date=proposal.entry_date,
+        category=proposal.category,
         title=proposal.title,
-        notes=notes,
+        notes=proposal.notes.strip()
+        if expected_snacks_updated_at is not UNREVIEWED_SNACK_NOTES
+        else notes,
+        expected_snacks_updated_at=expected_snacks_updated_at,
+        item_inputs=_reviewed_meal_items(items, catalog_versions_map),
     )
-    item_inputs = _reviewed_meal_items(items, catalog_versions_map)
-    replace_meal_items(meal_entry=meal, item_inputs=item_inputs)
     proposal.meal_entry = meal
     proposal.accepted_at = timezone.now()
     create_proposal_revision(
@@ -2758,6 +2808,7 @@ def update_proposal(actor, proposal, data):
         created_by=actor,
         title=data.get("title"),
         entry_date=data.get("entry_date"),
+        category=data.get("category"),
         notes=data.get("notes"),
         meal_items=data.get("meal_items"),
     )
@@ -2780,6 +2831,7 @@ def apply_follow_up(actor, proposal, data, result):
         change_request=data["change_request"],
         notes=data.get("notes", proposal.notes),
         entry_date=data.get("entry_date", proposal.entry_date),
+        category=data.get("category"),
         meal_items=data["meal_items"],
         result=result,
     )
@@ -2810,6 +2862,7 @@ def build_adjustment_proposal(actor, data, meal=None):
         notes=data.get("notes", ""),
         meal_items=data["meal_items"],
         meal=meal,
+        category=data.get("category"),
     )
 
 

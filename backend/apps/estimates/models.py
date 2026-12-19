@@ -6,6 +6,8 @@ from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
 from django.utils import timezone
 
+from apps.meals.models import MealCategory
+
 
 class AIBudget(models.Model):
     """A null user is the shared pool. An individual limit replaces it."""
@@ -157,12 +159,12 @@ class MealProposal(models.Model):
         validators=[MinValueValidator(Decimal("0")), MaxValueValidator(Decimal("1"))],
     )
 
-    meal_entry = models.OneToOneField(
+    meal_entry = models.ForeignKey(
         "meals.MealEntry",
         on_delete=models.SET_NULL,
         null=True,
         blank=True,
-        related_name="accepted_proposal",
+        related_name="accepted_proposals",
     )
 
     created_at = models.DateTimeField(auto_now_add=True)
@@ -203,6 +205,10 @@ class MealProposal(models.Model):
         return self.current_revision.entry_date
 
     @property
+    def category(self):
+        return self.current_revision.category
+
+    @property
     def notes(self):
         return self.current_revision.notes
 
@@ -240,6 +246,9 @@ class MealProposalRevision(models.Model):
 
     # Revisions saved before date tracking may have no known meal date.
     entry_date = models.DateField(null=True)
+    category = models.CharField(
+        max_length=5, choices=MealCategory, default=MealCategory.MEAL
+    )
     title = models.CharField(max_length=120)
     notes = models.TextField(max_length=2000, blank=True)
     meal_items = models.JSONField(default=list, blank=True)
@@ -259,6 +268,10 @@ class MealProposalRevision(models.Model):
     class Meta:
         ordering = ["revision_number", "id"]
         constraints = [
+            models.CheckConstraint(
+                condition=models.Q(category__in=MealCategory.values),
+                name="meal_proposal_revision_category_valid",
+            ),
             models.UniqueConstraint(
                 fields=["proposal", "revision_number"],
                 name="unique_meal_proposal_revision_number",

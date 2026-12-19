@@ -10,6 +10,7 @@ from apps.meals.serializers import MealEntrySerializer
 from .provider import EstimationProviderError, get_estimation_provider
 from .serializers import (
     MapYourMealAdjustmentSerializer,
+    MealProposalAcceptanceSerializer,
     MealProposalFollowUpSerializer,
     MealProposalOutcomeSerializer,
     MealProposalSerializer,
@@ -69,12 +70,12 @@ class MealProposalViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["post"])
     def accept(self, request, pk=None):
         proposal = self.get_object()
-        if request.data:
-            raise ValidationError(
-                "Acceptance takes no fields. Save edits before accepting."
-            )
+        serializer = MealProposalAcceptanceSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
         try:
-            meal = accept_reviewed_proposal(request.user, proposal)
+            meal = accept_reviewed_proposal(
+                request.user, proposal, **serializer.validated_data
+            )
         except DjangoValidationError as error:
             raise ValidationError(error.messages) from error
         return Response(

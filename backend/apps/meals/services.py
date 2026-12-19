@@ -3,6 +3,7 @@
 from collections import defaultdict
 from decimal import Decimal
 
+from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.db.models import Prefetch
 from django.utils.dateparse import parse_date
@@ -15,22 +16,31 @@ from apps.foods.portions import portion_options_for_version
 from apps.foods.services import build_ingredient_map
 
 from .ingredients import ingredient_nutrients, serving_nutrients
-from .models import MealEntry, MealIngredient, MealItem
+from .models import (
+    MAX_MEAL_ITEMS,
+    MAX_MEAL_NOTES,
+    MealCategory,
+    MealEntry,
+    MealIngredient,
+    MealItem,
+)
 
 
 def default_meal_title(meal):
     """Choose a title after inserting the meal inside its save transaction."""
     # The insert acquires SQLite's write lock before we read existing titles.
     existing_titles = list(
-        MealEntry.objects.filter(owner_id=meal.owner_id, entry_date=meal.entry_date)
+        MealEntry.objects.filter(
+            owner_id=meal.owner_id, entry_date=meal.entry_date, category=meal.category
+        )
         .exclude(pk=meal.pk)
         .values_list("title", flat=True)
     )
-    meal_number = len(existing_titles)
+    entry_number = len(existing_titles)
     titles_in_use = set(existing_titles)
-    while f"Meal-{meal_number:02d}" in titles_in_use:
-        meal_number += 1
-    return f"Meal-{meal_number:02d}"
+    while f"Meal-{entry_number:02d}" in titles_in_use:
+        entry_number += 1
+    return f"Meal-{entry_number:02d}"
 
 
 def _effective_nutrients(
@@ -140,7 +150,7 @@ def _prepare_ingredients(
 
 
 @transaction.atomic
-def replace_meal_items(*, meal_entry, item_inputs):
+def replace_meal_items(*, meal_entry, item_inputs, append=False):
     requested_version_ids = [
         item["food_version_id"] for item in item_inputs if "food_version_id" in item
     ]
@@ -173,7 +183,10 @@ def replace_meal_items(*, meal_entry, item_inputs):
             for row in meal_entry.meal_items.select_related("food_version_evidence")
             if (row.position, row.food_version_id) in retained
         }
-    meal_entry.meal_items.exclude(pk__in=[row.pk for row in previous.values()]).delete()
+    if not append:
+        meal_entry.meal_items.exclude(
+            pk__in=[row.pk for row in previous.values()]
+        ).delete()
     ingredient_map = build_ingredient_map(
         [
             version.pk
@@ -279,7 +292,8 @@ def meals_for(actor, query=None):
                 queryset=diary_items(),
             )
         )
-        .select_related("owner", "accepted_proposal")
+        .select_related("owner")
+        .prefetch_related("accepted_proposals")
     )
     if unsupported := query.keys() - {"entry_date", "format"}:
         raise APIValidationError({key: "Unsupported filter." for key in unsupported})
@@ -302,16 +316,141 @@ def require_meal_owner(actor, meal):
         raise PermissionDenied("Meal unavailable.")
 
 
+# A missing field means append. A reviewed empty day is explicitly null.
+UNREVIEWED_SNACK_NOTES = object()
+
+
+class StaleMealDraft(APIValidationError):
+    status_code = 409
+
+    def __init__(self):
+        super().__init__(
+            {
+                "detail": "This entry changed while you were editing. Close this draft and reopen it to review the latest foods and notes."
+            }
+        )
+
+
+def _validate_meal_size(count):
+    if count > MAX_MEAL_ITEMS:
+        raise APIValidationError(
+            {"meal_items": f"A meal may contain at most {MAX_MEAL_ITEMS} foods."}
+        )
+
+
+def _validate_snack_notes(notes):
+    if len(notes) > MAX_MEAL_NOTES:
+        raise APIValidationError(
+            {
+                "notes": f"Shorten the day's snack notes to {MAX_MEAL_NOTES:,} characters."
+            }
+        )
+
+
+def _append_snacks(target, source, item_inputs, notes):
+    """Append a new log or move an entire entry without rebuilding saved portions."""
+    if source is not None and item_inputs is not None:
+        replace_meal_items(meal_entry=source, item_inputs=item_inputs)
+
+    existing = list(target.meal_items.order_by("position"))
+    count = len(item_inputs) if item_inputs is not None else source.meal_items.count()
+    _validate_meal_size(len(existing) + count)
+    # Direct API entries may have sparse positions. Compact them before appending.
+    for position, item in enumerate(existing):
+        if item.position != position:
+            item.position = position
+            item.save(update_fields=["position"])
+    offset = len(existing)
+    if source is None:
+        ordered = sorted(item_inputs, key=lambda item: item["position"])
+        additions = [dict(item, position=offset + i) for i, item in enumerate(ordered)]
+        replace_meal_items(meal_entry=target, item_inputs=additions, append=True)
+    else:
+        for position, item in enumerate(source.meal_items.all(), start=offset):
+            item.meal_entry = target
+            item.position = position
+            item.save(update_fields=["meal_entry", "position"])
+        source.accepted_proposals.update(meal_entry=target)
+        source.delete()
+
+    target.notes = notes
+    target.save(update_fields=["notes", "updated_at"])
+    return target
+
+
 @transaction.atomic
-def create_meal(actor, data):
-    data = validate_meal_data(actor, dict(data), partial=False)
-    item_inputs = data.pop("meal_items")
-    meal = MealEntry.objects.create(owner=actor, **data)
+def save_meal_entry(
+    *,
+    owner,
+    meal,
+    entry_date,
+    category,
+    title,
+    notes,
+    item_inputs,
+    expected_snacks_updated_at=UNREVIEWED_SNACK_NOTES,
+):
+    """Save validated portions from a direct write, reviewed draft or accepted estimate."""
+    if (
+        expected_snacks_updated_at is not UNREVIEWED_SNACK_NOTES
+        and category != MealCategory.SNACK
+    ):
+        raise APIValidationError(
+            {
+                "expected_snacks_updated_at": "Only supply a Snacks timestamp when adding to Snacks."
+            }
+        )
+    if item_inputs is not None:
+        _validate_meal_size(len(item_inputs))
+    if category == MealCategory.SNACK:
+        # Serialize writes even when this day does not have a Snacks row yet.
+        get_user_model().objects.select_for_update().only("pk").get(pk=owner.pk)
+        target = (
+            MealEntry.objects.select_for_update()
+            .filter(owner=owner, entry_date=entry_date, category=MealCategory.SNACK)
+            .first()
+        )
+        if expected_snacks_updated_at is not UNREVIEWED_SNACK_NOTES:
+            current = target.updated_at if target is not None else None
+            if current != expected_snacks_updated_at or (
+                target is not None and target == meal
+            ):
+                raise StaleMealDraft()
+        elif target is not None and target != meal:
+            # Clients adding only new foods and notes have not reviewed the existing note.
+            notes = "\n\n".join(part for part in (target.notes, notes) if part)
+        _validate_snack_notes(notes)
+        if target is not None and target != meal:
+            return _append_snacks(target, meal, item_inputs, notes)
+        title = title or "Snacks"
+
+    if meal is None:
+        meal = MealEntry(owner=owner)
+    meal.entry_date = entry_date
+    meal.category = category
+    meal.title = title
+    meal.notes = notes
+    meal.save()
     if not meal.title:
         meal.title = default_meal_title(meal)
         meal.save(update_fields=["title"])
-    replace_meal_items(meal_entry=meal, item_inputs=item_inputs)
+    if item_inputs is not None:
+        replace_meal_items(meal_entry=meal, item_inputs=item_inputs)
     return meal
+
+
+@transaction.atomic
+def create_meal(actor, data):
+    data = validate_meal_data(actor, dict(data), partial=False)
+    return save_meal_entry(
+        owner=actor,
+        meal=None,
+        entry_date=data["entry_date"],
+        category=data.get("category", MealCategory.MEAL),
+        title=data["title"],
+        notes=data.get("notes", ""),
+        item_inputs=data["meal_items"],
+    )
 
 
 @transaction.atomic
@@ -319,13 +458,15 @@ def update_meal(actor, meal, data):
     meal = MealEntry.objects.select_for_update().get(pk=meal.pk)
     require_meal_owner(actor, meal)
     data = validate_meal_data(actor, dict(data), meal)
-    item_inputs = data.pop("meal_items", None)
-    for field, value in data.items():
-        setattr(meal, field, value)
-    meal.save()
-    if item_inputs is not None:
-        replace_meal_items(meal_entry=meal, item_inputs=item_inputs)
-    return meal
+    return save_meal_entry(
+        owner=actor,
+        meal=meal,
+        entry_date=data.get("entry_date", meal.entry_date),
+        category=data.get("category", meal.category),
+        title=data["title"],
+        notes=data.get("notes", meal.notes),
+        item_inputs=data.get("meal_items"),
+    )
 
 
 @transaction.atomic

@@ -38,6 +38,7 @@ import NutritionSourceDetails from '../nutrition/NutritionSourceDetails';
 const mealContextText = (notes) => notes.replace(/^Estimated from:\s*/i, '').trim() || notes;
 
 function MealActions({ meal, onEdit, onDelete }) {
+  const label = meal.category === 'snack' ? 'snacks' : 'meal';
   const [anchor, setAnchor] = useState(null);
   const selectedActionRef = useRef(null);
   const menuId = `meal-actions-${meal.id}`;
@@ -96,13 +97,13 @@ function MealActions({ meal, onEdit, onDelete }) {
         }}
       >
         <MenuItem onClick={() => selectAction(onEdit)}>
-          <EditOutlinedIcon fontSize="small" /> Edit meal
+          <EditOutlinedIcon fontSize="small" /> Edit {label}
         </MenuItem>
         <MenuItem
           onClick={() => selectAction(onDelete)}
           sx={{ color: 'var(--atlas-persimmon-dark)' }}
         >
-          <DeleteOutlineIcon fontSize="small" /> Delete meal
+          <DeleteOutlineIcon fontSize="small" /> Delete {label}
         </MenuItem>
       </Menu>
     </>
@@ -149,6 +150,7 @@ export default function DiaryMealCard({
 
   const showDetails = !compact || expanded;
   const detailsId = `meal-details-${meal.id}`;
+  const isSnacks = meal.category === 'snack';
   const foodCount = `${meal.meal_items.length} ${meal.meal_items.length === 1 ? 'food' : 'foods'}`;
   const calorieSummary =
     nutrients.calories == null
@@ -165,7 +167,8 @@ export default function DiaryMealCard({
 
   return (
     <Paper
-      component="article"
+      component={isSnacks ? 'section' : 'article'}
+      aria-label={isSnacks ? 'Snacks' : undefined}
       variant="outlined"
       sx={{
         containerType: 'inline-size',
@@ -184,6 +187,7 @@ export default function DiaryMealCard({
           >
             <Typography
               variant="overline"
+              component={isSnacks && meal.title === 'Snacks' ? 'h3' : 'span'}
               sx={{
                 mb: compact ? 0 : '4px',
                 color: 'var(--atlas-mineral-dark)',
@@ -193,7 +197,7 @@ export default function DiaryMealCard({
                 lineHeight: 1.1,
               }}
             >
-              Meal {String(mealNumber).padStart(2, '0')}
+              {isSnacks ? 'Snacks' : `Meal ${String(mealNumber).padStart(2, '0')}`}
             </Typography>
             <Stack
               direction="row"
@@ -241,26 +245,28 @@ export default function DiaryMealCard({
               )}
             </Stack>
           </Stack>
-          <Typography
-            component="h3"
-            variant="h6"
-            sx={{
-              m: 0,
-              fontWeight: 750,
-              lineHeight: 1.2,
-              overflowWrap: 'anywhere',
-              ...(compact && { mt: '-6px', fontSize: '1.1875rem' }),
-              ...(compact &&
-                !expanded && {
-                  display: '-webkit-box',
-                  WebkitBoxOrient: 'vertical',
-                  WebkitLineClamp: 2,
-                  overflow: 'hidden',
-                }),
-            }}
-          >
-            {meal.title}
-          </Typography>
+          {(!isSnacks || meal.title !== 'Snacks') && (
+            <Typography
+              component="h3"
+              variant="h6"
+              sx={{
+                m: 0,
+                fontWeight: 750,
+                lineHeight: 1.2,
+                overflowWrap: 'anywhere',
+                ...(compact && { mt: '-6px', fontSize: '1.1875rem' }),
+                ...(compact &&
+                  !expanded && {
+                    display: '-webkit-box',
+                    WebkitBoxOrient: 'vertical',
+                    WebkitLineClamp: 2,
+                    overflow: 'hidden',
+                  }),
+              }}
+            >
+              {meal.title}
+            </Typography>
+          )}
           <Stack
             direction="row"
             spacing={0.75}

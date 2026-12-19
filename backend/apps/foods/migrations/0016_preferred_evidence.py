@@ -2,7 +2,11 @@ from django.db import migrations, models
 
 
 class Migration(migrations.Migration):
-    dependencies = [("foods", "0015_nutrition_source_and_recipe")]
+    # Meal ingredient snapshots use the original evidence columns in both directions.
+    dependencies = [
+        ("foods", "0015_nutrition_source_and_recipe"),
+        ("meals", "0010_meal_ingredient"),
+    ]
 
     operations = [
         migrations.RemoveConstraint(

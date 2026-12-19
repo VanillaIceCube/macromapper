@@ -220,8 +220,10 @@ class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
         self.assertEqual(set(paid["fields"]), {"original_description", "entry_date"})
         self.assertTrue(paid["paid"])
         review = operations.operation_schema(self.raw, "proposal.update")["data"]
+        self.assertEqual(review["fields"]["category"]["choices"], ["meal", "snack"])
         self.assertEqual(
-            set(review["fields"]), {"title", "notes", "entry_date", "meal_items"}
+            set(review["fields"]),
+            {"title", "notes", "entry_date", "category", "meal_items"},
         )
 
     def test_meal_item_descriptors_match_food_identity_and_serving_serializer_bounds(
@@ -362,6 +364,7 @@ class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
                 {
                     "entry_date": "2026-10-30",
                     "title": "Renamed",
+                    "expected_updated_at": draft["result"]["data"]["updated_at"],
                     "notes": "",
                     "meal_items": fields["meal_items"],
                 },

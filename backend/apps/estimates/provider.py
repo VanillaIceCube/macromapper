@@ -17,6 +17,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from apps.foods.evidence import VERIFIED_TOTALS, estimate_evidence, source_matches
 from apps.foods.models import FoodVersionEvidence
 from apps.foods.portions import canonical_generic_name, portion_options_for_serving
+from apps.meals.models import MAX_MEAL_ITEMS
 
 from .spending import SpendingLimit, settle, start_request
 
@@ -92,7 +93,7 @@ class MealSearchPlan(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     title: str = Field(min_length=1, max_length=80)
-    meal_items: list[FoodSearchIntent] = Field(min_length=1, max_length=20)
+    meal_items: list[FoodSearchIntent] = Field(min_length=1, max_length=MAX_MEAL_ITEMS)
 
 
 class NaturalServing(BaseModel):
@@ -146,7 +147,7 @@ class EstimatedMeal(BaseModel):
 
     title: str = Field(min_length=1, max_length=80)
     confidence_score: float = Field(ge=0, le=1)
-    meal_items: list[EstimatedFood] = Field(min_length=1, max_length=20)
+    meal_items: list[EstimatedFood] = Field(min_length=1, max_length=MAX_MEAL_ITEMS)
 
 
 class FollowUpServingUpdate(BaseModel):
@@ -166,7 +167,7 @@ class FollowUpFractionUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
     key: str = Field(min_length=1, max_length=160)
     fraction: float = Field(gt=0, le=1)
-    excluded_keys: list[str] = Field(default_factory=list, max_length=20)
+    excluded_keys: list[str] = Field(default_factory=list, max_length=MAX_MEAL_ITEMS)
 
 
 class FollowUpPortionUpdate(BaseModel):
@@ -181,18 +182,20 @@ class EstimatedMealFollowUp(BaseModel):
     title: str = Field(min_length=1, max_length=80)
     change_summary: str = Field(min_length=1, max_length=300)
     confidence_score: float = Field(ge=0, le=1)
-    remove_keys: list[str] = Field(default_factory=list, max_length=20)
+    remove_keys: list[str] = Field(default_factory=list, max_length=MAX_MEAL_ITEMS)
     serving_updates: list[FollowUpServingUpdate] = Field(
         default_factory=list,
-        max_length=20,
+        max_length=MAX_MEAL_ITEMS,
     )
-    items_to_add: list[EstimatedFood] = Field(default_factory=list, max_length=20)
+    items_to_add: list[EstimatedFood] = Field(
+        default_factory=list, max_length=MAX_MEAL_ITEMS
+    )
     reparentings: list[FollowUpReparenting] = Field(default_factory=list, max_length=30)
     fraction_updates: list[FollowUpFractionUpdate] = Field(
-        default_factory=list, max_length=20
+        default_factory=list, max_length=MAX_MEAL_ITEMS
     )
     portion_updates: list[FollowUpPortionUpdate] = Field(
-        default_factory=list, max_length=20
+        default_factory=list, max_length=MAX_MEAL_ITEMS
     )
 
 

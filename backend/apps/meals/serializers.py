@@ -10,7 +10,7 @@ from apps.foods.nutrients import NUTRIENT_METADATA
 from apps.foods.portions import portion_options_for_version
 from apps.foods.serializers import FoodItemReferenceSerializer, StrictInputMixin
 
-from .models import MealEntry, MealItem
+from .models import MAX_MEAL_ITEMS, MealEntry, MealItem
 from .services import (
     create_meal,
     diary_items,
@@ -143,23 +143,26 @@ class MealItemInputSerializer(FoodItemReferenceSerializer):
 class MealEntrySerializer(StrictInputMixin, serializers.ModelSerializer):
     title = serializers.CharField(max_length=120, allow_blank=True, required=False)
     estimate_source = MealEstimateSourceSerializer(
-        source="accepted_proposal", read_only=True, allow_null=True
+        source="single_estimate", read_only=True, allow_null=True
     )
     confidence_score = serializers.DecimalField(
-        source="accepted_proposal.confidence_score",
+        source="single_estimate.confidence_score",
         max_digits=4,
         decimal_places=3,
         read_only=True,
         allow_null=True,
         default=None,
     )
-    meal_items = MealItemInputSerializer(many=True, required=False)
+    meal_items = MealItemInputSerializer(
+        many=True, required=False, max_length=MAX_MEAL_ITEMS
+    )
 
     class Meta:
         model = MealEntry
         fields = (
             "id",
             "entry_date",
+            "category",
             "title",
             "notes",
             "estimate_source",

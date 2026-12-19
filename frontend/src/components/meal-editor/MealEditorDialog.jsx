@@ -30,6 +30,7 @@ import {
   createDraftAdjustment,
   createMealFromDraft,
   createMealProposal,
+  fetchDailyDiary,
   followUpMealProposal,
   updateMealFromDraft,
   updateMealProposal,
@@ -57,15 +58,25 @@ import { mealNutrientValues, NUTRIENT_FIELDS } from '../../domain/nutrition';
 import { formatWholeNutritionAmount } from '../../utils/nutritionFormatting';
 import styles from './MealEditorDialog.module.css';
 
-const mealDraftFingerprint = ({ title, notes, entryDate, items }) =>
+const mealDraftFingerprint = ({ title, notes, entryDate, category, items }) =>
   JSON.stringify({
     title,
     notes,
     entryDate,
+    category,
     items,
   });
 
-export default function MealEditorDialog({ date, meal, open, launchMode, onClose, onSaved }) {
+export default function MealEditorDialog({
+  date,
+  meal,
+  dailySnacks,
+  open,
+  launchMode,
+  onClose,
+  onSaved,
+  onConflict,
+}) {
   const narrow = useMediaQuery((theme) => theme.breakpoints.down('md'));
   const [pane, setPane] = useState(meal ? 'draft' : 'catalog');
   const [foodMode, setFoodMode] = useState('catalog');
@@ -84,6 +95,22 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
   const [entryDate, setEntryDate] = useState(date);
+  const [category, setCategory] = useState('meal');
+  const entryLabel = category === 'snack' ? 'Snack' : 'Meal';
+  const [snacksByDate, setSnacksByDate] = useState({});
+  const [snackNotes, setSnackNotes] = useState({});
+  const [snackLoadError, setSnackLoadError] = useState('');
+  const checkingSnacks = Boolean(
+    open && category === 'snack' && entryDate && !Object.hasOwn(snacksByDate, entryDate),
+  );
+  const target = category === 'snack' ? snacksByDate[entryDate] : null;
+  const addingToSnacks = target && target.id !== meal?.id;
+  const entryTitle = addingToSnacks ? target.title : title;
+  const entryNotes = addingToSnacks
+    ? (snackNotes[entryDate] ?? [target.notes, notes].filter(Boolean).join('\n\n'))
+    : notes;
+  const noteLength = Array.from(entryNotes.trim()).length;
+  const notesTooLong = noteLength > 2000;
   const [draftItems, setDraftItems] = useState([]);
   const [lastRemoval, setLastRemoval] = useState(null);
   const [portionPreview, setPortionPreview] = useState(null);
@@ -110,6 +137,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
     const initialTitle = meal?.title ?? '';
     const initialNotes = meal?.notes ?? '';
     const initialDate = meal?.entry_date ?? date;
+    const initialCategory = meal?.category ?? 'meal';
     const initialItems = meal ? meal.meal_items.map(savedMealItemToEditableMealItem) : [];
     setPane(meal ? 'draft' : 'catalog');
     setFoodMode('catalog');
@@ -119,7 +147,11 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
     setEstimating(false);
     setTitle(initialTitle);
     setNotes(initialNotes);
+    setSnacksByDate({ [date]: dailySnacks });
+    setSnackNotes({});
+    setSnackLoadError('');
     setEntryDate(initialDate);
+    setCategory(initialCategory);
     setDraftItems(initialItems);
     setLastRemoval(null);
     setPortionPreview(null);
@@ -133,6 +165,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
         title: initialTitle,
         notes: initialNotes,
         entryDate: initialDate,
+        category: initialCategory,
         items: initialItems,
       }),
     );
@@ -141,7 +174,23 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
     if (launchMode === 'estimate' && !meal) {
       setEstimatePlaceholder(randomMealEstimateExample());
     }
-  }, [date, hideSnackbar, launchMode, meal, open, sessionVersion]);
+  }, [dailySnacks, date, hideSnackbar, launchMode, meal, open, sessionVersion]);
+
+  useEffect(() => {
+    if (!checkingSnacks) return;
+    const controller = new AbortController();
+    setSnackLoadError('');
+    fetchDailyDiary(entryDate, controller.signal)
+      .then(({ meal_entries }) => {
+        if (controller.signal.aborted) return;
+        const snacks = meal_entries.find((entry) => entry.category === 'snack');
+        setSnacksByDate((current) => ({ ...current, [entryDate]: snacks }));
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setSnackLoadError(error.message);
+      });
+    return () => controller.abort();
+  }, [checkingSnacks, entryDate]);
 
   useEffect(() => {
     if (lastRemoval && !lastRemoval.trigger?.isConnected) {
@@ -167,10 +216,12 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
       const proposalTitle = proposal.title ?? '';
       const proposalNotes = proposal.notes ?? '';
       const proposalDate = proposal.entry_date ?? date;
+      const proposalCategory = proposal.category ?? 'meal';
       const proposalItems = proposal.meal_items?.map(proposalItemToMealItem) ?? [];
       setTitle(proposalTitle);
       setNotes(proposalNotes);
       setEntryDate(proposalDate);
+      setCategory(proposalCategory);
       setDraftItems(proposalItems);
       setLastRemoval(null);
       setPane('draft');
@@ -185,6 +236,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
           title: proposalTitle,
           notes: proposalNotes,
           entryDate: proposalDate,
+          category: proposalCategory,
           items: proposalItems,
         }),
       );
@@ -271,7 +323,8 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
     try {
       const draft = {
         entry_date: entryDate,
-        title: title.trim(),
+        category,
+        title: entryTitle.trim(),
         notes: notes.trim(),
         meal_items: items.map(mealItemToProposalItem),
       };
@@ -293,6 +346,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
         setTitle(updatedProposal.title);
         if (updatedProposal.notes !== undefined) setNotes(updatedProposal.notes || '');
         if (updatedProposal.entry_date) setEntryDate(updatedProposal.entry_date);
+        if (updatedProposal.category) setCategory(updatedProposal.category);
         setDraftItems(updatedProposal.meal_items.map(proposalItemToMealItem));
         setLastRemoval(null);
         setProposalContext({
@@ -314,8 +368,9 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
 
   const currentFingerprint = mealDraftFingerprint({
     title,
-    notes,
+    notes: entryNotes,
     entryDate,
+    category,
     items,
   });
   const hasUnsavedChanges = Boolean(
@@ -337,8 +392,14 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
       setError('Choose a date and add at least one food.');
       return;
     }
-    if ((meal || proposalId) && !title.trim()) {
-      setError('Enter a meal title before saving.');
+    if (checkingSnacks) return;
+    if (notesTooLong) {
+      setDateNotesOpen(true);
+      setError('Shorten the notes to 2,000 characters.');
+      return;
+    }
+    if ((meal || proposalId) && !entryTitle.trim()) {
+      setError(`Enter a ${entryLabel.toLowerCase()} title before saving.`);
       return;
     }
     if (
@@ -350,36 +411,51 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
     setSaving(true);
     setError('');
     try {
+      const review =
+        category === 'snack' && (!target || addingToSnacks)
+          ? { expected_snacks_updated_at: target?.updated_at ?? null }
+          : null;
       if (proposalId) {
         await updateMealProposal(proposalId, {
-          title: title.trim(),
-          notes: notes.trim(),
+          title: entryTitle.trim(),
+          notes: entryNotes.trim(),
           entry_date: entryDate,
+          category,
           meal_items: items.map(mealItemToProposalItem),
         });
         if (!isCurrentSession()) return;
-        await acceptMealProposal(proposalId);
-        if (isCurrentSession()) onSaved('Meal added.');
+        if (review) await acceptMealProposal(proposalId, review);
+        else await acceptMealProposal(proposalId);
+        if (isCurrentSession()) onSaved(`${entryLabel} added.`);
         return;
       }
       const payload = {
+        ...review,
         entry_date: entryDate,
-        title: title.trim(),
-        notes: notes.trim(),
+        category,
+        title: entryTitle.trim(),
+        notes: entryNotes.trim(),
         meal_items: items.map(mealItemToProposalItem),
       };
-      if (meal) await updateMealFromDraft(meal.id, payload);
+      if (meal)
+        await updateMealFromDraft(meal.id, { ...payload, expected_updated_at: meal.updated_at });
       else await createMealFromDraft(payload);
-      if (isCurrentSession()) onSaved(meal ? 'Meal updated.' : 'Meal added.');
+      if (isCurrentSession()) onSaved(`${entryLabel} ${meal ? 'updated' : 'added'}.`);
     } catch (error) {
+      if (!isCurrentSession()) return;
       setError(error.message);
+      if (error.status === 409) onConflict?.();
     } finally {
       setSaving(false);
     }
   };
 
   const isEstimateStep = launchMode === 'estimate' && !meal && !proposalId;
-  const headerTitle = isEstimateStep ? 'Map it with AI' : meal ? 'Edit meal' : 'Map Your Meal';
+  const headerTitle = isEstimateStep
+    ? 'Map it with AI'
+    : meal
+      ? `Edit ${meal.category === 'snack' ? 'snacks' : 'meal'}`
+      : 'Map Your Meal';
   const HeaderIcon =
     isEstimateStep || proposalContext ? AutoAwesomeIcon : RestaurantMenuOutlinedIcon;
   const estimate = proposalContext ?? meal?.estimate_source;
@@ -431,7 +507,7 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
               ref={draftTabRef}
               id="meal-draft-tab"
               aria-controls="meal-draft-pane"
-              label={`Your meal (${items.length})`}
+              label={`Your ${entryLabel.toLowerCase()} (${items.length})`}
             />
           </Tabs>
         )}
@@ -490,20 +566,49 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
                 <section aria-labelledby="meal-identity-heading">
                   <div className={styles.mealEditorSectionTitle}>
                     <Typography id="meal-identity-heading" component="h3" variant="h5">
-                      Your meal
+                      Your {entryLabel.toLowerCase()}
                     </Typography>
                     <Chip size="small" label={foodCount} className={styles.mealEditorCount} />
                   </div>
-                  <TextField
-                    label="Meal title"
-                    size="small"
-                    value={title}
-                    fullWidth
-                    onChange={(event) => setTitle(event.target.value)}
-                    required={Boolean(meal || proposalId)}
-                    placeholder={meal || proposalId ? undefined : 'Optional · named automatically'}
-                    slotProps={{ inputLabel: { shrink: true } }}
-                  />
+                  <Stack direction="row" spacing={1}>
+                    <TextField
+                      label={`${entryLabel} title`}
+                      size="small"
+                      value={entryTitle}
+                      disabled={Boolean(addingToSnacks)}
+                      fullWidth
+                      onChange={(event) => setTitle(event.target.value)}
+                      required={Boolean(meal || proposalId)}
+                      placeholder={
+                        meal || proposalId ? undefined : 'Optional · named automatically'
+                      }
+                      slotProps={{ inputLabel: { shrink: true } }}
+                    />
+                    <TextField
+                      id="meal-entry-category"
+                      label="Entry type"
+                      size="small"
+                      select
+                      value={category}
+                      onChange={(event) => setCategory(event.target.value)}
+                      slotProps={{ select: { native: true } }}
+                      sx={{ flexShrink: 0, minWidth: '6.5rem' }}
+                    >
+                      <option value="meal">Meal</option>
+                      <option value="snack">Snack</option>
+                    </TextField>
+                  </Stack>
+                  {checkingSnacks &&
+                    (snackLoadError ? (
+                      <Alert severity="error">{snackLoadError}</Alert>
+                    ) : (
+                      <Typography variant="body2">Loading snack notes...</Typography>
+                    ))}
+                  {addingToSnacks && (
+                    <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
+                      These foods will join the day's Snacks entry.
+                    </Typography>
+                  )}
                   {(meal || proposalContext) && (
                     <NutritionSourceDetails
                       label="Meal source details"
@@ -578,8 +683,20 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
                         />
                         <TextField
                           label="Notes (optional)"
-                          value={notes}
-                          onChange={(event) => setNotes(event.target.value)}
+                          value={entryNotes}
+                          disabled={checkingSnacks}
+                          error={notesTooLong}
+                          helperText={
+                            category === 'snack' || notesTooLong
+                              ? `${noteLength.toLocaleString('en-US')} / 2,000`
+                              : undefined
+                          }
+                          onChange={(event) => {
+                            const value = event.target.value;
+                            if (addingToSnacks)
+                              setSnackNotes((current) => ({ ...current, [entryDate]: value }));
+                            else setNotes(value);
+                          }}
                           size="small"
                           multiline
                           minRows={2}
@@ -702,9 +819,9 @@ export default function MealEditorDialog({ date, meal, open, launchMode, onClose
                 variant="contained"
                 startIcon={<CheckIcon />}
                 onClick={save}
-                disabled={busy || !items.length || !entryDate}
+                disabled={busy || checkingSnacks || !items.length || !entryDate}
               >
-                {saving ? 'Saving…' : meal ? 'Save changes' : 'Save meal'}
+                {saving ? 'Saving…' : meal ? 'Save changes' : `Save ${entryLabel.toLowerCase()}`}
               </Button>
             )}
           </DialogActions>

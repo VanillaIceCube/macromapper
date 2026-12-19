@@ -207,6 +207,81 @@ class MealDraftTests(MealEntryFixtures, APITestCase):
         self.assertEqual(blank_name_draft.data["title"], "Meal-02")
         openai_client.assert_not_called()
 
+    def test_reviewed_snack_notes_replace_and_stale_writes_preserve_new_foods(self):
+        self.client.force_authenticate(user=self.owner)
+        draft = {
+            "entry_date": "2026-08-16",
+            "category": "snack",
+            "title": "Afternoon",
+            "notes": "Morning",
+            "meal_items": [_catalog_food(self.apple.current_version, key="apple")],
+        }
+        url = "/api/meal-entries/drafts/"
+        first = self.client.post(url, draft, format="json")
+        edit_url = f"/api/meal-entries/{first.data['id']}/draft/"
+        self.assertEqual(
+            self.client.put(edit_url, draft, format="json").status_code, 400
+        )
+        reviewed = {
+            **draft,
+            "expected_snacks_updated_at": first.data["updated_at"],
+            "notes": "x" * 2000,
+        }
+        added = self.client.post(url, reviewed, format="json")
+        self.assertEqual(added.status_code, 201, added.data)
+        self.assertEqual(added.data["notes"], "x" * 2000)
+        self.assertEqual(self.client.post(url, draft, format="json").status_code, 400)
+        self.assertEqual(
+            self.client.post(url, reviewed, format="json").status_code, 409
+        )
+        stale = {**draft, "expected_updated_at": first.data["updated_at"]}
+        self.assertEqual(
+            self.client.put(edit_url, stale, format="json").status_code, 409
+        )
+        saved = MealEntry.objects.get(pk=first.data["id"])
+        self.assertEqual(saved.meal_items.count(), 2)
+        self.assertEqual(saved.notes, "x" * 2000)
+        reviewed.update(notes="", expected_snacks_updated_at=added.data["updated_at"])
+        cleared = self.client.post(url, reviewed, format="json")
+        self.assertEqual(cleared.data["notes"], "")
+        self.assertEqual(len(cleared.data["meal_items"]), 3)
+
+    def test_snack_category_survives_a_full_draft_save_when_omitted(self):
+        apple = _catalog_food(
+            self.apple.current_version, servings=Decimal("1"), key="apple"
+        )
+        draft = {
+            "entry_date": "2026-08-16",
+            "title": "Afternoon apple",
+            "notes": "",
+            "meal_items": [apple],
+        }
+        self.client.force_authenticate(user=self.owner)
+        snack = self.client.post(
+            "/api/meal-entries/drafts/", {**draft, "category": "snack"}, format="json"
+        )
+        self.assertEqual(snack.status_code, 201, snack.data)
+        self.assertEqual(snack.data["category"], "snack")
+        url = f"/api/meal-entries/{snack.data['id']}/draft/"
+        draft["expected_updated_at"] = snack.data["updated_at"]
+        still_snack = self.client.put(url, draft, format="json")
+        self.assertEqual(still_snack.status_code, 200, still_snack.data)
+        self.assertEqual(still_snack.data["category"], "snack")
+
+        draft["expected_updated_at"] = still_snack.data["updated_at"]
+        now_meal = self.client.put(url, {**draft, "category": "meal"}, format="json")
+        self.assertEqual(now_meal.status_code, 200, now_meal.data)
+        self.assertEqual(now_meal.data["category"], "meal")
+        original_item = snack.data["meal_items"][0]
+        moved_item = now_meal.data["meal_items"][0]
+        for field in (
+            "food_version_id",
+            "nutrients",
+            "ingredient_snapshot",
+            "servings",
+        ):
+            self.assertEqual(moved_item[field], original_item[field])
+
     def test_full_draft_create_keeps_reviewed_nutrition_on_the_meal(self):
         self.client.force_authenticate(user=self.owner)
         item = _catalog_food(
@@ -346,6 +421,7 @@ class MealDraftTests(MealEntryFixtures, APITestCase):
         response = self.client.put(
             f"/api/meal-entries/{created.data['id']}/draft/",
             {
+                "expected_updated_at": created.data["updated_at"],
                 "entry_date": "2026-08-17",
                 "title": "Updated breakfast",
                 "notes": "Same meal, richer draft.",
@@ -387,6 +463,7 @@ class MealDraftTests(MealEntryFixtures, APITestCase):
         response = self.client.put(
             f"/api/meal-entries/{created.data['id']}/draft/",
             {
+                "expected_updated_at": created.data["updated_at"],
                 "entry_date": "2026-08-17",
                 "title": "Updated archived apple",
                 "notes": "",

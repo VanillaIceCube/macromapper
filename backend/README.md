@@ -23,8 +23,8 @@ Start at the project URL configuration to trace a request to its Django app. The
 | [FoodItem and FoodItemVersion](apps/foods/models.py) | A food holds identity, visibility and the current version. Each version fixes a serving and its nutrients. |
 | [FoodIngredient](apps/foods/models.py) | Each row links a `recipe` version to the exact `ingredient` version it uses. `position` sets the display order and `servings` sets the amount per serving of the recipe. |
 | [FoodVersionEvidence and NutritionSource](apps/foods/models.py) | Each evidence record describes how one set of nutrition values was obtained, which nutrients were verified, and any AI attribution. Each citation records the facts retrieved from one source for that check. |
-| [MealProposal and MealProposalRevision](apps/estimates/models.py) | The private proposal tracks its owner, estimation details, current revision and acceptance. Each revision stores a title, date, notes and meal items. |
-| [MealEntry and MealItem](apps/meals/models.py) | An entry groups foods by owner and date. Each item keeps the portion and nutrient totals as logged. Its recorded evidence identifies both the nutrition check and the exact food version. |
+| [MealProposal and MealProposalRevision](apps/estimates/models.py) | The private proposal tracks its owner, estimation details, current revision and acceptance. Each revision stores a title, date, category, notes and meal items. |
+| [MealEntry and MealItem](apps/meals/models.py) | An entry groups foods by owner and date and records whether they were logged as a meal or snack. Each item keeps the portion and nutrient totals as logged. Its recorded evidence identifies both the nutrition check and the exact food version. |
 | [MealIngredient](apps/meals/models.py) | Each row records an ingredient in one private meal item. It keeps the ingredient’s exact evidence, parent, position, serving count, portion choice and any nutrient edits. |
 | [AIBudget and AIUsage](apps/estimates/models.py) | The budget sets `monthly_limit_usd` and `reasoning_effort`. Each request records `uses_shared_budget` and `web_search_count`. Deleting an account or changing a limit preserves earlier charges. |
 | [Notification](apps/notifications/models.py) | The recipient can filter by read status. The timestamp records when the notification was first read and clears when marked unread. |
@@ -157,9 +157,13 @@ All diary operations are scoped to the authenticated owner.
 - `POST /api/meal-entries/drafts/` and `PUT /api/meal-entries/{id}/draft/` save the editor's full `meal_items` tree with `entry_date`, `title` and optional `notes`. Each food has a stable `key`, `name`, `food_item_id`, `food_version_id`, serving fields, `portion_key`, `nutrients` and nested `ingredients`. Existing archived versions are valid only if the meal already uses them. Attribution is restored from server records.
 - `POST /api/meal-entries/{id}/adjustments/` takes `change_request` and the current draft. The response includes `applied`, `change_summary` and a temporary `proposal`. Save the reviewed draft to change the diary.
 
-For REST creation, an omitted or blank title gets a local numbered title such as `Meal-00`. Numbering starts at the owner's meal count that day and skips titles in use. Saving a meal never calls AI to generate a title.
+Entries return `category` as `meal` or `snack`. Direct and draft creation default to `meal`. Edits that omit `category` preserve the saved choice. Daily totals include both categories. Each owner has at most one `snack` entry per date. Later creates and accepted proposals append foods and notes to that entry, preserving its ID, title and previously logged portions. Editing the existing entry replaces its submitted foods. Moving another entry to Snacks on an occupied date merges it into the destination, including its proposal links. Use the returned entry ID for subsequent edits. Each meal or daily Snacks entry supports up to 50 top-level foods.
 
-Each saved item includes consumed nutrient amounts and its `ingredient_snapshot`. The read-only `estimate_source` exposes `estimation_method` and `estimation_provider` when a proposal was accepted. Direct entries have a null estimate source.
+Send the original `updated_at` as `expected_updated_at` when updating a draft. When a draft adds foods to a different Snacks entry, send its `updated_at` as `expected_snacks_updated_at` alongside the complete reviewed `notes`. Use an empty string to clear the note or a null timestamp if the day had no Snacks entry. Omitting this timestamp appends any new notes. The combined snack note is limited to 2,000 characters. A stale timestamp returns HTTP 409 and rolls back the entire save. Refresh the diary and review changes before resubmitting.
+
+If the title is omitted or blank on REST creation, snacks default to `Snacks`. Meals get a title such as `Meal-00`. Numbering starts at the owner's meal count for that date and skips titles in use. Saving an entry never calls AI to generate its title.
+
+Each saved item includes consumed nutrient amounts and its `ingredient_snapshot`. The read-only `estimate_source` exposes `estimation_method` and `estimation_provider` when exactly one proposal links to the entry. With multiple accepted proposals, the entry-level source and confidence are null. Each proposal keeps its own history and each food retains its recorded evidence.
 
 <a id="-meal-proposal-api"></a>
 
@@ -195,7 +199,7 @@ edited nutrient value back to its public food version and source URL.
     instruction-like, or personal-metadata payloads. The private proposal
     references those exact versions. Its description, date, owner and review
     state stay private.
-- `PATCH /api/meal-proposals/{id}/` with edited `title`, `entry_date`, `notes` and/or
+- `PATCH /api/meal-proposals/{id}/` with edited `title`, `entry_date`, `category`, `notes` and/or
   `meal_items`
 - `POST /api/meal-proposals/{id}/follow-up/` with `change_request`, the current
   `title`, `notes`, `entry_date`, and current `meal_items`
@@ -212,7 +216,7 @@ edited nutrient value back to its public food version and source URL.
   - Creates a draft from manually assembled foods, then applies the requested
     constrained AI adjustment when possible.
 - `DELETE /api/meal-proposals/{id}/` for unaccepted drafts
-- `POST /api/meal-proposals/{id}/accept/` with an empty body
+- `POST /api/meal-proposals/{id}/accept/` with an empty body or `expected_snacks_updated_at` for reviewed daily snack notes. With that field, acceptance uses the proposal's reviewed notes verbatim and keeps estimation context in the proposal history.
   - Creates a dated meal snapshot and locks the proposal. Edited portions
     report `user_modified_estimate` with no verification or confidence score.
     The original evidence record remains linked for attribution.
@@ -223,7 +227,7 @@ Estimation can reuse a visible catalog match without a provider call. Research f
 
 `MealProposal` stores the private `original_description` and the estimation method (`catalog` or `ai`). The service, model and response are recorded separately as `estimation_provider`, `estimation_model` and `estimation_response_id`.
 
-`current_revision` points to the numbered `MealProposalRevision` that supplies `title`, `entry_date`, `notes` and `meal_items`. Revisions record `revision_type`, `change_request` and `change_summary`. Sort by `revision_number` to read the history. An empty builder draft is valid. A user review, applied AI follow-up or acceptance appends a revision and advances the pointer atomically.
+`current_revision` points to the numbered `MealProposalRevision` that supplies `title`, `entry_date`, `category`, `notes` and `meal_items`. A new estimate starts as `meal`. Editing the category in review or a follow-up carries it through acceptance. Revisions record `revision_type`, `change_request` and `change_summary`. Sort by `revision_number` to read the history. An empty builder draft is valid. A user review, applied AI follow-up or acceptance appends a revision and advances the pointer atomically.
 
 Acceptance sets `accepted_at` and links the new `meal_entry_id`. The API derives `status` from the timestamp. Deleting the entry clears the link and leaves the proposal locked. [Proposal review tests](apps/estimates/tests/test_proposal_review.py)
 

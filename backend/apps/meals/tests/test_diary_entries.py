@@ -64,6 +64,115 @@ class DiaryEntryTests(MealEntryFixtures, APITestCase):
                 self.assertEqual(result.status_code, 400, result.data)
         self.assertEqual(self.client.get(url).data, created.data)
 
+    def test_moving_a_snack_preserves_the_diary_totals_and_recorded_foods(self):
+        snack = self.create_meal(category="snack", title="")
+        meal = self.create_meal(title="")
+        self.assertEqual(
+            (snack.data["category"], snack.data["title"]), ("snack", "Snacks")
+        )
+        self.assertEqual(
+            (meal.data["category"], meal.data["title"]), ("meal", "Meal-00")
+        )
+        daily_url = "/api/meal-entries/daily/?entry_date=2026-08-16"
+        before = self.client.get(daily_url).data
+        self.assertEqual(
+            [entry["category"] for entry in before["meal_entries"]], ["snack", "meal"]
+        )
+        url = f"/api/meal-entries/{snack.data['id']}/"
+
+        rejected = self.client.patch(url, {"category": "dessert"}, format="json")
+        self.assertEqual(rejected.status_code, 400)
+        self.assertIn("category", rejected.data)
+        self.assertEqual(self.client.get(url).data, snack.data)
+
+        moved = self.client.patch(url, {"category": "meal"}, format="json")
+        self.assertEqual(moved.status_code, 200, moved.data)
+        self.assertEqual(moved.data["category"], "meal")
+        for field in ("entry_date", "title", "meal_items"):
+            self.assertEqual(moved.data[field], snack.data[field])
+        self.assertEqual(self.client.get(daily_url).data["totals"], before["totals"])
+
+    def test_snack_logs_append_to_one_owner_day_and_merge_an_existing_meal(self):
+        first = self.create_meal(
+            category="snack", title="Throughout the day", notes="Morning"
+        )
+        second = self.create_meal(category="snack", title="Later", notes="Evening")
+        self.assertEqual(second.data["id"], first.data["id"])
+        self.assertEqual(second.data["title"], first.data["title"])
+        self.assertEqual(second.data["notes"], "Morning\n\nEvening")
+        self.assertEqual(second.data["meal_items"][:2], first.data["meal_items"])
+        self.assertEqual(
+            [item["position"] for item in second.data["meal_items"]], list(range(4))
+        )
+
+        other = self.create_meal(title="Extra fruit")
+        daily = "/api/meal-entries/daily/?entry_date=2026-08-16"
+        totals = self.client.get(daily).data["totals"]
+        merged = self.client.patch(
+            f"/api/meal-entries/{other.data['id']}/",
+            {"category": "snack"},
+            format="json",
+        )
+        self.assertEqual(merged.status_code, 200, merged.data)
+        self.assertEqual(merged.data["id"], first.data["id"])
+        self.assertEqual(
+            [item["id"] for item in merged.data["meal_items"]],
+            [
+                item["id"]
+                for item in second.data["meal_items"] + other.data["meal_items"]
+            ],
+        )
+        day = self.client.get(daily).data
+        self.assertEqual(day["totals"], totals)
+        self.assertEqual(len(day["meal_entries"]), 1)
+
+        tomorrow = self.create_meal(category="snack", entry_date="2026-08-17")
+        self.assertNotEqual(tomorrow.data["id"], first.data["id"])
+        self.client.force_authenticate(user=self.other_user)
+        theirs = self.client.post(
+            "/api/meal-entries/",
+            self.payload(
+                category="snack",
+                meal_items=[
+                    {"food_item_id": self.toast.pk, "position": 0, "servings": "1"}
+                ],
+            ),
+            format="json",
+        )
+        self.assertEqual(theirs.status_code, 201, theirs.data)
+        self.assertNotEqual(theirs.data["id"], first.data["id"])
+        self.assertEqual(len(theirs.data["meal_items"]), 1)
+
+    def test_meal_allows_fifty_foods_but_rejects_fifty_one(self):
+        items = [
+            {"food_item_id": self.toast.pk, "servings": "1", "position": index}
+            for index in range(51)
+        ]
+        created = self.create_meal(meal_items=items[:50])
+        self.assertEqual(len(created.data["meal_items"]), 50)
+        rejected = self.client.post(
+            "/api/meal-entries/", self.payload(meal_items=items), format="json"
+        )
+        self.assertEqual(rejected.status_code, 400)
+        self.assertIn("meal_items", rejected.data)
+
+    def test_failed_append_preserves_all_saved_snacks_and_the_source_meal(self):
+        full = self.create_meal(
+            category="snack",
+            meal_items=[
+                {"food_item_id": self.toast.pk, "servings": "1", "position": index}
+                for index in range(50)
+            ],
+        )
+        extra = self.create_meal(title="Lunch")
+        url = f"/api/meal-entries/{extra.data['id']}/"
+        rejected = self.client.patch(url, {"category": "snack"}, format="json")
+        self.assertEqual(rejected.status_code, 400)
+        self.assertEqual(self.client.get(url).data, extra.data)
+        self.assertEqual(
+            self.client.get(f"/api/meal-entries/{full.data['id']}/").data, full.data
+        )
+
     def test_meal_endpoints_require_authentication(self):
         list_response = self.client.get("/api/meal-entries/")
         create_response = self.client.post(
@@ -191,7 +300,8 @@ class DiaryEntryTests(MealEntryFixtures, APITestCase):
                 {"food_item_id": self.toast.pk, "servings": "2", "position": 2},
             ]
         )
-        with self.assertNumQueries(4):
+        # Accepted proposals are fetched once for the whole diary.
+        with self.assertNumQueries(5):
             meals = MealEntrySerializer(meals_for(self.owner), many=True).data
         self.assertEqual([item["position"] for item in meals[1]["meal_items"]], [2, 5])
         self.assertEqual(meals[1]["meal_items"][0]["producer"], "Example Bakery")

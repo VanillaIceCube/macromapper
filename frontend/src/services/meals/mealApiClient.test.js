@@ -52,6 +52,15 @@ describe('mealApiClient', () => {
     await expect(createFood({})).rejects.toThrow('Could not confirm the save');
   });
 
+  test('preserves conflict status and guidance for a stale meal draft', async () => {
+    apiFetch.mockResolvedValueOnce(
+      Response.json({ detail: 'Review newer foods.' }, { status: 409 }),
+    );
+    await expect(
+      updateMealFromDraft(7, { expected_updated_at: '2026-08-16T11:00:00.123456Z' }),
+    ).rejects.toMatchObject({ status: 409, message: 'Review newer foods.' });
+  });
+
   test('starts a draft adjustment without a proposal ID', async () => {
     const payload = {
       change_request: 'Add an apple',

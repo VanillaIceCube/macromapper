@@ -21,6 +21,76 @@ from .helpers import MealToolFixtures, definition
 
 @skipUnless(settings.MCP_ENABLED, "Run the enabled app-owned OAuth profile")
 class MCPMealDraftTests(MealToolFixtures, TestCase):
+    def test_draft_and_meal_commands_share_the_snack_category(self):
+        draft = self.draft_payload([self.food])
+        with self.assertRaises(ValidationError):
+            self.execute(
+                self.request(
+                    "meal.draft_create", payload={**draft, "category": "dessert"}
+                )
+            )
+
+        created = self.execute(
+            self.request("meal.draft_create", payload={**draft, "category": "snack"})
+        )
+        snack = created["result"]["data"]
+        self.assertEqual(snack["category"], "snack")
+        read = queries.get_meal(self.raw, snack["id"])["data"]
+        self.assertEqual(read["category"], "snack")
+        moved = self.execute(
+            self.request("meal.update", snack["id"], {"category": "meal"})
+        )
+        self.assertEqual(moved["result"]["data"]["category"], "meal")
+        self.assertEqual(moved["result"]["data"]["meal_items"], snack["meal_items"])
+
+    def test_mcp_append_invalidates_open_diary_draft(self):
+        from rest_framework.test import APIClient
+
+        draft = {
+            **self.draft_payload([self.food]),
+            "category": "snack",
+            "notes": "Morning",
+        }
+        saved = self.execute(self.request("meal.draft_create", payload=draft))[
+            "result"
+        ]["data"]
+        self.execute(
+            self.request("meal.draft_create", payload={**draft, "notes": "Later"})
+        )
+        client = APIClient()
+        client.force_authenticate(user=self.user)
+        conflict = client.put(
+            f"/api/meal-entries/{saved['id']}/draft/",
+            {**draft, "expected_updated_at": saved["updated_at"]},
+            format="json",
+        )
+        self.assertEqual(conflict.status_code, 409, conflict.data)
+        combined = MealEntry.objects.get(owner=self.user)
+        self.assertEqual(combined.notes, "Morning\n\nLater")
+        self.assertEqual(combined.meal_items.count(), 2)
+
+    def test_replaying_a_snack_append_keeps_both_foods_once(self):
+        draft = {**self.draft_payload([self.food]), "category": "snack"}
+        first = self.execute(self.request("meal.draft_create", payload=draft))
+        pending = self.request("meal.draft_create", payload=draft)
+        second = self.execute(pending)
+        self.assertEqual(first["result"]["data"]["id"], second["result"]["data"]["id"])
+        self.assertTrue(self.execute(pending)["replayed"])
+        self.assertEqual(MealEntry.objects.get(owner=self.user).meal_items.count(), 2)
+
+    def test_create_and_edit_fifty_foods(self):
+        payload = self.meal_payload()
+        payload["meal_items"] = [
+            {"food_item_id": self.food.pk, "servings": "1", "position": index}
+            for index in range(50)
+        ]
+        outcome = self.execute(self.request("meal.create", payload=payload))
+        meal = MealEntry.objects.get(pk=outcome["result"]["data"]["id"])
+        self.assertEqual(meal.meal_items.count(), 50)
+        self.execute(self.request("meal.update", meal.pk, {"notes": "Updated"}))
+        meal.refresh_from_db()
+        self.assertEqual(meal.notes, "Updated")
+
     def test_large_updates_save_once_instead_of_rolling_back_output_budget(self):
         food = self.composite()
         for action in ("meal.update", "meal.draft_update", "meal.draft_create"):
@@ -39,6 +109,8 @@ class MCPMealDraftTests(MealToolFixtures, TestCase):
                         item.pop("nutrient_provenance")
                         for ingredient in item["ingredients"]:
                             ingredient.pop("nutrient_provenance")
+                if action == "meal.draft_update":
+                    payload["expected_updated_at"] = meal.updated_at.isoformat()
                 results.json_value(payload)  # Existing 32-KiB / 2,000-node limit.
                 pending = self.request(action, meal.pk if meal else None, payload)
                 before = MealEntry.objects.count()
@@ -114,6 +186,9 @@ class MCPMealDraftTests(MealToolFixtures, TestCase):
             ("meal.draft_update", self.draft_payload([self.food])),
         ):
             with self.subTest(action=action):
+                if action == "meal.draft_update":
+                    meal.refresh_from_db()
+                    payload["expected_updated_at"] = meal.updated_at.isoformat()
                 outcome = self.execute(self.request(action, meal.pk, payload))
                 self.assertFalse(outcome["result"]["truncated"])
                 self.assertEqual(outcome["result"]["data"]["id"], meal.pk)
@@ -175,7 +250,7 @@ class MCPMealDraftTests(MealToolFixtures, TestCase):
         pending = self.request("meal.draft_create", payload=payload)
         before = FoodItem.objects.count()
         with patch(
-            "apps.estimates.services.replace_meal_items",
+            "apps.meals.services.replace_meal_items",
             side_effect=DjangoValidationError("Synthetic business failure"),
         ):
             with self.assertRaises(ValidationError):

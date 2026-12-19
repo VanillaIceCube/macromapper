@@ -5,10 +5,19 @@ from django.core.exceptions import ValidationError
 from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import F, Q
+from django.utils.functional import cached_property
 
 from apps.foods.nutrients import NUTRIENT_FIELDS, nutrient_amount
 
 from .ingredients import ingredient_snapshot
+
+MAX_MEAL_ITEMS = 50
+MAX_MEAL_NOTES = 2000
+
+
+class MealCategory(models.TextChoices):
+    MEAL = "meal", "Meal"
+    SNACK = "snack", "Snack"
 
 
 class MealEntry(models.Model):
@@ -19,6 +28,9 @@ class MealEntry(models.Model):
     )
 
     entry_date = models.DateField(db_index=True)
+    category = models.CharField(
+        max_length=5, choices=MealCategory, default=MealCategory.MEAL
+    )
     title = models.CharField(max_length=120)
     notes = models.TextField(blank=True)
 
@@ -27,8 +39,24 @@ class MealEntry(models.Model):
 
     class Meta:
         ordering = ["entry_date", "created_at", "id"]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(category__in=MealCategory.values),
+                name="meal_entry_category_valid",
+            ),
+            models.UniqueConstraint(
+                fields=["owner", "entry_date"],
+                condition=Q(category=MealCategory.SNACK),
+                name="one_snacks_entry_per_day",
+            ),
+        ]
         indexes = [models.Index(fields=["owner", "entry_date"])]
         verbose_name_plural = "meal entries"
+
+    @cached_property
+    def single_estimate(self):
+        proposals = list(self.accepted_proposals.all()[:2])
+        return proposals[0] if len(proposals) == 1 else None
 
     def __str__(self):
         return f"{self.entry_date}: {self.title}"

@@ -12,6 +12,7 @@ from apps.estimates.models import MealProposal
 from apps.estimates.serializers import (
     MapYourMealAdjustmentSerializer,
     MapYourMealDraftSerializer,
+    MealDraftUpdateSerializer,
     MealProposalFollowUpSerializer,
     MealProposalSerializer,
 )
@@ -19,7 +20,7 @@ from apps.foods import services as food_services
 from apps.foods.models import FoodItem, FoodItemVersion, FoodVersionEvidence
 from apps.foods.serializers import FoodDefinitionInputSerializer, FoodItemSerializer
 from apps.meals import services as meal_services
-from apps.meals.models import MealEntry
+from apps.meals.models import MAX_MEAL_ITEMS, MealEntry
 from apps.meals.serializers import MealEntrySerializer
 from apps.notifications import services as notification_services
 from apps.notifications.serializers import NotificationSerializer
@@ -118,7 +119,7 @@ OPERATIONS = {
     "meal.draft_update": Operation(
         "meals",
         "update_draft",
-        MapYourMealDraftSerializer,
+        MealDraftUpdateSerializer,
         detail=True,
         paid=False,
         empty=False,
@@ -272,8 +273,9 @@ def strict_fields(serializer, data):
         ) and isinstance(value, bool):
             raise ValidationError("Numbers must not be booleans.")
         if isinstance(field, serializers.ListSerializer):
-            if not isinstance(value, list) or len(value) > 20:
-                raise ValidationError("Use at most twenty nested items.")
+            limit = field.max_length or 20
+            if not isinstance(value, list) or len(value) > limit:
+                raise ValidationError(f"Use at most {limit} nested items.")
             for item in value:
                 strict_fields(field.child, item)
         elif isinstance(field, serializers.Serializer):
@@ -285,9 +287,9 @@ def strict_fields(serializer, data):
             strict_proposal_items(value)
 
 
-def strict_proposal_items(items):
-    if not isinstance(items, list) or len(items) > 20:
-        raise ValidationError("Supply at most twenty proposal items.")
+def strict_proposal_items(items, *, limit=MAX_MEAL_ITEMS):
+    if not isinstance(items, list) or len(items) > limit:
+        raise ValidationError(f"Supply at most {limit} proposal items.")
     for item in items:
         if not isinstance(item, dict):
             raise ValidationError("Supply item objects.")
@@ -312,7 +314,7 @@ def strict_proposal_items(items):
                 raise ValidationError("Unknown source fields.")
             if "is_official" in source and type(source["is_official"]) is not bool:
                 raise ValidationError("is_official must be boolean.")
-        strict_proposal_items(item.get("ingredients", []))
+        strict_proposal_items(item.get("ingredients", []), limit=20)
 
 
 def validated(action, actor, target, payload):
@@ -383,6 +385,7 @@ def builder_fields(serializer, owner, target):
     return prepare_builder_proposal(
         owner=owner,
         entry_date=data["entry_date"],
+        category=data.get("category"),
         title=data.get("title", ""),
         notes=data.get("notes", ""),
         meal_items=data["meal_items"],
@@ -428,7 +431,9 @@ def operation_schema(raw, action):
         if getattr(field, "choices", None):
             schema["choices"] = list(field.choices)
         if isinstance(field, serializers.ListSerializer):
-            schema.update(max_length=20, items=describe(field.child))
+            schema.update(
+                max_length=field.max_length or 20, items=describe(field.child)
+            )
         elif isinstance(field, serializers.Serializer):
             schema["fields"] = {
                 key: describe(child)
@@ -463,7 +468,7 @@ def operation_schema(raw, action):
                 "confidence_score",
             }
             schema.update(
-                max_length=20,
+                max_length=MAX_MEAL_ITEMS,
                 items={
                     "type": "object",
                     "required": ["key", "name"],
@@ -609,7 +614,7 @@ def operation_schema(raw, action):
             "request_id_policy": "Generate a UUID automatically for each intended action; reuse the same UUID and exact arguments to recover its outcome. Never ask the user for an ID. Follow the host client's consent and safety controls. Use execute_change directly for nonpaid edits and execute_paid_change for paid work with estimate scope. Only record deletion/archive requires signed-in app approval via prepare/confirm; ordinary item collection edits execute directly. Optional preparation never downgrades an existing pending request; an MCP bearer cannot approve.",
             "paid": operation.paid,
             "scope": operation.required_scopes,
-            "input_budget": "32KiB, at most20 items; use only listed writable fields. A request UUID deduplicates the exact action for its account and OAuth client; retries never repeat paid work.",
+            "input_budget": f"32KiB, up to {MAX_MEAL_ITEMS} foods per meal; use only listed writable fields. A request UUID deduplicates the exact action for its account and OAuth client; retries never repeat paid work.",
         }
     )
 
