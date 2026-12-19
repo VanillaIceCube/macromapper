@@ -28,6 +28,14 @@ class MealDomainServiceTests(MealEntryFixtures, TestCase):
             services.create_meal(self.owner, self.inputs(self.other_food))
         self.assertFalse(MealEntry.objects.exists())
 
+    def test_delete_rechecks_the_locked_row_after_a_concurrent_update(self):
+        original = services.create_meal(self.owner, self.inputs(self.apple))
+        services.update_meal(self.owner, original, {"notes": "Added later"})
+        with self.assertRaises(services.StaleMealEntry):
+            services.delete_meal(self.owner, original)
+        original.refresh_from_db()
+        self.assertEqual(original.notes, "Added later")
+
     def test_direct_update_and_delete_require_current_owner(self):
         meal = services.create_meal(self.owner, self.inputs(self.apple))
         self.assertEqual(meal.meal_items.get().food_version.food_item_id, self.apple.pk)

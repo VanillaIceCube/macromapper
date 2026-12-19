@@ -2186,15 +2186,67 @@ describe('DiaryPage', () => {
       await user.dblClick(dialog.getByRole('button', { name: 'Delete meal' }));
       expect(dialog.getByRole('button', { name: 'Deleting…' })).toBeDisabled();
       expect(dialog.getByRole('button', { name: 'Cancel' })).toBeDisabled();
-      expect(deleteMeal).toHaveBeenCalledExactlyOnceWith(11);
+      expect(deleteMeal).toHaveBeenCalledExactlyOnceWith(11, meal.updated_at);
       await act(async () => pending.reject(new Error('Unable to delete breakfast.')));
       expect(dialog.getByRole('alert')).toHaveTextContent('Unable to delete breakfast.');
       expect(fetchDailyDiary).toHaveBeenCalledOnce();
       await user.click(dialog.getByRole('button', { name: action }));
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-      expect(deleteMeal.mock.calls).toEqual(action === 'Retry' ? [[11], [11]] : [[11]]);
+      const reviewed = [11, meal.updated_at];
+      expect(deleteMeal.mock.calls).toEqual(action === 'Retry' ? [reviewed, reviewed] : [reviewed]);
     },
   );
+  test('refreshes changed snacks and requires a fresh delete confirmation for the new food', async () => {
+    const user = userEvent.setup();
+    const showSnackbar = vi.fn();
+    const snack = { ...meal, category: 'snack', title: 'Day snacks' };
+    const updated = {
+      ...snack,
+      updated_at: '2026-08-16T11:00:00.123457Z',
+      meal_items: [...meal.meal_items, { ...meal.meal_items[0], id: 22, name: 'Pear' }],
+    };
+    fetchDailyDiary
+      .mockResolvedValueOnce({ meal_entries: [snack], totals: [] })
+      .mockResolvedValueOnce({ meal_entries: [updated], totals: [] })
+      .mockResolvedValue({ meal_entries: [], totals: [] });
+    deleteMeal
+      .mockRejectedValueOnce(Object.assign(new Error('Changed'), { status: 409 }))
+      .mockResolvedValue(null);
+    renderWithProviders(<DiaryPage showSnackbar={showSnackbar} />);
+    const confirm = async () => {
+      await chooseMealAction(user, snack.title, 'Delete snacks');
+      const dialog = within(await screen.findByRole('dialog', { name: 'Delete Day snacks?' }));
+      await user.click(dialog.getByRole('button', { name: 'Delete snacks' }));
+    };
+    await confirm();
+    expect(await screen.findByText('Pear')).toBeVisible();
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(showSnackbar).toHaveBeenCalledWith(
+      'warning',
+      'Entry changed. Review it before deleting.',
+    );
+    expect(deleteMeal).toHaveBeenCalledExactlyOnceWith(snack.id, snack.updated_at);
+    await confirm();
+    expect(deleteMeal).toHaveBeenLastCalledWith(updated.id, updated.updated_at);
+    expect(await screen.findByText('Nothing logged yet')).toBeVisible();
+  });
+
+  test('dismisses an obsolete delete confirmation when the meal was already removed', async () => {
+    const user = userEvent.setup();
+    const showSnackbar = vi.fn();
+    fetchDailyDiary
+      .mockResolvedValueOnce({ meal_entries: [meal], totals: [] })
+      .mockResolvedValue({ meal_entries: [], totals: [] });
+    deleteMeal.mockRejectedValueOnce(Object.assign(new Error('Missing'), { status: 404 }));
+    renderWithProviders(<DiaryPage showSnackbar={showSnackbar} />);
+    await chooseMealAction(user, meal.title, 'Delete meal');
+    const dialog = within(await screen.findByRole('dialog', { name: 'Delete Breakfast?' }));
+    await user.click(dialog.getByRole('button', { name: 'Delete meal' }));
+    expect(await screen.findByText('Nothing logged yet')).toBeVisible();
+    expect(showSnackbar).toHaveBeenCalledWith('warning', 'This entry is no longer available.');
+    expect(deleteMeal).toHaveBeenCalledOnce();
+  });
+
   test('deletes a meal after confirmation', async () => {
     const user = userEvent.setup();
     fetchDailyDiary.mockResolvedValue({
@@ -2209,7 +2261,7 @@ describe('DiaryPage', () => {
     const dialog = await screen.findByRole('dialog', { name: 'Delete Breakfast?' });
     await user.click(within(dialog).getByRole('button', { name: 'Delete meal' }));
 
-    await waitFor(() => expect(deleteMeal).toHaveBeenCalledWith(11));
+    await waitFor(() => expect(deleteMeal).toHaveBeenCalledWith(11, meal.updated_at));
   });
   test('a network failure while estimating preserves the description and allows retry or cancel', async () => {
     const user = userEvent.setup();

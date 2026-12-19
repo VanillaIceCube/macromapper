@@ -40,7 +40,7 @@ from apps.foods.services import build_ingredient_map
 from apps.meals.models import MAX_MEAL_ITEMS, MealCategory, MealEntry
 from apps.meals.services import (
     UNREVIEWED_SNACK_NOTES,
-    StaleMealDraft,
+    StaleMealEntry,
     _effective_nutrients,
     diary_items,
     require_meal_owner,
@@ -2654,7 +2654,7 @@ def save_meal_draft(
             .first()
         )
         if meal is None or meal.updated_at != expected:
-            raise StaleMealDraft()
+            raise StaleMealEntry()
     secured_items, catalog_versions_map = secure_builder_items(
         owner=owner, items=meal_items, meal=meal
     )

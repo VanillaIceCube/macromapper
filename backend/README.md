@@ -152,7 +152,8 @@ This example creates a public branded food. Manual entries use `user_entered` fo
 All diary operations are scoped to the authenticated owner.
 
 - `GET /api/meal-entries/?entry_date=YYYY-MM-DD` lists entries. `GET /api/meal-entries/daily/?entry_date=YYYY-MM-DD` returns `entry_date`, `meal_entries` and `totals` for that day.
-- `GET`, `PATCH` and `DELETE` on `/api/meal-entries/{id}/` read, update or remove one entry.
+- `GET` and `PATCH` on `/api/meal-entries/{id}/` read or update one entry.
+- `DELETE /api/meal-entries/{id}/?expected_updated_at={timestamp}` removes a meal or the day's Snacks. URL-encode the exact `updated_at` from the entry the user confirmed. A missing or invalid timestamp returns HTTP 400. If the entry changed, HTTP 409 leaves it intact. Refresh the diary and get a new confirmation before deleting.
 - `POST /api/meal-entries/` takes `entry_date`, optional `title` and `notes`, and a list of `meal_items`. Each item needs a visible `food_item_id`, positive `servings` and a unique `position`. New entries use current versions. For quantity edits, send the original `food_version_id` at the same position to preserve the pinned version and meal-specific adjustments.
 - `POST /api/meal-entries/drafts/` and `PUT /api/meal-entries/{id}/draft/` save the editor's full `meal_items` tree with `entry_date`, `title` and optional `notes`. Each food has a stable `key`, `name`, `food_item_id`, `food_version_id`, serving fields, `portion_key`, `nutrients` and nested `ingredients`. Existing archived versions are valid only if the meal already uses them. Attribution is restored from server records.
 - `POST /api/meal-entries/{id}/adjustments/` takes `change_request` and the current draft. The response includes `applied`, `change_summary` and a temporary `proposal`. Save the reviewed draft to change the diary.

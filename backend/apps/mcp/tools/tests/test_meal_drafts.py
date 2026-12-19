@@ -48,7 +48,7 @@ class MCPMealDraftTests(MealToolFixtures, TestCase):
         self.assertEqual(moved["result"]["data"]["category"], "meal")
         self.assertEqual(moved["result"]["data"]["meal_items"], snack["meal_items"])
 
-    def test_mcp_append_invalidates_open_diary_draft(self):
+    def test_mcp_append_invalidates_open_diary_draft_and_delete_confirmation(self):
         from rest_framework.test import APIClient
 
         draft = {
@@ -70,6 +70,10 @@ class MCPMealDraftTests(MealToolFixtures, TestCase):
             format="json",
         )
         self.assertEqual(conflict.status_code, 409, conflict.data)
+        deletion = client.delete(
+            f"/api/meal-entries/{saved['id']}/?expected_updated_at={saved['updated_at']}"
+        )
+        self.assertEqual(deletion.status_code, 409, deletion.data)
         combined = MealEntry.objects.get(owner=self.user)
         self.assertEqual(combined.notes, "Morning\n\nLater")
         self.assertEqual(combined.meal_items.count(), 2)

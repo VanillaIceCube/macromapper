@@ -170,14 +170,25 @@ export default function DiaryPage({
     setDeleting(true);
     setDeleteError('');
     try {
-      await deleteMeal(deleteDialog.meal.id);
+      await deleteMeal(deleteDialog.meal.id, deleteDialog.meal.updated_at);
       if (!isCurrentSession()) return;
       setDeleteDialog((current) => ({ ...current, open: false }));
       showSnackbar('success', `${deletionLabel === 'snacks' ? 'Snacks' : 'Meal'} deleted.`);
       await loadDiary();
     } catch (error) {
-      if (isCurrentSession())
-        setDeleteError(error.message || `Could not delete this ${deletionLabel}.`);
+      if (!isCurrentSession()) return;
+      if (error.status === 409 || error.status === 404) {
+        setDeleteDialog((current) => ({ ...current, open: false }));
+        showSnackbar(
+          'warning',
+          error.status === 409
+            ? 'Entry changed. Review it before deleting.'
+            : 'This entry is no longer available.',
+        );
+        await loadDiary();
+        return;
+      }
+      setDeleteError(error.message || `Could not delete this ${deletionLabel}.`);
     } finally {
       if (isCurrentSession()) setDeleting(false);
     }

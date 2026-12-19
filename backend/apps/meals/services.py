@@ -319,15 +319,14 @@ def require_meal_owner(actor, meal):
 UNREVIEWED_SNACK_NOTES = object()
 
 
-class StaleMealDraft(APIValidationError):
+class StaleMealEntry(APIValidationError):
     status_code = 409
 
-    def __init__(self):
-        super().__init__(
-            {
-                "detail": "This entry changed while you were editing. Close this draft and reopen it to review the latest foods and notes."
-            }
-        )
+    def __init__(
+        self,
+        message="This entry changed while you were editing. Close this draft and reopen it to review the latest foods and notes.",
+    ):
+        super().__init__({"detail": message})
 
 
 def _validate_meal_size(count):
@@ -414,7 +413,7 @@ def save_meal_entry(
             if current != expected_snacks_updated_at or (
                 target is not None and target == meal
             ):
-                raise StaleMealDraft()
+                raise StaleMealEntry()
         elif target is not None and target != meal:
             # Clients adding only new foods and notes have not reviewed the existing note.
             notes = "\n\n".join(part for part in (target.notes, notes) if part)
@@ -469,10 +468,17 @@ def update_meal(actor, meal, data):
 
 
 @transaction.atomic
-def delete_meal(actor, meal):
-    meal = MealEntry.objects.select_for_update().get(pk=meal.pk)
-    require_meal_owner(actor, meal)
-    meal.delete()
+def delete_meal(actor, meal, *, expected_updated_at=None):
+    expected = expected_updated_at or meal.updated_at
+    current = MealEntry.objects.select_for_update().filter(pk=meal.pk).first()
+    if current is None:
+        raise StaleMealEntry("This entry is no longer available.")
+    require_meal_owner(actor, current)
+    if current.updated_at != expected:
+        raise StaleMealEntry(
+            "This entry changed. Review the latest foods and notes before deleting."
+        )
+    current.delete()
 
 
 def validate_meal_data(actor, attrs, instance=None, *, partial=True):

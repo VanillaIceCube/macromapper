@@ -4,6 +4,7 @@ import {
   createFood,
   createMealFromDraft,
   createMealProposal,
+  deleteMeal,
   fetchDailyDiary,
   followUpMealProposal,
   searchFoods,
@@ -50,6 +51,18 @@ describe('mealApiClient', () => {
   test('does not treat an incomplete food response as a confirmed save', async () => {
     apiFetch.mockResolvedValueOnce(Response.json({ id: 7 }));
     await expect(createFood({})).rejects.toThrow('Could not confirm the save');
+  });
+
+  test('deletes only the version reviewed, preserving timestamp precision and conflict status', async () => {
+    apiFetch.mockResolvedValueOnce(Response.json({ detail: 'Entry changed.' }, { status: 409 }));
+    await expect(deleteMeal(42, '2026-08-16T11:00:00.123456+00:00')).rejects.toMatchObject({
+      status: 409,
+      message: 'Entry changed.',
+    });
+    expect(apiFetch).toHaveBeenCalledExactlyOnceWith(
+      '/api/meal-entries/42/?expected_updated_at=2026-08-16T11%3A00%3A00.123456%2B00%3A00',
+      { method: 'DELETE' },
+    );
   });
 
   test('preserves conflict status and guidance for a stale meal draft', async () => {

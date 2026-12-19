@@ -12,6 +12,10 @@ All notable changes to this project are documented in this file.
 - Create a food from **My Foods** or directly in **Map Your Meal**, including during AI review. Review the serving, nutrients, ingredients and audience before saving. In the meal editor, the new food joins the draft without saving the meal.
 - Build a recipe inside another recipe with **Add ingredient → Create ingredient**. Review the visibility of each new food and save them together. Only the finished dish goes into the meal.
 
+### Fixed
+
+- If a meal or Snacks entry changes while the delete dialog is open, the diary keeps the updated entry and asks you to review it again.
+
 ### Changed
 
 - Food labels distinguish MacroMapper estimates, estimates from external AI clients and exact values supplied by users. The same labels appear in the catalog, meal editor and diary.

@@ -65,9 +65,9 @@ export async function updateMealFromDraft(mealEntryId, payload) {
   );
 }
 
-export async function deleteMeal(mealEntryId) {
+export async function deleteMeal(mealEntryId, expectedUpdatedAt) {
   await requestMeal(
-    `/api/meal-entries/${mealEntryId}/`,
+    `/api/meal-entries/${mealEntryId}/?expected_updated_at=${encodeURIComponent(expectedUpdatedAt)}`,
     { method: 'DELETE' },
     'Could not delete this meal.',
   );

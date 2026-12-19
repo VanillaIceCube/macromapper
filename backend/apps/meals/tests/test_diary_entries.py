@@ -236,7 +236,9 @@ class DiaryEntryTests(MealEntryFixtures, APITestCase):
         self.assertEqual(first.data["title"], "Meal-00")
         self.assertEqual(second.data["title"], "Meal-01")
         self.assertEqual(next_day.data["title"], "Meal-00")
-        deleted = self.client.delete(f"/api/meal-entries/{first.data['id']}/")
+        deleted = self.client.delete(
+            f"/api/meal-entries/{first.data['id']}/?expected_updated_at={first.data['updated_at']}"
+        )
         self.assertEqual(deleted.status_code, status.HTTP_204_NO_CONTENT)
         replacement = self.create_meal(title="")
         self.assertEqual(replacement.data["title"], "Meal-02")
@@ -559,10 +561,40 @@ class DiaryEntryTests(MealEntryFixtures, APITestCase):
         self.assertEqual(response.status_code, status.HTTP_400_BAD_REQUEST)
         self.assertIn("meal_items", response.data)
 
+    def test_deleting_snacks_requires_one_reviewed_timestamp(self):
+        created = self.create_meal(category="snack")
+        url = f"/api/meal-entries/{created.data['id']}/"
+        timestamp = created.data["updated_at"]
+        for query in (
+            "",
+            "?expected_updated_at=invalid",
+            f"?expected_updated_at={timestamp}&expected_updated_at={timestamp}",
+        ):
+            with self.subTest(query=query):
+                self.assertEqual(self.client.delete(url + query).status_code, 400)
+        self.assertEqual(self.client.get(url).data, created.data)
+
+    def test_snack_delete_requires_new_confirmation_after_an_append(self):
+        first = self.create_meal(category="snack", notes="Morning")
+        url = f"/api/meal-entries/{first.data['id']}/"
+        combined = self.create_meal(category="snack", notes="Evening")
+        stale = self.client.delete(
+            f"{url}?expected_updated_at={first.data['updated_at']}"
+        )
+        self.assertEqual(stale.status_code, 409, stale.data)
+        self.assertEqual(self.client.get(url).data, combined.data)
+        reviewed = self.client.delete(
+            f"{url}?expected_updated_at={combined.data['updated_at']}"
+        )
+        self.assertEqual(reviewed.status_code, 204)
+        self.assertEqual(self.client.get(url).status_code, 404)
+
     def test_owner_can_delete_a_meal(self):
         created = self.create_meal()
 
-        response = self.client.delete(f"/api/meal-entries/{created.data['id']}/")
+        response = self.client.delete(
+            f"/api/meal-entries/{created.data['id']}/?expected_updated_at={created.data['updated_at']}"
+        )
 
         self.assertEqual(response.status_code, status.HTTP_204_NO_CONTENT)
         self.assertFalse(MealEntry.objects.filter(pk=created.data["id"]).exists())

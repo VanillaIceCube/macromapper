@@ -1,5 +1,5 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
-from rest_framework import status, viewsets
+from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import ValidationError
 from rest_framework.permissions import IsAuthenticated
@@ -29,13 +29,25 @@ class MealEntryViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "post", "put", "patch", "delete", "head", "options"]
 
     def get_queryset(self):
-        return meals_for(self.request.user, self.request.query_params)
+        query = self.request.query_params
+        if self.action == "destroy":
+            query = query.copy()
+            query.pop("expected_updated_at", None)
+        return meals_for(self.request.user, query)
 
     def perform_create(self, serializer):
         serializer.save()
 
     def perform_destroy(self, instance):
-        delete_meal(self.request.user, instance)
+        timestamps = self.request.query_params.getlist("expected_updated_at")
+        if len(timestamps) != 1:
+            raise ValidationError(
+                {
+                    "expected_updated_at": "Supply the timestamp of the entry you reviewed."
+                }
+            )
+        expected = serializers.DateTimeField().run_validation(timestamps[0])
+        delete_meal(self.request.user, instance, expected_updated_at=expected)
 
     @action(detail=False, methods=["get"], url_path="daily")
     def daily(self, request):
