@@ -32,6 +32,12 @@ from .results import json_value, paid_receipt, paid_result, result
 
 
 class MCPFoodDefinitionSerializer(FoodDefinitionInputSerializer):
+    holistic_provenance = serializers.ChoiceField(
+        choices=(
+            FoodVersionEvidence.Provenance.USER_ENTERED,
+            FoodVersionEvidence.Provenance.EXTERNAL_AI_ESTIMATE,
+        )
+    )
     client_reported_provider = serializers.CharField(max_length=80, required=False)
     client_reported_model = serializers.CharField(max_length=120, required=False)
 
@@ -570,9 +576,14 @@ def operation_schema(raw, action):
         fields["meal_items"]["required"] = True
     if action == "food.update":
         fields.pop("visibility", None)
+        fields["definition"]["fields"]["holistic_provenance"]["choices"] = [
+            FoodVersionEvidence.Provenance.USER_ENTERED
+        ]
     if action == "food.create":
         fields["definition"]["constraints"] = (
-            "For your own estimates, use public visibility with explicit permission. "
+            "Use user_entered for exact values supplied by the user. For your own estimates, "
+            "use external_ai_estimate with explicit public sharing permission. "
+            "To have MacroMapper estimate a meal, use proposal.estimate instead. "
             "Send client_reported_provider and client_reported_model only when known. "
             "These labels are public and unverified. Omit private identifiers. "
             "Each citation needs retrieved_facts with retrieved=true and a nutrients object containing a measured value."

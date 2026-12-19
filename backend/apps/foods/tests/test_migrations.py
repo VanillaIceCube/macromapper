@@ -378,6 +378,108 @@ class FoodVersionMigrationTests(TransactionTestCase):
         executor.migrate(targets)
         return executor.loader.project_state(targets).apps
 
+    def test_estimator_sources_preserve_evidence_links_and_nested_draft(self):
+        from apps.foods.identity import evidence_signature
+
+        latest = MigrationExecutor(connection).loader.graph.leaf_nodes()
+        self.addCleanup(self.migrate, latest)
+        old = self.migrate(
+            [
+                ("foods", "0020_client_reported_estimate"),
+                ("estimates", "0013_revision_meal_items"),
+            ]
+        )
+        food = old.get_model("foods", "FoodItem").objects.create(
+            name="Toast", visibility="public"
+        )
+        version = old.get_model("foods", "FoodItemVersion").objects.create(
+            food_item=food,
+            version_number=1,
+            serving_quantity=1,
+            serving_unit="item",
+            calories=120,
+        )
+        items = []
+        for index, (label, model) in enumerate(
+            [
+                ("ai_estimate", ""),
+                ("community_estimate", "Example-1"),
+                ("community_estimate", ""),
+            ]
+        ):
+            facts = {
+                "status": "unverified",
+                "nutrients": {"calories": {"status": label}},
+            }
+            record = old.get_model("foods", "FoodVersionEvidence")(
+                food_version=version,
+                holistic_provenance=label,
+                client_reported_model=model,
+                nutrient_provenance=facts,
+                confidence_score=0,
+                is_original=index == 0,
+                is_preferred=index == 0,
+            )
+            record.signature = evidence_signature(
+                record, [], provenance=label, evidence=facts if index == 0 else {}
+            )
+            record.save()
+            items.append(
+                {
+                    "holistic_provenance": label,
+                    "source_kind": label if index == 0 else "catalog_estimate",
+                    "nutrient_provenance": {
+                        **facts,
+                        "food_version_evidence_id": record.pk,
+                    },
+                }
+            )
+        items[0]["ingredients"] = items[1:]
+        user = old.get_model("authentication", "User").objects.create(
+            username="estimate-owner"
+        )
+        proposal = old.get_model("estimates", "MealProposal").objects.create(
+            owner=user, estimation_method="ai"
+        )
+        revision = old.get_model("estimates", "MealProposalRevision").objects.create(
+            proposal=proposal,
+            revision_number=1,
+            revision_type="generated",
+            meal_items=items[:1],
+        )
+        new = self.migrate(latest)
+        parent = (
+            new.get_model("estimates", "MealProposalRevision")
+            .objects.get(pk=revision.pk)
+            .meal_items[0]
+        )
+        for index, (item, expected) in enumerate(
+            zip(
+                [parent, *parent["ingredients"]],
+                ["internal_ai_estimate", "external_ai_estimate", "user_entered"],
+                strict=True,
+            )
+        ):
+            self.assertEqual(item["source_kind"], expected)
+            self.assertEqual(item["holistic_provenance"], expected)
+            facts = item["nutrient_provenance"]
+            self.assertEqual(facts["nutrients"]["calories"]["status"], expected)
+            saved = new.get_model("foods", "FoodVersionEvidence").objects.get(
+                pk=facts["food_version_evidence_id"]
+            )
+            self.assertEqual(saved.holistic_provenance, expected)
+            self.assertEqual(saved.food_version_id, version.pk)
+            self.assertEqual(
+                saved.signature,
+                evidence_signature(
+                    saved,
+                    [],
+                    provenance=expected,
+                    evidence=saved.nutrient_provenance if index == 0 else {},
+                ),
+            )
+            self.assertEqual(saved.food_version.calories, 120)
+
     def test_nutrition_source_and_recipe_rename_preserves_links_both_ways(self):
         before = [("foods", "0014_nutrient_provenance")]
         after = [("foods", "0015_nutrition_source_and_recipe")]

@@ -68,7 +68,7 @@ class FoodModelIntegrityTests(FoodModelFixtures, TestCase):
         evidence_record = FoodVersionEvidence(
             food_version=version,
             signature="a" * 64,
-            holistic_provenance=FoodVersionEvidence.Provenance.COMMUNITY_ESTIMATE,
+            holistic_provenance=FoodVersionEvidence.Provenance.USER_ENTERED,
             nutrient_provenance={"status": "unverified", "nutrients": {}},
             confidence_score=None,
         )

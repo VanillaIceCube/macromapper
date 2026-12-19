@@ -96,14 +96,14 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
             name="Hash Browns",
             producer="McDonald's",
             origin=FoodItem.Origin.RESTAURANT,
-            holistic_provenance=FoodVersionEvidence.Provenance.AI_ESTIMATE,
+            holistic_provenance=FoodVersionEvidence.Provenance.INTERNAL_AI_ESTIMATE,
             confidence="0.970",
         )
         public_food(
             name="Hash Browns",
             producer="McDonald's",
             origin=FoodItem.Origin.RESTAURANT,
-            holistic_provenance=FoodVersionEvidence.Provenance.AI_ESTIMATE,
+            holistic_provenance=FoodVersionEvidence.Provenance.INTERNAL_AI_ESTIMATE,
             confidence="0.930",
         )
 
@@ -302,7 +302,9 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
             [kfc_fries.pk],
         )
         self.assertEqual(response.data["meal_items"][1]["name"], "World Famous Fries")
-        self.assertEqual(response.data["meal_items"][1]["source_kind"], "ai_estimate")
+        self.assertEqual(
+            response.data["meal_items"][1]["source_kind"], "internal_ai_estimate"
+        )
 
     def test_mixed_catalog_and_ai_items_keep_same_name_from_different_providers(self):
         kfc_fries = public_food(
@@ -450,7 +452,9 @@ class CatalogMatchingTests(ProposalFixtures, TestCase):
             [biscuit.name, "Black coffee"],
         )
         self.assertEqual(response.data["meal_items"][0]["food_item_id"], biscuit.pk)
-        self.assertEqual(response.data["meal_items"][1]["source_kind"], "ai_estimate")
+        self.assertEqual(
+            response.data["meal_items"][1]["source_kind"], "internal_ai_estimate"
+        )
 
     def test_partial_catalog_match_sends_complete_food_clause_to_ai(self):
         public_food(

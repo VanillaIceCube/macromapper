@@ -9,7 +9,7 @@ const food = {
   visibility: 'public',
   current_version: {
     serving_label: 'one pear',
-    holistic_provenance: 'ai_estimate',
+    holistic_provenance: 'internal_ai_estimate',
     confidence_score: '0.85',
     sources: [{ title: 'Nutrition reference', url: 'https://example.com/nutrition' }],
   },

@@ -155,7 +155,7 @@ function FoodReview({ payload, inMeal, onComplete, saving }) {
           </Typography>
           <Typography variant="body2">
             {isPublic
-              ? 'Signed-in MacroMapper users can find and reuse this food as a community estimate.'
+              ? 'Signed-in MacroMapper users can find and reuse this food.'
               : 'Only you can find and reuse this Homemade food.'}
             {isPublic && producer && ' The producer will appear as ' + producer + '.'}
             {inMeal && ' Your meal, notes and adjustments stay private.'}

@@ -65,7 +65,7 @@ class FoodVersionPublicationTests(CanonicalIdentityFixtures, TestCase):
         saved = version.original_evidence.sources.get()
         self.assertEqual(saved.url, "https://example.com/label")
         self.assertEqual(Decimal(saved.retrieved_facts["nutrients"]["protein"]), 0)
-        self.assertEqual(item["nutrient_provenance"]["status"], "ai_estimate")
+        self.assertEqual(item["nutrient_provenance"]["status"], "internal_ai_estimate")
 
     def test_replaying_citations_in_another_order_is_the_same_observation(self):
         sources = [source(), source("https://example.com/other")]
@@ -194,7 +194,7 @@ class FoodVersionPublicationTests(CanonicalIdentityFixtures, TestCase):
             first_party_item["food_version_id"], original_item["food_version_id"]
         )
         self.assertEqual(
-            first_party_item["nutrient_provenance"]["status"], "ai_estimate"
+            first_party_item["nutrient_provenance"]["status"], "internal_ai_estimate"
         )
         self.assertIs(
             version.original_evidence.sources.get(

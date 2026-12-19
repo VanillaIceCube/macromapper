@@ -42,13 +42,13 @@ test.each([
 );
 
 test.each([
-  ['official_verified', 'official_verified', 'AI Estimate · Verified nutrients'],
-  ['source_backed_ai_ingredients', 'official_verified', 'AI Estimate · Verified totals'],
-  ['partially_source_backed', 'ai_estimate', 'AI Estimate · Partially verified'],
-  ['ai_estimate', 'ai_estimate', 'AI Estimate'],
+  ['official_verified', 'official_verified', 'Internal AI Estimate · Verified nutrients'],
+  ['source_backed_ai_ingredients', 'official_verified', 'Internal AI Estimate · Verified totals'],
+  ['partially_source_backed', 'internal_ai_estimate', 'Internal AI Estimate · Partially verified'],
+  ['internal_ai_estimate', 'internal_ai_estimate', 'Internal AI Estimate'],
 ])('keeps AI attribution for %s in the catalog, diary and draft', (status, sourceKind, label) => {
   const item = {
-    holistic_provenance: 'ai_estimate',
+    holistic_provenance: 'internal_ai_estimate',
     nutrient_provenance: { status },
     confidence_score: '0.999',
   };
@@ -56,14 +56,25 @@ test.each([
   expect(draftFoodSourceLabel({ ...item, source_kind: sourceKind })).toBe(label);
 });
 
+test.each([
+  ['external_ai_estimate', 'External AI Estimate'],
+  ['user_entered', 'User Entered'],
+])('labels unverified %s foods consistently in the catalog and draft', (provenance, label) => {
+  const item = {
+    holistic_provenance: provenance,
+    source_kind: provenance,
+    nutrient_provenance: { status: 'unverified' },
+  };
+  expect(foodEvidenceLabel(item)).toBe(label);
+  expect(draftFoodSourceLabel(item)).toBe(label);
+});
+
 test('preserves the draft edit context on a user-adjusted estimate', () => {
-  expect(draftFoodSourceLabel({ source_kind: 'user_modified_estimate' })).toBe(
-    'AI Estimate - Adjusted by You',
-  );
+  expect(draftFoodSourceLabel({ source_kind: 'user_modified_estimate' })).toBe('Adjusted by You');
   expect(
     foodEvidenceLabel({
       nutrient_provenance: { status: 'user_modified_estimate' },
-      holistic_provenance: 'ai_estimate',
+      holistic_provenance: 'internal_ai_estimate',
     }),
   ).toBe('User Adjusted');
 });

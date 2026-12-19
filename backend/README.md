@@ -123,7 +123,7 @@ Public foods are visible to signed-in MacroMapper users. Choose `public` explici
 
 Each recipe ingredient supplies `food_item_id`, `servings` and a distinct `position`. The server pins the exact ingredient version. Calories use kcal, sodium and cholesterol use mg, and other nutrients use g. Zero means a known zero. A null or absent nutrient is unknown.
 
-This example creates a public branded food. The server sets the attribution for manual food creation based on visibility and treats the submission as unverified.
+This example creates a public branded food. Manual entries use `user_entered` for either visibility and start unverified.
 
 ```json
 {
@@ -136,7 +136,7 @@ This example creates a public branded food. The server sets the attribution for 
     "serving_quantity": "1",
     "serving_unit": "item",
     "serving_label": "one slice",
-    "holistic_provenance": "community_estimate",
+    "holistic_provenance": "user_entered",
     "confidence_score": null,
     "nutrients": { "calories": "80", "fiber": "0" },
     "sources": [],
@@ -269,6 +269,16 @@ Corrections target existing keys. They can move an ingredient, set an absolute f
 
 ### Nutrition evidence
 
+| How the values were obtained | `holistic_provenance` | Visibility |
+| --- | --- | --- |
+| A user supplies exact values, directly or through MCP | `user_entered` | Public, or private for homemade foods |
+| An external client estimates the values | `external_ai_estimate` | Explicitly public |
+| MacroMapper estimates the values, including requests through MCP | `internal_ai_estimate` | Public |
+| A first-party record supplies the data | `official` | Catalog evidence only |
+| A user changes a meal's nutrition or ingredients | `user_modified_estimate` | Private to that meal |
+
+Food migration `0021` updates existing evidence and nested proposal revisions in place. Previous community submissions with client model or provider metadata become external AI estimates. The rest become user entries because the previous format did not record whether an anonymous estimate used AI. Food identity, signatures, evidence links and logged nutrition stay fixed.
+
 Food migration `0020` adds `client_reported_provider` and `client_reported_model` to each evidence record. Only [MCP food creation](apps/mcp/README.md#client-estimates) accepts these public labels. Both REST and MCP return the original labels for the version. MacroMapper's own provider and model fields remain server-controlled. Client attribution affects the evidence signature only when supplied. It leaves existing signatures, verification, confidence and AI spending unchanged.
 
 Each `FoodVersionEvidence` record describes one estimate or check. Its `holistic_provenance` records the origin of the full set of values. An AI estimate remains an AI estimate even if an official source confirms every nutrient. The required `nutrient_provenance` records coverage and supporting links per nutrient. The app fills it in for manual entries, including zero values. Migration `0014` marks missing historical evidence as unverified. The API exposes both provenance fields by their model names.
@@ -284,7 +294,7 @@ Zero is a known value. Null means unknown. A leaf needs at least one finite, non
 | `official_verified` | All populated parent nutrients have matching official evidence. |
 | `source_backed_ai_ingredients` | Parent values have official evidence. Some ingredients are inferred. |
 | `partially_source_backed` | Only the identified fields have matching evidence. |
-| `ai_estimate` | The estimate has no verified parent fields. |
+| `internal_ai_estimate` | MacroMapper estimated the nutrients and no parent fields are verified. |
 | `unverified` | Values have a recorded origin but no verified source. |
 | `user_modified_estimate` | The user changed the definition. Original sources provide its history. |
 | `legacy_unverified` | The saved record predates evidence tracking. |

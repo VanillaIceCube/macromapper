@@ -15,10 +15,16 @@ from .services import secure_review_items, validate_proposal_data
 SOURCE_KINDS = {
     "official_verified",
     "catalog_estimate",
-    "ai_estimate",
+    "internal_ai_estimate",
+    "external_ai_estimate",
     "user_modified_estimate",
     "user_entered",
 }
+RETIRED_NUTRIENT_STATUSES = (
+    "source_backed_ai_components",
+    "ai_estimate",
+    "community_estimate",
+)
 ITEM_FIELDS = {
     "key",
     "natural_servings",
@@ -184,7 +190,13 @@ def _validate_item(item, *, depth=0, seen_keys=None):
         if (
             not isinstance(facts, dict)
             or "observation_id" in facts
-            or facts.get("status") == "source_backed_ai_components"
+            or facts.get("status") in RETIRED_NUTRIENT_STATUSES
+            or not isinstance(facts.get("nutrients", {}), dict)
+            or any(
+                not isinstance(field, dict)
+                or field.get("status") in RETIRED_NUTRIENT_STATUSES
+                for field in facts.get("nutrients", {}).values()
+            )
         ):
             raise serializers.ValidationError("Supply current nutrient provenance.")
     name = str(item.get("name", "")).strip()
@@ -209,11 +221,11 @@ def _validate_item(item, *, depth=0, seen_keys=None):
             "A proposed food has an invalid serving unit."
         )
     provenance = item.get(
-        "holistic_provenance", FoodVersionEvidence.Provenance.AI_ESTIMATE
+        "holistic_provenance", FoodVersionEvidence.Provenance.USER_ENTERED
     )
     if provenance not in FoodVersionEvidence.Provenance.values:
         raise serializers.ValidationError("A proposed food has invalid provenance.")
-    source_kind = item.get("source_kind", "ai_estimate")
+    source_kind = item.get("source_kind", "catalog_estimate")
     if source_kind not in SOURCE_KINDS:
         raise serializers.ValidationError(
             "A proposed food has an invalid source label."

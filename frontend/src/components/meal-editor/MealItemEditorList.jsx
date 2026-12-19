@@ -26,8 +26,8 @@ const researchLabels = {
 
 const nutrientSourceLabels = {
   official_verified: 'Official source verified',
-  ai_estimate: 'Estimated; not source verified',
-  community_estimate: 'Community estimate',
+  internal_ai_estimate: 'Internal AI estimate',
+  external_ai_estimate: 'External AI estimate',
   user_entered: 'User entered',
 };
 

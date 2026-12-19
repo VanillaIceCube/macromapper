@@ -187,8 +187,8 @@ def _catalog_food_rank(food, *, user):
         FoodVersionEvidence.Provenance.OFFICIAL: 5,
         FoodVersionEvidence.Provenance.USER_ENTERED: 4,
         FoodVersionEvidence.Provenance.USER_MODIFIED_ESTIMATE: 3,
-        FoodVersionEvidence.Provenance.COMMUNITY_ESTIMATE: 2,
-        FoodVersionEvidence.Provenance.AI_ESTIMATE: 1,
+        FoodVersionEvidence.Provenance.EXTERNAL_AI_ESTIMATE: 1,
+        FoodVersionEvidence.Provenance.INTERNAL_AI_ESTIMATE: 1,
     }
     version = food.current_version
     evidence_record = version.preferred_evidence
@@ -345,12 +345,13 @@ def _decimal_string(value):
 def _source_kind(provenance, status):
     if status in VERIFIED_TOTALS:
         return "official_verified"
-    if provenance == FoodVersionEvidence.Provenance.AI_ESTIMATE:
-        return "ai_estimate"
-    if provenance == FoodVersionEvidence.Provenance.USER_MODIFIED_ESTIMATE:
-        return "user_modified_estimate"
-    if provenance == FoodVersionEvidence.Provenance.USER_ENTERED:
-        return "user_entered"
+    if provenance in {
+        FoodVersionEvidence.Provenance.INTERNAL_AI_ESTIMATE,
+        FoodVersionEvidence.Provenance.EXTERNAL_AI_ESTIMATE,
+        FoodVersionEvidence.Provenance.USER_MODIFIED_ESTIMATE,
+        FoodVersionEvidence.Provenance.USER_ENTERED,
+    }:
+        return provenance
     return "catalog_estimate"
 
 
@@ -1182,7 +1183,8 @@ def _published_provider_item(item, *, depth=0):
     origin = item.get("origin") or FoodItem.Origin.GENERIC
     serving_unit = item.get("serving_unit") or FoodItemVersion.ServingUnit.SERVING
     provenance = (
-        item.get("holistic_provenance") or FoodVersionEvidence.Provenance.AI_ESTIMATE
+        item.get("holistic_provenance")
+        or FoodVersionEvidence.Provenance.INTERNAL_AI_ESTIMATE
     )
     if origin not in FoodItem.Origin.values:
         raise _catalog_publication_error()
@@ -1190,7 +1192,7 @@ def _published_provider_item(item, *, depth=0):
         raise _catalog_publication_error()
     if provenance not in {
         FoodVersionEvidence.Provenance.OFFICIAL,
-        FoodVersionEvidence.Provenance.AI_ESTIMATE,
+        FoodVersionEvidence.Provenance.INTERNAL_AI_ESTIMATE,
     }:
         raise _catalog_publication_error()
 
@@ -1292,7 +1294,7 @@ def _published_provider_item(item, *, depth=0):
             positive=True,
             maximum=100000,
         ),
-        "holistic_provenance": FoodVersionEvidence.Provenance.AI_ESTIMATE,
+        "holistic_provenance": FoodVersionEvidence.Provenance.INTERNAL_AI_ESTIMATE,
         "confidence_score": confidence,
         "nutrients": safe_nutrients,
         "sources": [
@@ -2364,7 +2366,7 @@ def _definition(item, ingredients):
             else None
         ),
         "holistic_provenance": item.get("holistic_provenance")
-        or FoodVersionEvidence.Provenance.AI_ESTIMATE,
+        or FoodVersionEvidence.Provenance.INTERNAL_AI_ESTIMATE,
         "confidence_score": (
             _storage_decimal(confidence, decimal_places=3)
             if confidence is not None

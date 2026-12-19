@@ -31,7 +31,11 @@ def food_definition(*, calories="100", confidence="0.900", ingredients=None):
 
 
 def definition(
-    calories="140", *, confidence="0.9", holistic_provenance="ai_estimate", sources=None
+    calories="140",
+    *,
+    confidence="0.9",
+    holistic_provenance="internal_ai_estimate",
+    sources=None,
 ):
     return {
         "serving_quantity": Decimal("1"),

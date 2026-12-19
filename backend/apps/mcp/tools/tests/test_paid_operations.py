@@ -78,6 +78,9 @@ class PaidOperationTests(MCPToolFixtures, TransactionTestCase):
         self.assertTrue(result["result"]["truncated"])
         receipt = result["result"]["data"]
         proposal = MealProposal.objects.get(pk=receipt["proposal_id"])
+        self.assertEqual(
+            proposal.meal_items[0]["holistic_provenance"], "internal_ai_estimate"
+        )
         self.assertTrue(receipt["proposal_retained"])
         self.assertEqual(receipt["item_count"], len(proposal.meal_items))
         self.assertFalse(receipt["diary_mutated"])

@@ -139,7 +139,7 @@ test('reviews structured fields and adds the submitted version without losing ed
       serving_label: 'Half cup',
       nutrients: { calories: '180' },
       ingredients: [],
-      holistic_provenance: 'community_estimate',
+      holistic_provenance: 'user_entered',
     },
   });
   await click(user, 'Publish & add');

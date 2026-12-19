@@ -12,6 +12,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
+- Food labels distinguish MacroMapper estimates, estimates from external AI clients and exact values supplied by users. The same labels appear in the catalog, meal editor and diary.
 - Missing nutrient values, adjusted estimate labels and food names now use a regular hyphen throughout MacroMapper.
 
 ### Breaking changes

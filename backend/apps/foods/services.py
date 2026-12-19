@@ -579,20 +579,37 @@ def validate_food_data(actor, attrs, instance=None):
     if definition is not None:
         # The manual write path determines attribution, even for an edited food.
         public = visibility == FoodItem.Visibility.PUBLIC
-        if not public and (
-            definition.get("holistic_provenance")
-            == FoodVersionEvidence.Provenance.AI_ESTIMATE
-            or definition.get("client_reported_provider")
+        provenance = FoodVersionEvidence.Provenance
+        declared = definition.get("holistic_provenance")
+        if declared == provenance.INTERNAL_AI_ESTIMATE:
+            raise APIValidationError(
+                {
+                    "definition": {
+                        "holistic_provenance": "Only MacroMapper can issue internal AI estimates."
+                    }
+                }
+            )
+        external = declared == provenance.EXTERNAL_AI_ESTIMATE
+        if not external and (
+            definition.get("client_reported_provider")
             or definition.get("client_reported_model")
         ):
+            raise APIValidationError(
+                {
+                    "definition": {
+                        "holistic_provenance": "Declare external_ai_estimate for client model details."
+                    }
+                }
+            )
+        if external and not public:
             raise APIValidationError(
                 {"visibility": "Client estimates require explicit public visibility."}
             )
         attrs["definition"] = {
             **definition,
-            "holistic_provenance": FoodVersionEvidence.Provenance.COMMUNITY_ESTIMATE
-            if public
-            else FoodVersionEvidence.Provenance.USER_ENTERED,
+            "holistic_provenance": provenance.EXTERNAL_AI_ESTIMATE
+            if external
+            else provenance.USER_ENTERED,
             "confidence_score": 0 if public else definition.get("confidence_score"),
         }
     if instance is not None and definition:

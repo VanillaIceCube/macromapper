@@ -46,6 +46,15 @@ class ProposalReviewTests(ProposalFixtures, TestCase):
                 {"selected_portion_key": "base"},
                 {"evidence": {}},
                 {"provenance": "official"},
+                {"holistic_provenance": "ai_estimate"},
+                {"holistic_provenance": "community_estimate"},
+                {"source_kind": "ai_estimate"},
+                {"nutrient_provenance": {"status": "ai_estimate"}},
+                {
+                    "nutrient_provenance": {
+                        "nutrients": {"calories": {"status": "community_estimate"}}
+                    }
+                },
                 {"nutrient_provenance": {"observation_id": 1}},
                 {"sources": [{**item["sources"][0], "provider": "Retired"}]},
             ):

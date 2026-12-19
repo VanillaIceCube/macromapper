@@ -200,7 +200,7 @@ class RecipeEditingTests(TestCase):
                 "serving_quantity": Decimal("1"),
                 "serving_unit": "item",
                 "serving_label": "1 egg",
-                "holistic_provenance": "ai_estimate",
+                "holistic_provenance": "internal_ai_estimate",
                 "confidence_score": Decimal("0.8"),
                 "nutrients": {"calories": Decimal("120")},
                 "sources": [],

@@ -125,10 +125,17 @@ Proposal results include `estimation_method`, `estimation_provider`, `estimation
 
 #### Client estimates
 
+| Where the values came from | MCP action | Food provenance |
+| --- | --- | --- |
+| The user supplied exact nutrition, including a dictated label | `food.create` | Send `user_entered`. Omit client model details. |
+| The client estimated the food itself | `food.create` | Send `external_ai_estimate` even if the model is unknown. |
+| The user asked MacroMapper to estimate a meal | `proposal.estimate` | MacroMapper assigns `internal_ai_estimate` to new estimates. Catalog matches retain their own provenance. |
+
 When your client estimates a food itself, get permission to share the food and use `food.create` with `visibility` set to `public`. Include either or both of these optional fields in `definition` when known. Omit unknown values and keep private identifiers out of these public labels.
 
 ```json
 {
+  "holistic_provenance": "external_ai_estimate",
   "client_reported_provider": "Example AI",
   "client_reported_model": "Example-1",
   "sources": [{
@@ -140,7 +147,7 @@ When your client estimates a food itself, get permission to share the food and u
 }
 ```
 
-This example shows the attribution portion of a definition. Include the serving and nutrition fields and set `holistic_provenance` to `ai_estimate` even when the model is unknown. MacroMapper stores the submission as an unverified community contribution. This action uses ordinary food write access and incurs no MacroMapper AI charge. `get_food` returns the original attribution on `current_version`. Later reports can add evidence for the same nutrition without replacing the original attribution.
+This example shows the attribution portion of a definition. Include the serving and nutrition fields as well. Client estimates start unverified and use ordinary food write access without a MacroMapper AI charge. `get_food` returns the original model attribution on `current_version`. Later reports can add evidence for the same nutrition without replacing the original attribution.
 
 ### Changes and approval
 

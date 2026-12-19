@@ -39,28 +39,44 @@ const catalogFood = {
 };
 
 describe('meal item adapters', () => {
+  test.each(['user_entered', 'external_ai_estimate'])(
+    'retains %s on a public food when sending it for review',
+    (provenance) => {
+      const current_version = {
+        ...catalogFood.current_version,
+        holistic_provenance: provenance,
+        nutrient_provenance: { status: 'unverified' },
+      };
+      const item = catalogFoodToMealItem({ ...catalogFood, current_version });
+      expect(mealItemToProposalItem(item)).toMatchObject({
+        holistic_provenance: provenance,
+        source_kind: provenance,
+      });
+    },
+  );
+
   test.each([
     ['official_verified', 'official_verified'],
     ['source_backed_ai_ingredients', 'official_verified'],
-    ['partially_source_backed', 'ai_estimate'],
-    ['ai_estimate', 'ai_estimate'],
+    ['partially_source_backed', 'internal_ai_estimate'],
+    ['internal_ai_estimate', 'internal_ai_estimate'],
   ])('keeps AI provenance independent of %s evidence', (status, sourceKind) => {
     const evidence = { status };
     const version = {
       ...catalogFood.current_version,
-      holistic_provenance: 'ai_estimate',
+      holistic_provenance: 'internal_ai_estimate',
       nutrient_provenance: evidence,
       ingredients: [
         {
           ...catalogFood.current_version.ingredients[0],
-          holistic_provenance: 'ai_estimate',
+          holistic_provenance: 'internal_ai_estimate',
           nutrient_provenance: evidence,
         },
       ],
     };
     const item = catalogFoodToMealItem({ ...catalogFood, current_version: version });
     const saved = savedMealItemToEditableMealItem({ ...version, servings: '1' });
-    const expected = { holistic_provenance: 'ai_estimate', source_kind: sourceKind };
+    const expected = { holistic_provenance: 'internal_ai_estimate', source_kind: sourceKind };
     expect(item).toMatchObject({ ...expected, nutrient_provenance: evidence });
     expect(item.ingredients[0]).toMatchObject(expected);
     expect(saved).toMatchObject(expected);
@@ -79,26 +95,27 @@ describe('meal item adapters', () => {
     expect(catalogFood).not.toHaveProperty('key');
   });
 
-  test.each([
-    ['public', 'catalog_estimate'],
-    ['private', 'user_entered'],
-  ])('opens an unversioned %s food without inventing nutrient data', (visibility, sourceKind) => {
-    const item = catalogFoodToMealItem({ id: 1, name: 'New food', visibility });
+  test.each(['public', 'private'])(
+    'opens an unversioned %s food without inventing nutrient data',
+    (visibility) => {
+      const item = catalogFoodToMealItem({ id: 1, name: 'New food', visibility });
 
-    expect(item).toMatchObject({
-      name: 'New food',
-      food_item_id: 1,
-      servings: '1',
-      serving_unit: 'serving',
-      portion_key: 'base',
-      source_kind: sourceKind,
-      nutrients: {},
-      sources: [],
-      ingredients: [],
-    });
-    expect(servingAmountValue(item)).toBe('1');
-    expect(itemNutrientTotal(item, 'calories')).toBeNull();
-  });
+      expect(item).toMatchObject({
+        name: 'New food',
+        food_item_id: 1,
+        servings: '1',
+        serving_unit: 'serving',
+        portion_key: 'base',
+        holistic_provenance: 'user_entered',
+        source_kind: 'user_entered',
+        nutrients: {},
+        sources: [],
+        ingredients: [],
+      });
+      expect(servingAmountValue(item)).toBe('1');
+      expect(itemNutrientTotal(item, 'calories')).toBeNull();
+    },
+  );
 
   test.each([
     ['g', 'g'],

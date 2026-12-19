@@ -75,7 +75,7 @@ class CatalogIntegrityTests(TestCase):
                 definition={
                     "serving_quantity": Decimal("1"),
                     "serving_unit": "item",
-                    "holistic_provenance": "ai_estimate",
+                    "holistic_provenance": "internal_ai_estimate",
                     "confidence_score": Decimal(".8"),
                     "nutrients": {"calories": None},
                 },
@@ -90,13 +90,17 @@ class CatalogIntegrityTests(TestCase):
         self.assertEqual(first["food_version_id"], verified["food_version_id"])
         version = FoodItemVersion.objects.get(pk=first["food_version_id"])
         self.assertEqual(version.evidence_records.count(), 2)
-        self.assertEqual(version.original_evidence.holistic_provenance, "ai_estimate")
-        self.assertEqual(version.preferred_evidence.holistic_provenance, "ai_estimate")
+        self.assertEqual(
+            version.original_evidence.holistic_provenance, "internal_ai_estimate"
+        )
+        self.assertEqual(
+            version.preferred_evidence.holistic_provenance, "internal_ai_estimate"
+        )
         self.assertNotIn("confidence", version.preferred_evidence.nutrient_provenance)
         self.assertNotIn("status", version.preferred_evidence.nutrient_provenance)
         self.assertEqual(verified["nutrient_provenance"]["confidence"]["model"], 0.98)
         self.assertEqual(verified["source_kind"], "official_verified")
-        self.assertEqual(verified["holistic_provenance"], "ai_estimate")
+        self.assertEqual(verified["holistic_provenance"], "internal_ai_estimate")
         self.assertEqual(verified["nutrient_provenance"]["status"], "official_verified")
         replay = _public_estimate_items(estimate(pizza()))[0]
         self.assertEqual(replay["nutrient_provenance"], verified["nutrient_provenance"])
@@ -145,7 +149,7 @@ class CatalogIntegrityTests(TestCase):
                 result = OpenAIMealEstimationProvider(client=client).estimate("pizza")[
                     "meal_items"
                 ][0]
-                self.assertEqual(result["holistic_provenance"], "ai_estimate")
+                self.assertEqual(result["holistic_provenance"], "internal_ai_estimate")
                 self.assertFalse(result["sources"][0]["retrieved_facts"]["retrieved"])
                 self.assertEqual(
                     result["nutrient_provenance"]["research_status"],
@@ -156,13 +160,15 @@ class CatalogIntegrityTests(TestCase):
         self,
     ):
         item = _public_estimate_items(estimate(pizza(ingredients=True)))[0]
-        self.assertEqual(item["holistic_provenance"], "ai_estimate")
+        self.assertEqual(item["holistic_provenance"], "internal_ai_estimate")
         self.assertEqual(item["source_kind"], "official_verified")
         self.assertEqual(
             item["nutrient_provenance"]["status"], "source_backed_ai_ingredients"
         )
         self.assertEqual(item["nutrients"]["calories"], "710")
-        self.assertEqual(item["ingredients"][0]["holistic_provenance"], "ai_estimate")
+        self.assertEqual(
+            item["ingredients"][0]["holistic_provenance"], "internal_ai_estimate"
+        )
         self.assertEqual(item["nutrient_provenance"]["confidence"]["combined"], 0.5)
         with patch("apps.estimates.services.get_estimation_provider") as provider:
             proposal = create_proposal(
@@ -202,7 +208,8 @@ class CatalogIntegrityTests(TestCase):
             "710",
         )
         self.assertEqual(
-            saved.ingredient_snapshot[0]["nutrient_provenance"]["status"], "ai_estimate"
+            saved.ingredient_snapshot[0]["nutrient_provenance"]["status"],
+            "internal_ai_estimate",
         )
 
     def test_source_product_brand_region_serving_and_unretrieved_mismatches(self):
@@ -220,13 +227,13 @@ class CatalogIntegrityTests(TestCase):
                 item = pizza()
                 item["sources"][0]["retrieved_facts"][field] = value
                 result = _public_estimate_items(estimate(item))[0]
-                self.assertEqual(result["holistic_provenance"], "ai_estimate")
+                self.assertEqual(result["holistic_provenance"], "internal_ai_estimate")
 
     def test_partial_source_coverage_does_not_verify_sugar_or_fiber(self):
         item = pizza()
         item["nutrients"].update(sugar="3", fiber="2")
         result = _public_estimate_items(estimate(item))[0]
-        self.assertEqual(result["holistic_provenance"], "ai_estimate")
+        self.assertEqual(result["holistic_provenance"], "internal_ai_estimate")
         self.assertEqual(
             result["nutrient_provenance"]["status"], "partially_source_backed"
         )
@@ -235,10 +242,12 @@ class CatalogIntegrityTests(TestCase):
             "official_verified",
         )
         self.assertEqual(
-            result["nutrient_provenance"]["nutrients"]["sugar"]["status"], "ai_estimate"
+            result["nutrient_provenance"]["nutrients"]["sugar"]["status"],
+            "internal_ai_estimate",
         )
         self.assertEqual(
-            result["nutrient_provenance"]["nutrients"]["fiber"]["status"], "ai_estimate"
+            result["nutrient_provenance"]["nutrients"]["fiber"]["status"],
+            "internal_ai_estimate",
         )
 
     def test_high_confidence_or_url_alone_never_verifies(self):
@@ -247,7 +256,7 @@ class CatalogIntegrityTests(TestCase):
         item["confidence_score"] = "0.999"
         item["sources"][0].pop("retrieved_facts")
         result = _public_estimate_items(estimate(item))[0]
-        self.assertEqual(result["holistic_provenance"], "ai_estimate")
+        self.assertEqual(result["holistic_provenance"], "internal_ai_estimate")
         self.assertEqual(result["sources"], [])
 
     def test_user_edit_clears_verification_but_retains_immutable_lineage(self):
@@ -268,7 +277,8 @@ class CatalogIntegrityTests(TestCase):
         )
         self.assertEqual(unchanged.status_code, 200)
         self.assertEqual(
-            unchanged.data["meal_items"][0]["holistic_provenance"], "ai_estimate"
+            unchanged.data["meal_items"][0]["holistic_provenance"],
+            "internal_ai_estimate",
         )
         self.assertEqual(
             unchanged.data["meal_items"][0]["nutrient_provenance"]["status"],
@@ -353,7 +363,9 @@ class CatalogIntegrityTests(TestCase):
         self.assertEqual(
             result["meal_items"][0]["nutrient_provenance"]["research_status"], "found"
         )
-        self.assertEqual(result["meal_items"][0]["holistic_provenance"], "ai_estimate")
+        self.assertEqual(
+            result["meal_items"][0]["holistic_provenance"], "internal_ai_estimate"
+        )
         self.assertEqual(result["meal_items"][0]["source_kind"], "official_verified")
         self.assertEqual(result["meal_items"][0]["sources"][0]["url"], URL)
         self.assertEqual(
@@ -380,5 +392,5 @@ class CatalogIntegrityTests(TestCase):
                 "Costco pizza"
             )["meal_items"][0]
             self.assertEqual(result["nutrient_provenance"]["research_status"], status)
-            self.assertEqual(result["holistic_provenance"], "ai_estimate")
+            self.assertEqual(result["holistic_provenance"], "internal_ai_estimate")
             self.assertEqual(result["nutrients"]["calories"], 710)

@@ -119,7 +119,7 @@ export function foodPayload(food, nutrients = draftNutrients(food)) {
       serving_quantity: serving_quantity.trim(),
       serving_unit,
       serving_label: serving_label.trim(),
-      holistic_provenance: visibility === 'public' ? 'community_estimate' : 'user_entered',
+      holistic_provenance: 'user_entered',
       nutrients: Object.fromEntries(
         Object.entries(nutrients)
           .filter(([, value]) => value.trim())

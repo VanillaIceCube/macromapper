@@ -145,7 +145,7 @@ class RecipeEvidenceIntegrationTests(TestCase):
         verified = _public_estimate_items(researched_estimate(researched_pizza()))[0]
         self.assertEqual(unverified["food_item_id"], verified["food_item_id"])
         self.assertEqual(unverified["food_version_id"], verified["food_version_id"])
-        self.assertEqual(verified["holistic_provenance"], "ai_estimate")
+        self.assertEqual(verified["holistic_provenance"], "internal_ai_estimate")
         self.assertEqual(verified["nutrient_provenance"]["status"], "official_verified")
         repeated = researched_pizza()
         repeated["confidence_score"] = "0.7"
@@ -197,7 +197,7 @@ class RecipeEvidenceIntegrationTests(TestCase):
     def test_region_remains_part_of_evidence_only(self):
         verified = _public_estimate_items(researched_estimate(researched_pizza()))[0]
         self.assertEqual(verified["nutrient_provenance"]["region"], "US")
-        self.assertEqual(verified["holistic_provenance"], "ai_estimate")
+        self.assertEqual(verified["holistic_provenance"], "internal_ai_estimate")
         self.assertEqual(verified["nutrient_provenance"]["status"], "official_verified")
         raw = researched_pizza()
         raw["region"] = "GB"
@@ -205,8 +205,8 @@ class RecipeEvidenceIntegrationTests(TestCase):
         self.assertEqual(verified["food_item_id"], other["food_item_id"])
         self.assertEqual(verified["food_version_id"], other["food_version_id"])
         self.assertEqual(other["nutrient_provenance"]["region"], "GB")
-        self.assertEqual(other["holistic_provenance"], "ai_estimate")
-        self.assertEqual(other["nutrient_provenance"]["status"], "ai_estimate")
+        self.assertEqual(other["holistic_provenance"], "internal_ai_estimate")
+        self.assertEqual(other["nutrient_provenance"]["status"], "internal_ai_estimate")
         proposal = start_proposal(
             owner=self.owner,
             entry_date=date(2026, 11, 11),
@@ -245,15 +245,16 @@ class RecipeEvidenceIntegrationTests(TestCase):
         waiting = draft()
         verified = _public_estimate_items(researched_estimate(researched_pizza()))[0]
         self.assertEqual(verified["food_version_id"], before.food_version_id)
-        self.assertEqual(verified["holistic_provenance"], "ai_estimate")
+        self.assertEqual(verified["holistic_provenance"], "internal_ai_estimate")
         self.assertEqual(verified["nutrient_provenance"]["status"], "official_verified")
         before.refresh_from_db()
         self.assertEqual(MealItemSerializer(before).data, saved_data)
         self.assertEqual(
-            before.food_version_evidence.holistic_provenance, "ai_estimate"
+            before.food_version_evidence.holistic_provenance, "internal_ai_estimate"
         )
         self.assertEqual(
-            before.food_version.preferred_evidence.holistic_provenance, "ai_estimate"
+            before.food_version.preferred_evidence.holistic_provenance,
+            "internal_ai_estimate",
         )
         self.assertNotEqual(
             before.food_version_evidence_id, before.food_version.preferred_evidence.pk

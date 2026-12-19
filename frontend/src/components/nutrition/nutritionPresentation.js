@@ -21,8 +21,8 @@ export const macroCalorieSegments = (values) =>
 
 export const foodProvenanceLabels = {
   official: 'Official',
-  community_estimate: 'Community Estimate',
-  ai_estimate: 'AI Estimate',
+  internal_ai_estimate: 'Internal AI Estimate',
+  external_ai_estimate: 'External AI Estimate',
   user_modified_estimate: 'User Adjusted',
   user_entered: 'User Entered',
 };
@@ -38,10 +38,11 @@ function evidenceLabel({
   source_kind,
 }) {
   const status = evidence?.status;
-  if (provenance === 'ai_estimate') {
-    if (status === 'official_verified') return 'AI Estimate · Verified nutrients';
-    if (status === 'source_backed_ai_ingredients') return 'AI Estimate · Verified totals';
-    if (status === 'partially_source_backed') return 'AI Estimate · Partially verified';
+  if (provenance === 'internal_ai_estimate' || provenance === 'external_ai_estimate') {
+    const label = foodProvenanceLabels[provenance];
+    if (status === 'official_verified') return `${label} · Verified nutrients`;
+    if (status === 'source_backed_ai_ingredients') return `${label} · Verified totals`;
+    if (status === 'partially_source_backed') return `${label} · Partially verified`;
   }
   const official = provenance === 'official' || source_kind === 'official_verified';
   if (status === 'unverified' && official) return 'Official source · Unverified nutrients';
@@ -61,9 +62,9 @@ export const foodEvidenceLabel = (item) =>
 const draftSourceLabels = {
   official_verified: 'Official / Verified',
   catalog_estimate: 'Catalog Estimate',
-  community_estimate: foodProvenanceLabels.community_estimate,
-  ai_estimate: foodProvenanceLabels.ai_estimate,
-  user_modified_estimate: 'AI Estimate - Adjusted by You',
+  internal_ai_estimate: foodProvenanceLabels.internal_ai_estimate,
+  external_ai_estimate: foodProvenanceLabels.external_ai_estimate,
+  user_modified_estimate: 'Adjusted by You',
   user_entered: foodProvenanceLabels.user_entered,
 };
 
@@ -73,7 +74,7 @@ export const draftFoodSourceLabel = (item) =>
 export function mealProvenanceLabel(estimateSource) {
   if (estimateSource === undefined) return 'Not recorded';
   if (estimateSource === null) return 'Direct entry';
-  if (estimateSource.estimation_method === 'ai') return draftSourceLabels.ai_estimate;
+  if (estimateSource.estimation_method === 'ai') return draftSourceLabels.internal_ai_estimate;
   if (estimateSource.estimation_method === 'catalog') return draftSourceLabels.catalog_estimate;
   return 'Meal estimate';
 }

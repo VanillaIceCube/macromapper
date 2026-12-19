@@ -121,7 +121,7 @@ class CatalogPublicationTests(ProposalFixtures, TestCase):
         self.assertIsNotNone(shared_apple.signature)
         self.assertEqual(
             shared_apple.current_version.preferred_evidence.holistic_provenance,
-            FoodVersionEvidence.Provenance.AI_ESTIMATE,
+            FoodVersionEvidence.Provenance.INTERNAL_AI_ESTIMATE,
         )
         self.assertEqual(
             shared_apple.current_version.original_evidence.estimation_provider, "OpenAI"
@@ -206,7 +206,7 @@ class CatalogPublicationTests(ProposalFixtures, TestCase):
         self.assertEqual(saved_version.food_item.visibility, FoodItem.Visibility.PUBLIC)
         self.assertEqual(
             saved_version.preferred_evidence.holistic_provenance,
-            FoodVersionEvidence.Provenance.AI_ESTIMATE,
+            FoodVersionEvidence.Provenance.INTERNAL_AI_ESTIMATE,
         )
         self.assertEqual(
             FoodItem.objects.filter(visibility=FoodItem.Visibility.PRIVATE).count(), 0

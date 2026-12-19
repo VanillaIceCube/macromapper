@@ -174,6 +174,30 @@ def version_signature(version):
 
 def evidence_signature(evidence_record, sources, *, provenance, evidence):
     """Use a stable byte representation across changes to API and model names."""
+    # These tokens are part of the existing digest format only. Keep unlabelled
+    # external estimates distinct from manual submissions of the same nutrition.
+    if provenance == "internal_ai_estimate":
+        provenance = "ai_estimate"
+        evidence = dict(evidence)
+        if evidence.get("status") == "internal_ai_estimate":
+            evidence["status"] = "ai_estimate"
+        if "nutrients" in evidence:
+            evidence["nutrients"] = {
+                key: {**field, "status": "ai_estimate"}
+                if field.get("status") == "internal_ai_estimate"
+                else field
+                for key, field in evidence["nutrients"].items()
+            }
+    elif provenance == "external_ai_estimate" and (
+        evidence_record.client_reported_provider
+        or evidence_record.client_reported_model
+    ):
+        provenance = "community_estimate"
+    elif (
+        provenance == "user_entered"
+        and evidence_record.food_version.food_item.visibility == "public"
+    ):
+        provenance = "community_estimate"
     if evidence.get("status") == "source_backed_ai_ingredients":
         evidence = {**evidence, "status": "source_backed_ai_components"}
     payload = {

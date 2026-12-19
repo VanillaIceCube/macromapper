@@ -374,8 +374,8 @@ class FoodVersionEvidence(models.Model):
 
     class Provenance(models.TextChoices):
         OFFICIAL = "official", "Official"
-        COMMUNITY_ESTIMATE = "community_estimate", "Community estimate"
-        AI_ESTIMATE = "ai_estimate", "AI estimate"
+        INTERNAL_AI_ESTIMATE = "internal_ai_estimate", "Internal AI estimate"
+        EXTERNAL_AI_ESTIMATE = "external_ai_estimate", "External AI estimate"
         USER_MODIFIED_ESTIMATE = (
             "user_modified_estimate",
             "User-modified estimate",
@@ -487,12 +487,12 @@ class FoodVersionEvidence(models.Model):
             "official_verified": 3,
             "source_backed_ai_ingredients": 3,
             "partially_source_backed": 2,
-            "ai_estimate": 1,
+            "internal_ai_estimate": 1,
         }.get(display_evidence(self).get("status"), 0)
         provenance = {
             self.Provenance.OFFICIAL: 4,
-            self.Provenance.COMMUNITY_ESTIMATE: 3,
-            self.Provenance.AI_ESTIMATE: 2,
+            self.Provenance.EXTERNAL_AI_ESTIMATE: 2,
+            self.Provenance.INTERNAL_AI_ESTIMATE: 2,
             self.Provenance.USER_ENTERED: 1,
             self.Provenance.USER_MODIFIED_ESTIMATE: 0,
         }[self.holistic_provenance]

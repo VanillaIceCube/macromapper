@@ -120,7 +120,7 @@ const estimatedTaco = {
     ...apple.current_version,
     id: 10,
     serving_label: 'one taco',
-    holistic_provenance: 'ai_estimate',
+    holistic_provenance: 'internal_ai_estimate',
     confidence_score: '0.910',
     sources: [
       {
@@ -161,7 +161,7 @@ const breakfastBurrito = {
         serving_quantity: '1.000',
         serving_unit: 'item',
         serving_label: 'one tortilla',
-        holistic_provenance: 'ai_estimate',
+        holistic_provenance: 'internal_ai_estimate',
         confidence_score: '0.900',
         nutrients: [{ key: 'calories', name: 'Calories', unit: 'kcal', amount: '200.0000' }],
         ingredients: [],
@@ -174,7 +174,7 @@ const breakfastBurrito = {
         serving_quantity: '1.000',
         serving_unit: 'serving',
         serving_label: 'one serving',
-        holistic_provenance: 'ai_estimate',
+        holistic_provenance: 'internal_ai_estimate',
         confidence_score: '0.850',
         nutrients: [{ key: 'calories', name: 'Calories', unit: 'kcal', amount: '450.0000' }],
         ingredients: [],
@@ -206,8 +206,8 @@ const estimatedProposal = {
         { key: 'base', label: 'one taco', unit_label: 'serving', serving_multiplier: '1' },
       ],
       portion_key: 'base',
-      holistic_provenance: 'ai_estimate',
-      source_kind: 'ai_estimate',
+      holistic_provenance: 'internal_ai_estimate',
+      source_kind: 'internal_ai_estimate',
       confidence_score: '0.910',
       is_user_modified: false,
       nutrients: {
@@ -1600,7 +1600,7 @@ describe('DiaryPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'search foods' }));
 
     expect(await within(dialog).findByText('San Diego Taco Co.')).toBeVisible();
-    expect(within(dialog).queryByText('AI Estimate')).not.toBeInTheDocument();
+    expect(within(dialog).queryByText('Internal AI Estimate')).not.toBeInTheDocument();
     expect(within(dialog).queryByText('91% Confidence')).not.toBeInTheDocument();
     expect(
       within(dialog).queryByRole('link', { name: 'Restaurant nutrition reference' }),
@@ -1613,7 +1613,7 @@ describe('DiaryPage', () => {
       name: 'Carne Asada Taco catalog details',
     });
     const catalogProducer = within(catalogDetails).getByText('San Diego Taco Co.');
-    const catalogProvenance = within(catalogDetails).getByText('AI Estimate');
+    const catalogProvenance = within(catalogDetails).getByText('Internal AI Estimate');
     const catalogConfidence = within(catalogDetails).getByText('91% Confidence');
     expect(catalogProducer.compareDocumentPosition(catalogProvenance)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
@@ -1657,7 +1657,7 @@ describe('DiaryPage', () => {
       name: 'Carne Asada Taco estimate details',
     });
     const mealItemProducer = within(mealItemDetails).getByText('San Diego Taco Co.');
-    const mealItemProvenance = within(mealItemDetails).getByText('AI Estimate');
+    const mealItemProvenance = within(mealItemDetails).getByText('Internal AI Estimate');
     const mealItemConfidence = within(mealItemDetails).getByText('91%');
     expect(mealItemProvenance.compareDocumentPosition(mealItemProducer)).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
@@ -1777,7 +1777,7 @@ describe('DiaryPage', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Apply adjustment' }));
 
     expect(await within(dialog).findByLabelText('Calories for Carne Asada Taco')).toBeVisible();
-    expect(source.getByText('AI Estimate')).toBeVisible();
+    expect(source.getByText('Internal AI Estimate')).toBeVisible();
     expect(source.getByText('OpenAI')).toBeVisible();
     expect(source.getByText('84%')).toBeVisible();
     expect(adjustMeal).toHaveBeenCalledWith(

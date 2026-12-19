@@ -120,9 +120,7 @@ and **Your meal** share a draft and a save action. Filter the catalog by visibil
 origin, producer or provenance. Select a food’s name to inspect its nutrition and
 sources, or use the plus or check to add or remove it. Portion edits update the
 chart and totals. Each saved meal shows its provenance and confidence.
-Official/verified, catalog-estimate, AI-estimate, and **AI estimate - adjusted
-by you** labels always accompany their sources and confidence rather than
-relying on color alone. AI estimates create public catalog definitions. Edits to consumed nutrition and ingredients stay private on the meal and its ingredient rows.
+**Internal AI Estimate** identifies MacroMapper's estimates. **External AI Estimate** identifies estimates from another client. **User Entered** covers exact values provided by the user through the web app or MCP. Nutrient verification appears separately. AI estimates create public catalog definitions. Edits to consumed nutrition and ingredients stay private on the meal and its ingredient rows.
 
 The [meal client](src/services/meals/mealApiClient.js) uses `/api/food-items/`, `/api/meal-entries/` and `/api/meal-proposals/`. Daily results contain `entry_date`, `meal_entries` and `totals`. Meals use `title` and `meal_items`. Each food has a `name`. The [editor adapters](src/domain/meal-item/adapters.js) read `ingredient_snapshot` from a saved portion and `ingredients` from recipes and drafts, keeping `food_version_id`, `portion_key`, `holistic_provenance` and `nutrient_provenance`. Sources use `publisher` and `retrieved_facts`. Estimate requests use `original_description`. Adjustments use `change_request` and return `change_summary`. [Complete API](../backend/README.md#meal-diary-api)
 

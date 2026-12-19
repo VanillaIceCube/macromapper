@@ -223,14 +223,19 @@ test('explains official parent, AI ingredients, nutrient coverage and confidence
         confidence: { model: 0.98, nutrient_provenance: null, combined: 0.5 },
         nutrients: {
           calories: { status: 'official_verified' },
-          sugar: { status: 'ai_estimate' },
+          sugar: { status: 'internal_ai_estimate' },
         },
       },
       sources: [
         { title: 'Costco nutrition', url: 'https://www.costco.com/nutrition', is_official: true },
       ],
       ingredients: [
-        row({ key: 'crust', name: 'Crust', source_kind: 'ai_estimate', confidence_score: '.5' }),
+        row({
+          key: 'crust',
+          name: 'Crust',
+          source_kind: 'internal_ai_estimate',
+          confidence_score: '.5',
+        }),
       ],
     }),
   );
@@ -240,7 +245,7 @@ test('explains official parent, AI ingredients, nutrient coverage and confidence
     screen.getByText('Official source for parent; ingredients estimated by AI.'),
   ).toBeVisible();
   expect(screen.getByText('calories: Official source verified')).toBeVisible();
-  expect(screen.getByText('sugar: Estimated; not source verified')).toBeVisible();
+  expect(screen.getByText('sugar: Internal AI estimate')).toBeVisible();
   expect(screen.getByText(/Combined confidence: 50%/)).toBeVisible();
   expect(screen.getByRole('link', { name: 'Costco nutrition' })).toHaveAttribute(
     'href',
@@ -248,7 +253,7 @@ test('explains official parent, AI ingredients, nutrient coverage and confidence
   );
   await userEvent.click(screen.getByRole('button', { name: '1 ingredient in Costco Pizza' }));
   await details('Crust');
-  expect(screen.getByText('AI Estimate')).toBeVisible();
+  expect(screen.getByText('Internal AI Estimate')).toBeVisible();
 });
 
 test.each([
@@ -257,8 +262,8 @@ test.each([
 ])('shows %s research warning', async (status, message) => {
   renderRow(
     row({
-      nutrient_provenance: { status: 'ai_estimate', research_status: status },
-      source_kind: 'ai_estimate',
+      nutrient_provenance: { status: 'internal_ai_estimate', research_status: status },
+      source_kind: 'internal_ai_estimate',
     }),
   );
   await details('Costco Pizza');

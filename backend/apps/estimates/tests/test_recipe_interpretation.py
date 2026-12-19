@@ -226,7 +226,7 @@ class InitialRecipeInterpretationTests(TestCase):
                     {"key": "small", "label": "Small", "weight_grams": "150"},
                     {"key": "large", "label": "Large", "weight_grams": "225"},
                 ],
-                "holistic_provenance": "ai_estimate",
+                "holistic_provenance": "internal_ai_estimate",
                 "confidence_score": Decimal("0.9"),
                 "nutrients": {"calories": Decimal("100")},
                 "sources": [],

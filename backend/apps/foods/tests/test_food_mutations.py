@@ -12,6 +12,26 @@ from .helpers import FoodApiFixtures
 
 
 class FoodMutationTests(FoodApiFixtures, APITestCase):
+    def test_external_estimate_needs_explicit_public_visibility(self):
+        self.client.force_authenticate(self.owner)
+        payload = self.private_food_payload()
+        payload["definition"]["holistic_provenance"] = "external_ai_estimate"
+        before = FoodItem.objects.count()
+        private = self.client.post("/api/food-items/", payload, format="json")
+        self.assertEqual(private.status_code, 400, private.data)
+        self.assertIn("visibility", private.data)
+        self.assertEqual(FoodItem.objects.count(), before)
+        payload["visibility"] = "public"
+        public = self.client.post("/api/food-items/", payload, format="json")
+        self.assertEqual(public.status_code, 201, public.data)
+        version = public.data["current_version"]
+        self.assertEqual(version["holistic_provenance"], "external_ai_estimate")
+        self.assertEqual(version["nutrient_provenance"]["status"], "unverified")
+        self.assertEqual(
+            version["nutrient_provenance"]["nutrients"]["calories"]["status"],
+            "external_ai_estimate",
+        )
+
     def test_rest_cannot_claim_mcp_attribution(self):
         self.client.force_authenticate(self.owner)
         for field in ("client_reported_provider", "client_reported_model"):
@@ -102,6 +122,9 @@ class FoodMutationTests(FoodApiFixtures, APITestCase):
                 self.assertIn(key, result.data)
         for extra in (
             {"provenance": "official"},
+            {"holistic_provenance": "ai_estimate"},
+            {"holistic_provenance": "community_estimate"},
+            {"holistic_provenance": "internal_ai_estimate"},
             {"evidence": {}},
             {"components": []},
             {
@@ -183,14 +206,14 @@ class FoodMutationTests(FoodApiFixtures, APITestCase):
         self.assertEqual(first.status_code, 201, first.data)
         self.assertEqual(first.data["product_code"], "00127")
         self.assertEqual(
-            first.data["current_version"]["holistic_provenance"], "community_estimate"
+            first.data["current_version"]["holistic_provenance"], "user_entered"
         )
         self.assertEqual(first.data["current_version"]["confidence_score"], "0.000")
         self.assertEqual(
             first.data["current_version"]["nutrient_provenance"]["nutrients"][
                 "calories"
             ],
-            {"status": "community_estimate", "source_urls": []},
+            {"status": "user_entered", "source_urls": []},
         )
         self.client.force_authenticate(self.other_user)
         other = self.client.get(

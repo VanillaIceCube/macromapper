@@ -22,6 +22,26 @@ from .helpers import MCPToolFixtures, definition
 
 @skipUnless(settings.MCP_ENABLED, "Run the enabled app-owned OAuth profile")
 class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
+    def test_user_instructions_and_external_estimates_without_model_are_distinct(self):
+        for provenance in ("user_entered", "external_ai_estimate"):
+            payload = {
+                "name": "Example toast",
+                "origin": "generic",
+                "visibility": "public",
+                "definition": {**definition(), "holistic_provenance": provenance},
+            }
+            self.execute(self.request("food.create", payload=payload))
+        version = FoodItem.objects.get(name="Example toast").versions.get()
+        records = version.evidence_records.all()
+        self.assertEqual(
+            list(records.values_list("holistic_provenance", flat=True)),
+            ["user_entered", "external_ai_estimate"],
+        )
+        for record in records:
+            self.assertEqual(record.nutrient_provenance["status"], "unverified")
+            self.assertFalse(record.client_reported_model)
+        self.assertFalse(AIUsage.objects.exists())
+
     def test_food_create_preserves_research_without_granting_verification(self):
         self.token.scope = " ".join([READ, WRITE])
         self.token.save()
@@ -39,6 +59,7 @@ class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
             "definition": {
                 **definition(),
                 "sources": [citation],
+                "holistic_provenance": "external_ai_estimate",
                 "client_reported_provider": "Example AI",
                 "client_reported_model": "Example-1",
             },
@@ -48,7 +69,7 @@ class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
         saved = queries.get_record(self.raw, "foods", food_id)["data"][
             "current_version"
         ]
-        self.assertEqual(saved["holistic_provenance"], "community_estimate")
+        self.assertEqual(saved["holistic_provenance"], "external_ai_estimate")
         self.assertFalse(saved["estimation_model"])
         self.assertFalse(saved["estimation_provider"])
         self.assertEqual(saved["client_reported_provider"], "Example AI")
@@ -73,7 +94,11 @@ class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
             {"client_reported_model": "Second"},
             {"client_reported_provider": "Example AI"},
         ):
-            payload["definition"] = {**definition(), **attribution}
+            payload["definition"] = {
+                **definition(),
+                "holistic_provenance": "external_ai_estimate",
+                **attribution,
+            }
             self.execute(self.request("food.create", payload=payload))
         food = FoodItem.objects.get(name=payload["name"])
         version = food.versions.get()
@@ -95,6 +120,14 @@ class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
         for visibility, fields in (
             ({}, {"client_reported_model": "Example"}),
             ({"visibility": "private"}, {"holistic_provenance": "ai_estimate"}),
+            (
+                {"visibility": "private"},
+                {"holistic_provenance": "external_ai_estimate"},
+            ),
+            ({"visibility": "public"}, {"holistic_provenance": "internal_ai_estimate"}),
+            ({"visibility": "public"}, {"holistic_provenance": "community_estimate"}),
+            ({"visibility": "public"}, {"holistic_provenance": "ai_estimate"}),
+            ({"visibility": "public"}, {"client_reported_model": "Example"}),
             ({"visibility": "private"}, {"client_reported_provider": "Example"}),
             ({"visibility": "private"}, {"client_reported_model": "Example"}),
             ({"visibility": "public"}, {"client_reported_model": "  "}),
@@ -133,7 +166,6 @@ class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
             "producer": "",
             "definition": definition(),
         }
-        payload["definition"]["holistic_provenance"] = "official"
         food_id = self.execute(self.request("food.create", payload=payload))["result"][
             "data"
         ]["id"]
@@ -171,6 +203,10 @@ class MCPCatalogOperationTests(MCPToolFixtures, TestCase):
         definition_fields = schema["fields"]["definition"]["fields"]
         self.assertIn("ingredients", definition_fields)
         self.assertIn("holistic_provenance", definition_fields)
+        self.assertEqual(
+            set(definition_fields["holistic_provenance"]["choices"]),
+            {"user_entered", "external_ai_estimate"},
+        )
         update = operations.operation_schema(self.raw, "food.update")["data"]["fields"]
         for field in ("client_reported_provider", "client_reported_model"):
             self.assertFalse(definition_fields[field]["required"])

@@ -13,7 +13,9 @@ function sourceKind(provenance, evidence) {
   ) {
     return 'official_verified';
   }
-  return provenance === 'ai_estimate' ? 'ai_estimate' : 'catalog_estimate';
+  return provenance === 'internal_ai_estimate' || provenance === 'external_ai_estimate'
+    ? provenance
+    : 'catalog_estimate';
 }
 
 const withPortionSelection = (item) => {
@@ -47,7 +49,7 @@ const ingredientSnapshotToMealItem = (ingredient) =>
     serving_volume_ml: ingredient.serving_volume_ml ?? null,
     portion_options: ingredient.portion_options || [],
     portion_key: ingredient.portion_key,
-    holistic_provenance: ingredient.holistic_provenance || 'community_estimate',
+    holistic_provenance: ingredient.holistic_provenance || 'user_entered',
     source_kind: sourceKind(ingredient.holistic_provenance, ingredient.nutrient_provenance),
     nutrient_provenance: ingredient.nutrient_provenance,
     confidence_score: ingredient.confidence_score,
@@ -58,9 +60,7 @@ const ingredientSnapshotToMealItem = (ingredient) =>
 
 export const catalogFoodToMealItem = (food) => {
   const version = food.submitted_version ?? food.current_version ?? {};
-  const provenance =
-    version.holistic_provenance ||
-    (food.visibility === 'private' ? 'user_entered' : 'community_estimate');
+  const provenance = version.holistic_provenance || 'user_entered';
   return withPortionSelection({
     key: nextKey('meal-food', food.id),
     food_item_id: food.id,
@@ -120,7 +120,7 @@ export const mealItemToProposalItem = (item) => ({
   serving_volume_ml: item.serving_volume_ml ?? null,
   portion_options: item.portion_options || [],
   portion_key: item.portion_key,
-  holistic_provenance: item.holistic_provenance || 'community_estimate',
+  holistic_provenance: item.holistic_provenance || 'user_entered',
   source_kind: item.source_kind || sourceKind(item.holistic_provenance, item.nutrient_provenance),
   confidence_score: item.confidence_score ?? null,
   is_user_modified: Boolean(item.is_user_modified),

@@ -61,7 +61,7 @@ def verification_status(coverage, inferred_ingredients=False):
         field.get("status") == "official_verified" for field in coverage.values()
     )
     if not verified:
-        return "ai_estimate"
+        return "internal_ai_estimate"
     if verified < len(coverage):
         return "partially_source_backed"
     if inferred_ingredients:
@@ -87,7 +87,7 @@ def estimate_evidence(item, *, research_status="not_attempted"):
             ):
                 urls.append(source["url"])
         coverage[field] = {
-            "status": "official_verified" if urls else "ai_estimate",
+            "status": "official_verified" if urls else "internal_ai_estimate",
             "source_urls": urls,
         }
     children = item.get("ingredients", [])

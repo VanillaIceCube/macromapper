@@ -130,7 +130,9 @@ class EstimatedFood(BaseModel):
     serving_volume_ml: float | None = Field(default=None, gt=0)
     natural_servings: list[NaturalServing] = Field(default_factory=list, max_length=12)
     nutrient_basis: Literal["per_base_serving", "total_consumed"] = "per_base_serving"
-    holistic_provenance: Literal["official", "ai_estimate"] = "ai_estimate"
+    holistic_provenance: Literal["official", "internal_ai_estimate"] = (
+        "internal_ai_estimate"
+    )
     confidence_score: float = Field(ge=0, le=1)
     catalog_search_terms: list[str] = Field(default_factory=list, max_length=10)
     catalog_defining_terms: list[str] = Field(default_factory=list, max_length=12)
@@ -237,7 +239,7 @@ known, such as "KFC Fried Chicken, Fries & Biscuit". Mention the company once, i
 only the key foods, keep the title to 80 characters or fewer, and never copy the full
 input description. Search for official brand or restaurant
 nutrition pages first. Mark an item official only when its nutrient values are directly
-supported by an official published source; otherwise mark it ai_estimate. Preserve source
+supported by an official published source; otherwise mark it internal_ai_estimate. Preserve source
 URLs and identify which sources are official. Food names, producer names, serving labels,
 and source metadata may be published in a public food catalog. Include only reusable food
 identity and nutrition information in those fields. Never include a person's name, meal
@@ -473,8 +475,8 @@ def _serialize_food(food: EstimatedFood, *, key: str, depth: int = 0) -> dict:
     data["key"] = key
     data["food_item_id"] = None
     data["food_version_id"] = None
-    data["holistic_provenance"] = FoodVersionEvidence.Provenance.AI_ESTIMATE
-    data["source_kind"] = "ai_estimate"
+    data["holistic_provenance"] = FoodVersionEvidence.Provenance.INTERNAL_AI_ESTIMATE
+    data["source_kind"] = "internal_ai_estimate"
     data["ingredients"] = [
         _serialize_food(ingredient, key=f"{key}.{index}", depth=depth + 1)
         for index, ingredient in enumerate(food.ingredients)
@@ -708,7 +710,7 @@ class OpenAIMealEstimationProvider:
         item["source_kind"] = (
             "official_verified"
             if item["nutrient_provenance"]["status"] in VERIFIED_TOTALS
-            else "ai_estimate"
+            else "internal_ai_estimate"
         )
         return item
 

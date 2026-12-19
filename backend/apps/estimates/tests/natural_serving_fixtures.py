@@ -34,7 +34,7 @@ class NaturalServingFixtures:
                 "serving_label": "1 small apple",
                 "serving_weight_grams": Decimal("150"),
                 "natural_servings": cls.sizes,
-                "holistic_provenance": "ai_estimate",
+                "holistic_provenance": "internal_ai_estimate",
                 "confidence_score": Decimal("0.8"),
                 "nutrients": {"calories": Decimal("80")},
                 "sources": [],
