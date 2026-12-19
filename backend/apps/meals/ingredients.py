@@ -74,6 +74,16 @@ def _ingredient(row, child_nutrients, children):
     evidence_record = row.food_version_evidence
     child = evidence_record.food_version
     modified = row.is_user_modified
+    overrides = row.evidence_overrides or {}
+    provenance = display_evidence(evidence_record)
+    if modified and "nutrient_provenance" not in overrides:
+        provenance = adjusted_evidence(provenance)
+    sources = []
+    for source in evidence_record.sources.all():
+        citation = source_data(source)
+        if source.pk in overrides.get("official_source_ids", ()):
+            citation["is_official"] = True
+        sources.append(citation)
     return {
         "food_item_id": child.food_item_id,
         "food_version_id": child.id,
@@ -99,9 +109,7 @@ def _ingredient(row, child_nutrients, children):
         "holistic_provenance": "user_modified_estimate"
         if modified
         else evidence_record.holistic_provenance,
-        "nutrient_provenance": adjusted_evidence(display_evidence(evidence_record))
-        if modified
-        else display_evidence(evidence_record),
+        "nutrient_provenance": overrides.get("nutrient_provenance", provenance),
         "confidence_score": (
             str(evidence_record.confidence_score)
             if not modified and evidence_record.confidence_score is not None
@@ -117,6 +125,6 @@ def _ingredient(row, child_nutrients, children):
             for key, amount in child_nutrients.items()
             if amount is not None
         ],
-        "sources": [source_data(source) for source in evidence_record.sources.all()],
+        "sources": sources,
         "ingredients": children,
     }
