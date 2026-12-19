@@ -57,7 +57,8 @@ test('keeps manual values separate from the ordered ingredients in a private rec
   recipe.visibility = 'private';
   expect(validateFood(recipe)).toEqual({});
   const totals = recipeNutrition(recipe.ingredients);
-  const payload = foodPayload(recipe, totals);
+  const payload = foodPayload(recipe);
+  expect(payload.definition.nutrients).toEqual(totals);
   expect(payload.definition.nutrients).toEqual({ calories: '180' });
   expect(payload.definition.ingredients).toEqual([
     { food_item_id: 1, food_version_id: 10, servings: '1', position: 0 },

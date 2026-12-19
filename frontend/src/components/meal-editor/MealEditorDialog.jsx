@@ -67,6 +67,10 @@ const mealDraftFingerprint = ({ title, notes, entryDate, category, items }) =>
     items,
   });
 
+function estimateContext({ estimation_provider, estimation_method, confidence_score }) {
+  return { estimation_provider, estimation_method, confidence_score };
+}
+
 export default function MealEditorDialog({
   date,
   meal,
@@ -103,11 +107,11 @@ export default function MealEditorDialog({
   const checkingSnacks = Boolean(
     open && category === 'snack' && entryDate && !Object.hasOwn(snacksByDate, entryDate),
   );
-  const target = category === 'snack' ? snacksByDate[entryDate] : null;
-  const addingToSnacks = target && target.id !== meal?.id;
-  const entryTitle = addingToSnacks ? target.title : title;
+  const destinationSnacks = category === 'snack' ? snacksByDate[entryDate] : null;
+  const addingToSnacks = destinationSnacks && destinationSnacks.id !== meal?.id;
+  const entryTitle = addingToSnacks ? destinationSnacks.title : title;
   const entryNotes = addingToSnacks
-    ? (snackNotes[entryDate] ?? [target.notes, notes].filter(Boolean).join('\n\n'))
+    ? (snackNotes[entryDate] ?? [destinationSnacks.notes, notes].filter(Boolean).join('\n\n'))
     : notes;
   const noteLength = Array.from(entryNotes.trim()).length;
   const notesTooLong = noteLength > 2000;
@@ -226,11 +230,7 @@ export default function MealEditorDialog({
       setLastRemoval(null);
       setPane('draft');
       setProposalId(proposal.id);
-      setProposalContext({
-        estimation_provider: proposal.estimation_provider,
-        estimation_method: proposal.estimation_method,
-        confidence_score: proposal.confidence_score,
-      });
+      setProposalContext(estimateContext(proposal));
       setBaselineFingerprint(
         mealDraftFingerprint({
           title: proposalTitle,
@@ -303,6 +303,16 @@ export default function MealEditorDialog({
     });
   };
 
+  function draftPayload(draftNotes) {
+    return {
+      entry_date: entryDate,
+      category,
+      title: entryTitle.trim(),
+      notes: draftNotes.trim(),
+      meal_items: items.map(mealItemToProposalItem),
+    };
+  }
+
   const applyAdjustment = async () => {
     if (!isCurrentSession()) return;
     if (!entryDate) {
@@ -321,20 +331,15 @@ export default function MealEditorDialog({
     setError('');
     setAdjustmentFeedback(null);
     try {
-      const draft = {
-        entry_date: entryDate,
-        category,
-        title: entryTitle.trim(),
-        notes: notes.trim(),
-        meal_items: items.map(mealItemToProposalItem),
-      };
+      // An adjustment concerns this draft alone. Only saving includes the day's other notes.
+      const draft = { change_request: request, ...draftPayload(notes) };
       let result;
       if (meal) {
-        result = await adjustMeal(meal.id, { change_request: request, ...draft });
+        result = await adjustMeal(meal.id, draft);
       } else if (proposalId) {
-        result = await followUpMealProposal(proposalId, { change_request: request, ...draft });
+        result = await followUpMealProposal(proposalId, draft);
       } else {
-        result = await createDraftAdjustment({ change_request: request, ...draft });
+        result = await createDraftAdjustment(draft);
       }
       if (!isCurrentSession()) return;
       const updatedProposal = result.proposal;
@@ -350,11 +355,7 @@ export default function MealEditorDialog({
         setDraftItems(updatedProposal.meal_items.map(proposalItemToMealItem));
         setLastRemoval(null);
         if (!meal) {
-          setProposalContext({
-            estimation_provider: updatedProposal.estimation_provider,
-            estimation_method: updatedProposal.estimation_method,
-            confidence_score: updatedProposal.confidence_score,
-          });
+          setProposalContext(estimateContext(updatedProposal));
         }
         setAdjustment('');
         setAdjustmentFeedback({ severity: 'success', message: result.change_summary });
@@ -413,32 +414,20 @@ export default function MealEditorDialog({
     setSaving(true);
     setError('');
     try {
+      const draft = draftPayload(entryNotes);
       const review =
-        category === 'snack' && (!target || addingToSnacks)
-          ? { expected_snacks_updated_at: target?.updated_at ?? null }
+        category === 'snack' && (!destinationSnacks || addingToSnacks)
+          ? { expected_snacks_updated_at: destinationSnacks?.updated_at ?? null }
           : null;
       if (proposalId) {
-        await updateMealProposal(proposalId, {
-          title: entryTitle.trim(),
-          notes: entryNotes.trim(),
-          entry_date: entryDate,
-          category,
-          meal_items: items.map(mealItemToProposalItem),
-        });
+        await updateMealProposal(proposalId, draft);
         if (!isCurrentSession()) return;
         if (review) await acceptMealProposal(proposalId, review);
         else await acceptMealProposal(proposalId);
         if (isCurrentSession()) onSaved(`${entryLabel} added.`);
         return;
       }
-      const payload = {
-        ...review,
-        entry_date: entryDate,
-        category,
-        title: entryTitle.trim(),
-        notes: entryNotes.trim(),
-        meal_items: items.map(mealItemToProposalItem),
-      };
+      const payload = { ...draft, ...review };
       if (meal)
         await updateMealFromDraft(meal.id, { ...payload, expected_updated_at: meal.updated_at });
       else await createMealFromDraft(payload);

@@ -41,9 +41,6 @@ class MealEntryViewSet(viewsets.ModelViewSet):
             query.pop("expected_updated_at", None)
         return meals_for(self.request.user, query)
 
-    def perform_create(self, serializer):
-        serializer.save()
-
     def perform_destroy(self, instance):
         timestamps = self.request.query_params.getlist("expected_updated_at")
         if len(timestamps) != 1:

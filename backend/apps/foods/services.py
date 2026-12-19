@@ -8,6 +8,7 @@ from django.db.models import (
     Case,
     Count,
     DateField,
+    Exists,
     IntegerField,
     Max,
     OuterRef,
@@ -50,10 +51,7 @@ def build_ingredient_map(root_version_ids):
     pending_version_ids = {vid for vid in root_version_ids if vid}
     visited_version_ids = set()
     while pending_version_ids:
-        pending_version_ids -= visited_version_ids
-        if not pending_version_ids:
-            break
-        ingredients = list(
+        ingredients = (
             FoodIngredient.objects.filter(recipe_id__in=pending_version_ids)
             .select_related("ingredient__food_item")
             .prefetch_related("ingredient__evidence_records__sources")
@@ -533,126 +531,105 @@ def archive_private_food(actor, food):
     food.save(update_fields=["archived_at", "updated_at"])
 
 
+def _validate_ingredients(actor, ingredients, *, public, instance):
+    if not ingredients:
+        return
+    food_ids = {item["food_item"].pk for item in ingredients}
+    visible = (
+        FoodItem.objects.active()
+        .visible_to(actor)
+        .filter(pk__in=food_ids, current_version__isnull=False)
+    )
+    visibility = dict(visible.values_list("pk", "visibility"))
+    if food_ids != visibility.keys():
+        message = "This food is not available."
+    elif public and FoodItem.Visibility.PRIVATE in visibility.values():
+        message = (
+            "Replace private ingredients with public foods or keep this recipe private."
+        )
+    elif instance is not None and instance.pk in food_ids:
+        message = "A food cannot include itself."
+    else:
+        return
+    raise APIValidationError({"definition": {"ingredients": message}})
+
+
+def _manual_definition(definition, *, public):
+    provenance = FoodVersionEvidence.Provenance
+    declared = definition.get("holistic_provenance")
+    if declared == provenance.INTERNAL_AI_ESTIMATE:
+        raise APIValidationError(
+            {
+                "definition": {
+                    "holistic_provenance": "Only MacroMapper can issue internal AI estimates."
+                }
+            }
+        )
+    external = declared == provenance.EXTERNAL_AI_ESTIMATE
+    if not external and (
+        definition.get("client_reported_provider")
+        or definition.get("client_reported_model")
+    ):
+        raise APIValidationError(
+            {
+                "definition": {
+                    "holistic_provenance": "Declare external_ai_estimate for client model details."
+                }
+            }
+        )
+    if external and not public:
+        raise APIValidationError(
+            {"visibility": "Client estimates require explicit public visibility."}
+        )
+    # A client's attribution never grants a public food verified status.
+    return {
+        **definition,
+        "holistic_provenance": provenance.EXTERNAL_AI_ESTIMATE
+        if external
+        else provenance.USER_ENTERED,
+        "confidence_score": 0 if public else definition.get("confidence_score"),
+    }
+
+
 def validate_food_data(actor, attrs, instance=None):
     visibility = attrs.get("visibility")
-    if instance is None and visibility is None:
-        raise APIValidationError({"visibility": "Choose private or public."})
-    if visibility is not None:
-        if instance is not None:
-            raise APIValidationError(
-                {"visibility": "Create a new food to change its visibility."}
-            )
+    origin = attrs.get("origin", getattr(instance, "origin", FoodItem.Origin.GENERIC))
+    definition = attrs.get("definition")
+    if instance is None:
         if visibility not in FoodItem.Visibility.values:
             raise APIValidationError({"visibility": "Choose private or public."})
         if (
             visibility == FoodItem.Visibility.PRIVATE
-            and attrs.get("origin") != FoodItem.Origin.HOMEMADE
+            and origin != FoodItem.Origin.HOMEMADE
         ):
             raise APIValidationError(
                 {"visibility": "Only homemade foods can be marked Private."}
             )
-    for ingredient in (attrs.get("definition") or {}).get("ingredients", []):
-        food = ingredient["food_item"]
-        if (
-            not FoodItem.objects.active()
-            .visible_to(actor)
-            .filter(pk=food.pk, current_version__isnull=False)
-            .exists()
-        ):
-            raise APIValidationError(
-                {"definition": {"ingredients": "This food is not available."}}
-            )
-        if (
-            visibility == FoodItem.Visibility.PUBLIC
-            and food.visibility == FoodItem.Visibility.PRIVATE
-        ):
-            raise APIValidationError(
-                {
-                    "definition": {
-                        "ingredients": "Replace private ingredients with public foods or keep this recipe private."
-                    }
-                }
-            )
-    definition = attrs.get("definition")
-    if instance is None and definition is None:
-        raise APIValidationError({"definition": "A food definition is required."})
+        if definition is None:
+            raise APIValidationError({"definition": "A food definition is required."})
+    elif "visibility" in attrs:
+        raise APIValidationError(
+            {"visibility": "Create a new food to change its visibility."}
+        )
+    elif origin != instance.origin and origin != FoodItem.Origin.HOMEMADE:
+        raise APIValidationError({"origin": "Only homemade foods can be private."})
+
     if definition is not None:
-        # The manual write path determines attribution, even for an edited food.
         public = visibility == FoodItem.Visibility.PUBLIC
-        provenance = FoodVersionEvidence.Provenance
-        declared = definition.get("holistic_provenance")
-        if declared == provenance.INTERNAL_AI_ESTIMATE:
-            raise APIValidationError(
-                {
-                    "definition": {
-                        "holistic_provenance": "Only MacroMapper can issue internal AI estimates."
-                    }
-                }
-            )
-        external = declared == provenance.EXTERNAL_AI_ESTIMATE
-        if not external and (
-            definition.get("client_reported_provider")
-            or definition.get("client_reported_model")
-        ):
-            raise APIValidationError(
-                {
-                    "definition": {
-                        "holistic_provenance": "Declare external_ai_estimate for client model details."
-                    }
-                }
-            )
-        if external and not public:
-            raise APIValidationError(
-                {"visibility": "Client estimates require explicit public visibility."}
-            )
-        attrs["definition"] = {
-            **definition,
-            "holistic_provenance": provenance.EXTERNAL_AI_ESTIMATE
-            if external
-            else provenance.USER_ENTERED,
-            "confidence_score": 0 if public else definition.get("confidence_score"),
-        }
-    if instance is not None and definition:
-        if any(
-            item["food_item"].pk == instance.pk
-            for item in definition.get("ingredients", [])
-        ):
-            raise APIValidationError(
-                {"definition": {"ingredients": "A food cannot include itself."}}
-            )
+        _validate_ingredients(
+            actor, definition.get("ingredients"), public=public, instance=instance
+        )
+        attrs["definition"] = _manual_definition(definition, public=public)
 
     name = attrs.get("name", getattr(instance, "name", "")).strip()
+    producer = attrs.get("producer", getattr(instance, "producer", "")).strip()
     if not name:
         raise APIValidationError({"name": "This field may not be blank."})
-    attrs["name"] = name
-
-    producer = attrs.get(
-        "producer",
-        getattr(instance, "producer", ""),
-    ).strip()
-    attrs["producer"] = producer
-    origin = attrs.get(
-        "origin",
-        getattr(instance, "origin", FoodItem.Origin.GENERIC),
-    )
-    if (
-        instance is not None
-        and origin != instance.origin
-        and origin != FoodItem.Origin.HOMEMADE
-    ):
-        raise APIValidationError({"origin": "Only homemade foods can be private."})
-    if (
-        origin
-        in {
-            FoodItem.Origin.BRANDED,
-            FoodItem.Origin.RESTAURANT,
-        }
-        and not producer
-    ):
+    if origin in {FoodItem.Origin.BRANDED, FoodItem.Origin.RESTAURANT} and not producer:
         raise APIValidationError(
             {"producer": "Branded and restaurant foods require a producer."}
         )
-    return attrs
+    return {**attrs, "name": name, "producer": producer}
 
 
 def filter_foods(rows, query):
@@ -678,9 +655,7 @@ def filter_foods(rows, query):
                     current_version__evidence_records__sources__publisher__icontains=term
                 )
             )
-        # Keep the same correlated existence policy as the REST search backend.
-        from django.db.models import Exists
-
+        # Multiple matching sources should still yield a single catalog entry.
         rows = rows.filter(Exists(matched.filter(pk=OuterRef("pk"))))
     allowed = {
         "id",

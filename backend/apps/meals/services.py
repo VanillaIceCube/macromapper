@@ -367,9 +367,6 @@ def _validate_snack_notes(notes):
 
 def _append_snacks(target, source, item_inputs, notes):
     """Append a new log or move an entire entry without rebuilding saved portions."""
-    if source is not None and item_inputs is not None:
-        replace_meal_items(meal_entry=source, item_inputs=item_inputs)
-
     existing = list(target.meal_items.order_by("position"))
     count = len(item_inputs) if item_inputs is not None else source.meal_items.count()
     _validate_meal_size(len(existing) + count)
@@ -384,6 +381,8 @@ def _append_snacks(target, source, item_inputs, notes):
         additions = [dict(item, position=offset + i) for i, item in enumerate(ordered)]
         replace_meal_items(meal_entry=target, item_inputs=additions, append=True)
     else:
+        if item_inputs is not None:
+            replace_meal_items(meal_entry=source, item_inputs=item_inputs)
         for position, item in enumerate(source.meal_items.all(), start=offset):
             item.meal_entry = target
             item.position = position
@@ -409,10 +408,8 @@ def save_meal_entry(
     expected_snacks_updated_at=UNREVIEWED_SNACK_NOTES,
 ):
     """Save validated portions from a direct write, reviewed draft or accepted estimate."""
-    if (
-        expected_snacks_updated_at is not UNREVIEWED_SNACK_NOTES
-        and category != MealCategory.SNACK
-    ):
+    reviewed_notes = expected_snacks_updated_at is not UNREVIEWED_SNACK_NOTES
+    if reviewed_notes and category != MealCategory.SNACK:
         raise APIValidationError(
             {
                 "expected_snacks_updated_at": "Only supply a Snacks timestamp when adding to Snacks."
@@ -432,17 +429,18 @@ def save_meal_entry(
             .filter(owner=owner, entry_date=entry_date, category=MealCategory.SNACK)
             .first()
         )
-        if expected_snacks_updated_at is not UNREVIEWED_SNACK_NOTES:
+        merging = target is not None and target != meal
+        if reviewed_notes:
             current = target.updated_at if target is not None else None
             if current != expected_snacks_updated_at or (
                 target is not None and target == meal
             ):
                 raise StaleMealEntry()
-        elif target is not None and target != meal:
+        elif merging:
             # Clients adding only new foods and notes have not reviewed the existing note.
             notes = "\n\n".join(part for part in (target.notes, notes) if part)
         _validate_snack_notes(notes)
-        if target is not None and target != meal:
+        if merging:
             return _append_snacks(target, meal, item_inputs, notes)
         title = title or "Snacks"
 

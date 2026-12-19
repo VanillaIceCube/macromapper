@@ -97,7 +97,7 @@ export function replaceDraft(root, path, replacement) {
   return { ...root, ingredients };
 }
 
-export function foodPayload(food, nutrients = draftNutrients(food)) {
+export function foodPayload(food) {
   const {
     name,
     origin,
@@ -121,7 +121,7 @@ export function foodPayload(food, nutrients = draftNutrients(food)) {
       serving_label: serving_label.trim(),
       holistic_provenance: 'user_entered',
       nutrients: Object.fromEntries(
-        Object.entries(nutrients)
+        Object.entries(draftNutrients(food))
           .filter(([, value]) => value.trim())
           .map(([key, value]) => [key, value.trim()]),
       ),

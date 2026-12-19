@@ -58,11 +58,19 @@ class OperationError(ValidationError):
 @dataclass(frozen=True)
 class Operation:
     kind: str
-    method: str
-    serializer: type
-    detail: bool = True
+    serializer: type | None = None
+    requires_target: bool = True
+    partial: bool = False
     paid: bool = False
-    empty: bool = False
+    direct: bool = False
+
+    def validate_target(self, target_id):
+        if self.requires_target:
+            valid = type(target_id) is int and target_id > 0
+        else:
+            valid = target_id is None
+        if not valid:
+            raise ValidationError("Supply the action's exact target identifier.")
 
     @property
     def required_scopes(self):
@@ -71,188 +79,63 @@ class Operation:
         )
 
 
+# Only explicitly direct operations can bypass signed-in approval.
+# An omitted serializer means the action accepts no changes.
 OPERATIONS = {
     "settings.update": Operation(
-        "settings", "partial_update", SettingsSerializer, detail=False
+        "settings", SettingsSerializer, requires_target=False, partial=True, direct=True
     ),
     "food.create": Operation(
-        "foods",
-        "create",
-        MCPFoodCreateSerializer,
-        detail=False,
-        paid=False,
-        empty=False,
+        "foods", MCPFoodCreateSerializer, requires_target=False, direct=True
     ),
-    "food.update": Operation(
-        "foods",
-        "partial_update",
-        FoodItemSerializer,
-        detail=True,
-        paid=False,
-        empty=False,
-    ),
-    "food.archive": Operation(
-        "foods", "destroy", FoodItemSerializer, detail=True, paid=False, empty=True
-    ),
+    "food.update": Operation("foods", FoodItemSerializer, partial=True, direct=True),
+    "food.archive": Operation("foods"),
     "diary.set_completion": Operation(
-        "diary", "set_completion", DayCompletionSerializer, detail=False
+        "diary", DayCompletionSerializer, requires_target=False, direct=True
     ),
     "meal.create": Operation(
-        "meals", "create", MealEntrySerializer, detail=False, paid=False, empty=False
+        "meals", MealEntrySerializer, requires_target=False, direct=True
     ),
-    "meal.update": Operation(
-        "meals",
-        "partial_update",
-        MealEntrySerializer,
-        detail=True,
-        paid=False,
-        empty=False,
-    ),
-    "meal.delete": Operation(
-        "meals", "destroy", MealEntrySerializer, detail=True, paid=False, empty=True
-    ),
+    "meal.update": Operation("meals", MealEntrySerializer, partial=True, direct=True),
+    "meal.delete": Operation("meals"),
     "meal.draft_create": Operation(
-        "meals",
-        "create_draft",
-        MapYourMealDraftSerializer,
-        detail=False,
-        paid=False,
-        empty=False,
+        "meals", MapYourMealDraftSerializer, requires_target=False, direct=True
     ),
-    "meal.draft_update": Operation(
-        "meals",
-        "update_draft",
-        MealDraftUpdateSerializer,
-        detail=True,
-        paid=False,
-        empty=False,
-    ),
+    "meal.draft_update": Operation("meals", MealDraftUpdateSerializer, direct=True),
     "meal.adjustment": Operation(
-        "meals",
-        "adjustment",
-        MapYourMealAdjustmentSerializer,
-        detail=True,
-        paid=True,
-        empty=False,
+        "meals", MapYourMealAdjustmentSerializer, paid=True, direct=True
     ),
     "proposal.estimate": Operation(
         "proposals",
-        "create",
         MealProposalSerializer,
-        detail=False,
+        requires_target=False,
         paid=True,
-        empty=False,
+        direct=True,
     ),
     "proposal.update": Operation(
-        "proposals",
-        "partial_update",
-        MealProposalSerializer,
-        detail=True,
-        paid=False,
-        empty=False,
+        "proposals", MealProposalSerializer, partial=True, direct=True
     ),
-    "proposal.delete": Operation(
-        "proposals",
-        "destroy",
-        MealProposalSerializer,
-        detail=True,
-        paid=False,
-        empty=True,
-    ),
-    "proposal.accept": Operation(
-        "proposals",
-        "accept",
-        MealProposalSerializer,
-        detail=True,
-        paid=False,
-        empty=True,
-    ),
+    "proposal.delete": Operation("proposals"),
+    "proposal.accept": Operation("proposals", direct=True),
     "proposal.follow_up": Operation(
-        "proposals",
-        "follow_up",
-        MealProposalFollowUpSerializer,
-        detail=True,
-        paid=True,
-        empty=False,
+        "proposals", MealProposalFollowUpSerializer, paid=True, direct=True
     ),
     "proposal.adjustment": Operation(
         "proposals",
-        "create_adjustment",
         MapYourMealAdjustmentSerializer,
-        detail=False,
+        requires_target=False,
         paid=True,
-        empty=False,
+        direct=True,
     ),
     "notification.update": Operation(
-        "notifications",
-        "partial_update",
-        NotificationSerializer,
-        detail=True,
-        paid=False,
-        empty=False,
+        "notifications", NotificationSerializer, partial=True, direct=True
     ),
-    "notification.delete": Operation(
-        "notifications",
-        "destroy",
-        NotificationSerializer,
-        detail=True,
-        paid=False,
-        empty=True,
-    ),
+    "notification.delete": Operation("notifications"),
     "notification.mark_all_read": Operation(
-        "notifications",
-        "mark_all_read",
-        NotificationSerializer,
-        detail=False,
-        paid=False,
-        empty=True,
+        "notifications", requires_target=False, direct=True
     ),
-    "notification.clear_all": Operation(
-        "notifications",
-        "clear_all",
-        NotificationSerializer,
-        detail=False,
-        paid=False,
-        empty=True,
-    ),
+    "notification.clear_all": Operation("notifications", requires_target=False),
 }
-
-
-# New operations fail closed until their policy is explicitly reviewed.
-REMOVAL_ACTIONS = frozenset(
-    {
-        "food.archive",
-        "meal.delete",
-        "proposal.delete",
-        "notification.delete",
-        "notification.clear_all",
-    }
-)
-DIRECT_ACTIONS = frozenset(
-    {
-        "settings.update",
-        "food.create",
-        "food.update",
-        "diary.set_completion",
-        "meal.create",
-        "meal.update",
-        "meal.draft_create",
-        "meal.draft_update",
-        "proposal.update",
-        "proposal.accept",
-        "notification.update",
-        "notification.mark_all_read",
-        "proposal.estimate",
-        "proposal.follow_up",
-        "proposal.adjustment",
-        "meal.adjustment",
-    }
-)
-
-
-def requires_approval(action, payload):
-    """Only explicit record deletion/archive requires app approval."""
-    return action not in DIRECT_ACTIONS
 
 
 def strict_fields(serializer, data):
@@ -323,7 +206,7 @@ def strict_proposal_items(items, *, limit=MAX_MEAL_ITEMS):
 
 def validated(action, actor, target, payload):
     operation = OPERATIONS[action]
-    if operation.empty:
+    if operation.serializer is None:
         if payload:
             raise ValidationError("This action accepts no fields.")
         return None
@@ -356,7 +239,7 @@ def validated(action, actor, target, payload):
     serializer = operation.serializer(
         target,
         data=payload,
-        partial=operation.method == "partial_update",
+        partial=operation.partial,
         context=context,
     )
     strict_fields(serializer, payload)
@@ -403,7 +286,7 @@ def operation_schema(raw, action):
     if action not in OPERATIONS:
         raise ValidationError("Unsupported action.")
     operation = OPERATIONS[action]
-    serializer = operation.serializer()
+    serializer = operation.serializer() if operation.serializer else None
     natural_servings_schema = {
         "type": "array",
         "max_length": 12,
@@ -560,7 +443,7 @@ def operation_schema(raw, action):
 
     fields = (
         {}
-        if operation.empty
+        if serializer is None
         else {
             key: describe(field)
             for key, field in serializer.fields.items()
@@ -574,7 +457,7 @@ def operation_schema(raw, action):
             else serializer.review_fields
         )
         fields = {key: value for key, value in fields.items() if key in allowed}
-    if operation.method == "partial_update":
+    if operation.partial:
         for field in fields.values():
             field["required"] = False
     if action == "notification.update":
@@ -605,7 +488,7 @@ def operation_schema(raw, action):
         fields["visibility"]["required"] = True
     if action in {"meal.draft_create", "meal.draft_update"}:
         fields["notes"]["required"] = True
-    needs_approval = requires_approval(action, {})
+    needs_approval = not operation.direct
     if action == "settings.update":
         execution_tool = "update_settings"
     elif needs_approval:
@@ -615,7 +498,7 @@ def operation_schema(raw, action):
     return result(
         {
             "action": action,
-            "target_id_required": operation.detail,
+            "target_id_required": operation.requires_target,
             "fields": fields,
             "requires_confirmation": needs_approval,
             "execution_tool": execution_tool,
@@ -628,7 +511,7 @@ def operation_schema(raw, action):
     )
 
 
-def invoke(action, operation, actor, target, serializer, target_id, selected_ids):
+def invoke(action, actor, target, serializer, target_id, selected_ids):
     # Both transports call these actor-scoped operations with validated fields.
     data = serializer.validated_data if serializer is not None else {}
     try:

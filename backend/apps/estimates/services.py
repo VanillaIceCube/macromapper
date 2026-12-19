@@ -2674,6 +2674,25 @@ def save_meal_draft(
     )
 
 
+def _proposal_notes(proposal):
+    sections = [proposal.notes.strip()]
+    if proposal.original_description.strip():
+        sections.append(f"Estimated from: {proposal.original_description}")
+    requests = (
+        proposal.revisions.filter(
+            revision_type=MealProposalRevision.RevisionType.AI_FOLLOW_UP
+        )
+        .exclude(change_request="")
+        .order_by("revision_number", "id")
+        .values_list("change_request", flat=True)
+    )
+    if requests:
+        sections.append(
+            "AI adjustments:\n" + "\n".join(f"- {request}" for request in requests)
+        )
+    return "\n\n".join(section for section in sections if section)
+
+
 @transaction.atomic
 def accept_reviewed_proposal(
     actor, proposal, *, expected_snacks_updated_at=UNREVIEWED_SNACK_NOTES
@@ -2694,26 +2713,10 @@ def accept_reviewed_proposal(
     if not items:
         raise ValidationError("Add at least one food before saving this meal.")
 
-    adjustment_requests = list(
-        proposal.revisions.filter(
-            revision_type=MealProposalRevision.RevisionType.AI_FOLLOW_UP
-        )
-        .exclude(change_request="")
-        .order_by("revision_number", "id")
-        .values_list("change_request", flat=True)
-    )
-    context_sections = []
-    if proposal.original_description.strip():
-        context_sections.append(f"Estimated from: {proposal.original_description}")
-    if adjustment_requests:
-        context_sections.append(
-            "AI adjustments:\n"
-            + "\n".join(f"- {request}" for request in adjustment_requests)
-        )
-    saved_context = "\n\n".join(context_sections)
-    notes = "\n\n".join(
-        section for section in (proposal.notes.strip(), saved_context) if section
-    )
+    # Reviewed Snacks notes already contain the full text the user chose to keep.
+    notes = proposal.notes.strip()
+    if expected_snacks_updated_at is UNREVIEWED_SNACK_NOTES:
+        notes = _proposal_notes(proposal)
 
     meal = save_meal_entry(
         owner=proposal.owner,
@@ -2721,9 +2724,7 @@ def accept_reviewed_proposal(
         entry_date=proposal.entry_date,
         category=proposal.category,
         title=proposal.title,
-        notes=proposal.notes.strip()
-        if expected_snacks_updated_at is not UNREVIEWED_SNACK_NOTES
-        else notes,
+        notes=notes,
         expected_snacks_updated_at=expected_snacks_updated_at,
         item_inputs=_reviewed_meal_items(items, catalog_versions_map),
     )
@@ -2851,8 +2852,6 @@ def follow_up_proposal(actor, proposal, data, *, get_provider=None):
 @transaction.atomic
 def build_adjustment_proposal(actor, data, meal=None):
     if meal is not None:
-        from apps.meals.models import MealEntry
-
         meal = MealEntry.objects.select_for_update().get(pk=meal.pk)
         require_meal_owner(actor, meal)
     return create_builder_proposal(

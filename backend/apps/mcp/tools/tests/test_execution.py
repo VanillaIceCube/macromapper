@@ -882,10 +882,16 @@ class TieredExecutionTests(MealToolFixtures, TestCase):
         self.assertEqual(
             {
                 name
-                for name in operations.OPERATIONS
-                if operations.requires_approval(name, {})
+                for name, operation in operations.OPERATIONS.items()
+                if not operation.direct
             },
-            operations.REMOVAL_ACTIONS,
+            {
+                "food.archive",
+                "meal.delete",
+                "proposal.delete",
+                "notification.delete",
+                "notification.clear_all",
+            },
         )
 
     def test_meal_and_draft_item_replacement_are_direct_ordinary_edits(self):

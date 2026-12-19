@@ -23,27 +23,27 @@ class FoodDomainServiceTests(FoodApiFixtures, TestCase):
             self.assertIsNone(food.archived_at)
             self.assertNotEqual(food.name, "Changed")
 
+    def private_recipe(self, *foods):
+        ingredients = [
+            {"food_item": food, "servings": Decimal("1"), "position": i}
+            for i, food in enumerate(foods)
+        ]
+        return self.private_food_payload(
+            definition=food_definition(ingredients=ingredients)
+        )
+
     def test_direct_create_rejects_foreign_private_ingredients_atomically(self):
         count = FoodItem.objects.count()
-        with self.assertRaises(ValidationError):
-            services.create_manual_food(
-                self.owner,
-                {
-                    "name": "Private recipe",
-                    "origin": "generic",
-                    "producer": "",
-                    "definition": food_definition(
-                        ingredients=[
-                            {
-                                "food_item": self.other_food,
-                                "servings": Decimal("1"),
-                                "position": 0,
-                            }
-                        ]
-                    ),
-                },
-            )
+        recipe = self.private_recipe(self.public_food, self.other_food)
+        with self.assertRaises(ValidationError) as error:
+            services.create_manual_food(self.owner, recipe)
+        self.assertIn("ingredients", error.exception.detail["definition"])
         self.assertEqual(FoodItem.objects.count(), count)
+
+    def test_recipe_checks_access_to_all_ingredients_in_one_query(self):
+        recipe = self.private_recipe(self.public_food, self.private_food)
+        with self.assertNumQueries(1):
+            services.validate_food_data(self.owner, recipe)
 
     def test_query_and_mutation_recheck_archive_state(self):
         services.archive_private_food(self.owner, self.private_food)

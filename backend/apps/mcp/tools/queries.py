@@ -179,7 +179,7 @@ def records_for(kind, actor, query=None, *, retrieve=False):
 
 
 def target_for(operation, actor, target_id):
-    if not operation.detail:
+    if not operation.requires_target:
         return None
     obj = get_object_or_404(records_for(operation.kind, actor), pk=target_id)
     obj = type(obj).objects.select_for_update().get(pk=obj.pk)

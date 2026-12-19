@@ -67,6 +67,67 @@ const compactDiaryDate = (date) =>
     day: 'numeric',
   });
 
+function DailyTotal({ calories, complete, saving, onChange }) {
+  return (
+    <Stack
+      direction="row"
+      sx={{
+        mt: 2,
+        pt: 1.5,
+        borderTop: '1px solid var(--atlas-border-strong)',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: 1,
+        flexWrap: 'wrap',
+      }}
+    >
+      <Box>
+        <Typography variant="body2" sx={{ color: 'var(--muted-text)' }}>
+          Daily total
+        </Typography>
+        <Typography component="p" variant="h6">
+          {formatWholeNutritionAmount(calories)} kcal
+        </Typography>
+      </Box>
+      <FormControlLabel
+        label="Day complete"
+        labelPlacement="start"
+        sx={{ m: 0, minHeight: 44, gap: 0.5 }}
+        slotProps={{ typography: { variant: 'body2', sx: { fontWeight: 700 } } }}
+        control={
+          <Switch
+            name="day-complete"
+            checked={complete}
+            disabled={saving}
+            onChange={onChange}
+            slotProps={{ input: { role: 'switch' } }}
+            checkedIcon={<CheckIcon sx={{ fontSize: 20, p: '2px' }} />}
+            sx={{
+              width: 56,
+              height: 36,
+              p: '4px',
+              '& .MuiSwitch-switchBase': { p: '8px' },
+              '& .MuiSwitch-track': {
+                borderRadius: '14px',
+                bgcolor: 'var(--muted-text)',
+                opacity: 1,
+              },
+              '& .MuiSwitch-thumb, & .MuiSvgIcon-root': {
+                bgcolor: 'var(--surface-background)',
+                borderRadius: '50%',
+              },
+              '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': {
+                bgcolor: 'var(--atlas-forest)',
+                opacity: 1,
+              },
+            }}
+          />
+        }
+      />
+    </Stack>
+  );
+}
+
 export default function DiaryPage({
   showSnackbar = () => {},
   gesturesEnabled = true,
@@ -511,63 +572,12 @@ export default function DiaryPage({
               </Stack>
             )}
             {diary && (
-              <Stack
-                direction="row"
-                sx={{
-                  mt: 2,
-                  pt: 1.5,
-                  borderTop: '1px solid var(--atlas-border-strong)',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  gap: 1,
-                  flexWrap: 'wrap',
-                }}
-              >
-                <Box>
-                  <Typography variant="body2" sx={{ color: 'var(--muted-text)' }}>
-                    Daily total
-                  </Typography>
-                  <Typography component="p" variant="h6">
-                    {formatWholeNutritionAmount(entries.length ? dailyNutrientValues.calories : 0)}{' '}
-                    kcal
-                  </Typography>
-                </Box>
-                <FormControlLabel
-                  label="Day complete"
-                  labelPlacement="start"
-                  sx={{ m: 0, minHeight: 44, gap: 0.5 }}
-                  slotProps={{ typography: { variant: 'body2', sx: { fontWeight: 700 } } }}
-                  control={
-                    <Switch
-                      name="day-complete"
-                      checked={diary.is_complete === true}
-                      disabled={savingCompletion}
-                      onChange={changeCompletion}
-                      slotProps={{ input: { role: 'switch' } }}
-                      checkedIcon={<CheckIcon sx={{ fontSize: 20, p: '2px' }} />}
-                      sx={{
-                        width: 56,
-                        height: 36,
-                        p: '4px',
-                        '& .MuiSwitch-switchBase': { p: '8px' },
-                        '& .MuiSwitch-track': {
-                          borderRadius: '14px',
-                          bgcolor: 'var(--muted-text)',
-                          opacity: 1,
-                        },
-                        '& .MuiSwitch-thumb, & .MuiSvgIcon-root': {
-                          bgcolor: 'var(--surface-background)',
-                          borderRadius: '50%',
-                        },
-                        '& .MuiSwitch-switchBase.Mui-checked + .MuiSwitch-track': {
-                          bgcolor: 'var(--atlas-forest)',
-                          opacity: 1,
-                        },
-                      }}
-                    />
-                  }
-                />
-              </Stack>
+              <DailyTotal
+                calories={entries.length ? dailyNutrientValues.calories : 0}
+                complete={diary.is_complete === true}
+                saving={savingCompletion}
+                onChange={changeCompletion}
+              />
             )}
           </Box>
         </Stack>

@@ -232,20 +232,13 @@ def execute_change(raw, request_id, action, target_id, payload, authorized_paid=
     request_id = _request_id(request_id)
     operation = operations.OPERATIONS.get(action)
     payload = json_value(payload)
-    if not isinstance(payload, dict) or operations.requires_approval(action, payload):
+    if operation is None or not operation.direct or not isinstance(payload, dict):
         raise operations.OperationError(
             "This action requires preparation and signed-in app approval."
         )
-    if (
-        operation is None
-        or type(authorized_paid) is not bool
-        or operation.paid != authorized_paid
-    ):
+    if type(authorized_paid) is not bool or operation.paid != authorized_paid:
         raise ValidationError("Use the matching paid or nonpaid execution tool.")
-    if (operation.detail and (type(target_id) is not int or target_id <= 0)) or (
-        not operation.detail and target_id is not None
-    ):
-        raise ValidationError("Supply the action's exact target identifier.")
+    operation.validate_target(target_id)
     digest = _digest(action, target_id, payload)
     outer_transaction = connection.in_atomic_block
     with transaction.atomic():
@@ -307,7 +300,6 @@ def execute_change(raw, request_id, action, target_id, payload, authorized_paid=
                 record,
                 operations.invoke(
                     action,
-                    operation,
                     token.user,
                     target,
                     serializer,
@@ -328,10 +320,7 @@ def prepare_change(raw, request_id, action, target_id, payload, authorized_paid=
         raise ValidationError("Unsupported operation.")
     if type(authorized_paid) is not bool or operation.paid != authorized_paid:
         raise ValidationError("Use the matching paid or nonpaid preparation tool.")
-    if (operation.detail and (type(target_id) is not int or target_id <= 0)) or (
-        not operation.detail and target_id is not None
-    ):
-        raise ValidationError("Supply the action's exact target identifier.")
+    operation.validate_target(target_id)
     payload = json_value(payload)
     digest = _digest(action, target_id, payload)
     with transaction.atomic():
@@ -485,10 +474,7 @@ def action_approval(user, reference, decision=None):
                 changes=pending.payload,
                 current=current,
                 expires_at=pending.expires_at.isoformat(),
-                destructive=(
-                    operations.requires_approval(record.action, pending.payload)
-                    and not operation.paid
-                ),
+                destructive=not operation.direct and not operation.paid,
             ),
             maximum=327680,
             max_nodes=13000,
@@ -550,7 +536,6 @@ def confirm_change(raw, request_id, confirmation_id, authorized_paid=False):
                 record,
                 operations.invoke(
                     action,
-                    operation,
                     token.user,
                     target,
                     serializer,

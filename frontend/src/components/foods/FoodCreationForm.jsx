@@ -171,15 +171,34 @@ function FoodReview({ payload, inMeal, onComplete, saving }) {
   );
 }
 
-function FoodTreeReview({ nodes, navigate, root, saving, onChange, published, inMeal }) {
+function saveLabel(total, published, inMeal) {
+  if (total === 1) {
+    if (published) return inMeal ? 'Publish & add' : 'Publish food';
+    return inMeal ? 'Save & add' : 'Save privately';
+  }
+
+  const actions = [];
+  if (published) actions.push(`Publish ${published}`);
+  if (published < total) {
+    const verb = published ? 'save' : 'Save';
+    actions.push(`${verb} ${total - published} privately`);
+  }
+  if (inMeal) actions.push('add to meal');
+  return actions.join(' & ');
+}
+
+function FoodTreeReview({ nodes, payload, navigate, root, saving, onChange, published, inMeal }) {
   return (
     <>
-      {' '}
-      {nodes.map(({ food: item, path: where }) => {
-        const data = foodPayload(item);
+      {nodes.map(({ food: item, path, errors }) => {
+        const data = path.reduce(
+          (parent, index) => parent.definition.ingredients[index].new_food,
+          payload,
+        );
+        const serving = item.serving_quantity + ' ' + units[item.serving_unit];
         return (
           <div
-            key={where.join('.')}
+            key={path.join('.')}
             role="group"
             aria-label={'Review ' + item.name}
             className={styles.reviewRow}
@@ -188,7 +207,7 @@ function FoodTreeReview({ nodes, navigate, root, saving, onChange, published, in
               <Typography variant="h6" component="h4">
                 {item.name}
               </Typography>
-              <Button size="small" onClick={() => navigate(where)} disabled={saving}>
+              <Button size="small" onClick={() => navigate(path)} disabled={saving}>
                 Edit {item.name}
               </Button>
             </div>
@@ -197,10 +216,8 @@ function FoodTreeReview({ nodes, navigate, root, saving, onChange, published, in
                 origins[item.origin],
                 data.producer,
                 data.product_code,
-                item.serving_quantity + ' ' + units[item.serving_unit],
-                item.serving_label === item.serving_quantity + ' ' + units[item.serving_unit]
-                  ? ''
-                  : item.serving_label,
+                serving,
+                item.serving_label === serving ? '' : item.serving_label,
               ]
                 .filter(Boolean)
                 .join(' · ')}
@@ -219,13 +236,9 @@ function FoodTreeReview({ nodes, navigate, root, saving, onChange, published, in
             <Visibility
               food={item}
               disabled={saving}
-              change={(value) =>
-                onChange(replaceDraft(root, where, { ...item, visibility: value }))
-              }
+              change={(value) => onChange(replaceDraft(root, path, { ...item, visibility: value }))}
             />
-            {validateFood(item).ingredients && (
-              <Alert severity="error">{validateFood(item).ingredients}</Alert>
-            )}
+            {errors.ingredients && <Alert severity="error">{errors.ingredients}</Alert>}
           </div>
         );
       })}
@@ -268,13 +281,12 @@ export default function FoodCreationForm({
   const nutrients = draftNutrients(food);
   const errors = checked ? validateFood(food) : {};
 
-  const published = nodes.filter((node) => node.food.visibility === 'public').length;
-  const treeLabel =
-    (published
-      ? 'Publish ' +
-        published +
-        (published < nodes.length ? ' & save ' + (nodes.length - published) + ' privately' : '')
-      : 'Save ' + nodes.length + ' privately') + (inMeal ? ' & add to meal' : '');
+  const payload = review ? foodPayload(root) : null;
+  const reviewNodes = review
+    ? nodes.map((node) => ({ ...node, errors: validateFood(node.food) }))
+    : [];
+  const published = reviewNodes.filter(({ food }) => food.visibility === 'public').length;
+
   useEffect(() => {
     topRef.current?.scrollIntoView?.({ block: 'nearest' });
   }, [review, path]);
@@ -325,16 +337,6 @@ export default function FoodCreationForm({
     );
   }
 
-  function reviewTree() {
-    const invalid = nodes.find((node) => Object.keys(validateFood(node.food)).length);
-    if (invalid) {
-      navigate(invalid.path, true);
-      return;
-    }
-    setPath([]);
-    setReview(true);
-  }
-
   function reviewFood() {
     const problems = validateFood(food);
     setChecked(true);
@@ -347,8 +349,13 @@ export default function FoodCreationForm({
       );
       return;
     }
-    if (nested) navigate(path.slice(0, -1));
-    else reviewTree();
+    if (nested) {
+      navigate(path.slice(0, -1));
+      return;
+    }
+    const invalid = nodes.slice(1).find(({ food }) => Object.keys(validateFood(food)).length);
+    if (invalid) navigate(invalid.path, true);
+    else setReview(true);
   }
 
   async function save() {
@@ -356,7 +363,7 @@ export default function FoodCreationForm({
     onSavingChange(true);
     setFailure('');
     try {
-      const saved = await createFood(foodPayload(root));
+      const saved = await createFood(payload);
       if (current()) onComplete(saved, false);
     } catch (error) {
       if (current()) {
@@ -366,15 +373,6 @@ export default function FoodCreationForm({
     }
   }
 
-  const submitLabel = tree
-    ? treeLabel
-    : isPublic
-      ? inMeal
-        ? 'Publish & add'
-        : 'Publish food'
-      : inMeal
-        ? 'Save & add'
-        : 'Save privately';
   const ingredients = (
     <FoodTree
       key={path.join('.')}
@@ -422,7 +420,8 @@ export default function FoodCreationForm({
           <>
             {tree ? (
               <FoodTreeReview
-                nodes={nodes}
+                nodes={reviewNodes}
+                payload={payload}
                 navigate={navigate}
                 root={root}
                 saving={saving}
@@ -433,7 +432,7 @@ export default function FoodCreationForm({
             ) : (
               <>
                 <FoodReview
-                  payload={foodPayload(root)}
+                  payload={payload}
                   inMeal={inMeal}
                   onComplete={onComplete}
                   saving={saving}
@@ -460,15 +459,12 @@ export default function FoodCreationForm({
                 Edit food
               </Button>
               <Button
-                disabled={
-                  saving ||
-                  (tree && nodes.some((node) => Object.keys(validateFood(node.food)).length))
-                }
+                disabled={saving || reviewNodes.some(({ errors }) => Object.keys(errors).length)}
                 variant="contained"
                 startIcon={published ? <PublicIcon /> : <LockOutlinedIcon />}
                 onClick={save}
               >
-                {saving ? 'Saving…' : submitLabel}
+                {saving ? 'Saving…' : saveLabel(nodes.length, published, inMeal)}
               </Button>
             </div>
           </>
