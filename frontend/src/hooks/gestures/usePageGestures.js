@@ -115,7 +115,6 @@ export function usePageGestures({
     if (
       !enabled ||
       event.defaultPrevented ||
-      !event.cancelable ||
       event.touches.length !== 1 ||
       touch.identifier !== gesture.id
     ) {
@@ -145,12 +144,16 @@ export function usePageGestures({
     }
 
     const pulling = gesture.action === 'refresh';
-    if (pulling && window.scrollY > 0) {
+    // Chrome can take over scrolling during tap tolerance or a diagonal start.
+    // At the top we can still track a pull without cancelling the native move.
+    const pageScrolled = pulling && window.scrollY > 0;
+    const nativeSwipe = gesture.action === 'drawer' && !event.cancelable;
+    if (pageScrolled || nativeSwipe) {
       cancelTouch();
       return;
     }
 
-    event.preventDefault();
+    if (event.cancelable) event.preventDefault();
     if (pulling) {
       const progress = Math.min(Math.max(y / REFRESH_PULL_PX, 0), 1);
       gesture.ready = progress === 1 && y >= Math.abs(x);
