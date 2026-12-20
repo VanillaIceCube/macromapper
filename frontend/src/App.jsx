@@ -1,7 +1,7 @@
 import useSession, { useSessionGuard } from './hooks/authentication/useSession';
 import RouteContent from './components/app-core/RouteContent';
 import { CssBaseline, ThemeProvider } from '@mui/material';
-import { lazy, useRef, useState } from 'react';
+import { lazy, useEffect, useRef, useState } from 'react';
 import { BrowserRouter as Router, Navigate, Route, Routes, useMatch } from 'react-router';
 import AppHeader from './components/app-core/AppHeader';
 import AppNavigationDrawer from './components/app-core/AppNavigationDrawer';
@@ -47,6 +47,15 @@ function ApplicationSession() {
   function showSessionSnackbar(severity, message) {
     if (isCurrentSession()) showSnackbar(severity, message);
   }
+
+  useEffect(() => {
+    function closeOverlays() {
+      setDrawerOpen(false);
+      setSettingsOpen(false);
+    }
+    window.addEventListener('popstate', closeOverlays);
+    return () => window.removeEventListener('popstate', closeOverlays);
+  }, []);
 
   return (
     <>

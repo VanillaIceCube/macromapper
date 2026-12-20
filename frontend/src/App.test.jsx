@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import App from './App';
 
@@ -109,6 +109,8 @@ describe('real session route lifecycle', () => {
               permissions: [],
             }),
           );
+        if (url.endsWith('/auth/mcp/connections/'))
+          return Promise.resolve(reply({ applications: [] }));
         if (url.includes('/api/expired/')) return Promise.resolve(reply({}, 401));
         if (url.includes('/diary/')) return Promise.resolve(reply({ meals: [], totals: [] }));
         return Promise.resolve(reply([]));
@@ -299,6 +301,31 @@ describe('real session route lifecycle', () => {
     expect(`${window.location.pathname}${window.location.search}`).toBe(pending);
     expect(await screen.findByText('Signed in as Reader')).toBeVisible();
   });
+
+  test.each(['menu', 'user profile', 'notifications', 'Settings'])(
+    'browser Back reveals the previous page with %s open',
+    async (name) => {
+      const { startSession } = await import('./services/authentication/sessionState');
+      startSession(credentials);
+      window.history.replaceState({}, '', '/');
+      window.history.pushState({ idx: 1, key: 'apps' }, '', '/connections');
+      render(<SessionApp />);
+      expect(await screen.findByText('No connected apps.')).toBeVisible();
+      const user = userEvent.setup();
+      if (name === 'Settings') {
+        await user.click(await screen.findByLabelText('menu'));
+        await user.click(await screen.findByText('Settings'));
+        expect(await screen.findByRole('dialog')).toBeVisible();
+      } else {
+        await user.click(await screen.findByLabelText(name));
+      }
+      expect(screen.queryByRole('button', { name: 'menu' })).not.toBeInTheDocument();
+
+      window.history.back();
+      await waitFor(() => expect(window.location.pathname).toBe('/'));
+      expect(await screen.findByRole('button', { name: 'menu' })).toBeVisible();
+    },
+  );
 
   test('account replacement closes account menus and presents only the current profile', async () => {
     const { startSession } = await import('./services/authentication/sessionState');
