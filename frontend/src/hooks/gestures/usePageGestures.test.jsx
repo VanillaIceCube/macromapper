@@ -444,6 +444,22 @@ describe('usePageGestures', () => {
     expect(onRefresh).not.toHaveBeenCalled();
   });
 
+  test('continues a slow pull after Chrome takes over scrolling at the top', async () => {
+    const onRefresh = vi.fn();
+    render(<PullHarness onRefresh={onRefresh} />);
+    const target = screen.getByRole('button', { name: 'Open item' });
+    const move = touchEvent('touchmove', { target, y: REFRESH_PULL_PX });
+    Object.defineProperty(move, 'cancelable', { value: false });
+    await act(async () => {
+      target.dispatchEvent(touchEvent('touchstart', { target }));
+      target.dispatchEvent(touchEvent('touchmove', { target, y: 9 }));
+      target.dispatchEvent(move);
+      target.dispatchEvent(touchEvent('touchend', { target }));
+    });
+    expect(move.preventDefault).not.toHaveBeenCalled();
+    expect(onRefresh).toHaveBeenCalledOnce();
+  });
+
   test('tracks early movement and lets a small diagonal start resolve into a pull', async () => {
     const onRefresh = vi.fn();
     const onOpenDrawer = vi.fn();
