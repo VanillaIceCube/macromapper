@@ -44,7 +44,7 @@ flowchart TD
     result --> pr_status["PR status<br/>Checks and review results"]
 ```
 
-The [local CI workflow](../.github/workflows/ci-orchestrator.yml) defines the triggers and job dependencies. Its `Required CI` job loads [Infrastructure’s policy](https://github.com/VanillaIceCube/infrastructure/blob/main/.github/scripts/require-ci.js) from `main`. All six independent gates must pass. All three reviews must pass on same-repository PRs and skip on forks. See [Infrastructure’s shared gates](https://github.com/VanillaIceCube/infrastructure/blob/main/docs/MAINTENANCE.md#shared-ci-for-applications) for the checks and evidence they return, and [AgentHub’s reviewer guide](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/MAINTENANCE.md#-reviewers-and-alert-triage) for review publication.
+The [local CI workflow](../.github/workflows/ci-orchestrator.yml) defines the triggers and job dependencies. Its `Required CI` job loads [Infrastructure’s policy](https://github.com/VanillaIceCube/infrastructure/blob/main/.github/scripts/require-ci.js) from `main`. All six independent gates must pass. The PR head repository name and ID determine whether the three reviews must pass (same repository) or skip (fork). Conflicting or missing identity fails the check. See [Infrastructure’s shared gates](https://github.com/VanillaIceCube/infrastructure/blob/main/docs/MAINTENANCE.md#shared-ci-for-applications) for the checks and evidence they return, and [AgentHub’s reviewer guide](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/MAINTENANCE.md#-reviewers-and-alert-triage) for review publication.
 
 <a id="pr-ci-completion-and-pushes"></a>
 

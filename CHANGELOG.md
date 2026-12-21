@@ -11,7 +11,7 @@ All notable changes to this project are documented in this file.
 
 ### Changed
 
-- PR checks now use Infrastructure's shared Required CI policy. Agent Hub reviews and triage use scoped gateway credentials with separate controls for running agents and publishing reviews.
+- Infrastructure verifies PR identity and all six gates before accepting skipped reviews on forks. Agent Hub uses separate credentials and switches for reviews, publication and triage.
 
 ## 2026-12-19
 

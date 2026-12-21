@@ -45,10 +45,7 @@ Keep the **MacroMapper** reviewer project on the gateway separate from the meal 
 
 ### Agent switches
 
-Set `REVIEW_GATEWAY_HOST` to the approved hostname. Review the seven job-level `id-token: write` grants with the owner before rollout. [Caller requirements](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/MAINTENANCE.md#caller-changes)
-
-- `CODEX_REVIEWS_ENABLED=true` allows metered reviews. Leaving it off blocks required reviews. Keep `AGENT_HUB_REVIEW_PUBLISHING_ENABLED` off until the preview passes. Collaboration and replies have [separate switches](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/SETUP.md#agent-switches).
-- `CODEX_TRIAGE_ENABLED=true` permits triage. Enable alert reconciliation separately with `AGENT_HUB_SECURITY_TRIAGE_ENABLED=true` and the Actions secret `ROBOCOP_TRIAGE_KEY`. Enable Clerk Kent with `AGENT_HUB_ISSUE_TRIAGE_ENABLED=true` after retiring any Django feedback worker. Board intake runs independently.
+Follow the [application settings](https://github.com/VanillaIceCube/fullstack-template/blob/main/docs/SETUP.md#agent-switches) for this repository’s `REVIEW_GATEWAY_HOST`, seven OIDC grants and separate review, publishing and triage switches. Keep `ROBOCOP_TRIAGE_KEY` in Actions only. Disabling reviews blocks same-repository PRs. Board intake continues when triage is off.
 
 ### Issue intake
 
