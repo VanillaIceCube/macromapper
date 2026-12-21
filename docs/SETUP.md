@@ -41,15 +41,15 @@ MacroMapper uses the FullStackTemplate application baseline for Actions permissi
 
 ### Reviewer credentials
 
-Keep the **MacroMapper** reviewer project on the gateway separate from the meal estimation credential. Store the three App private keys and their scoped review gateway keys in both Actions and Dependabot. Use the [template’s reviewer identities](https://github.com/VanillaIceCube/fullstack-template/blob/main/docs/SETUP.md#reviewer-identities). Keep upstream model keys on the metering gateway.
+Keep the **MacroMapper** reviewer project separate from the meal estimation credential. Store the three App private keys and their OpenAI API keys in both Actions and Dependabot. Use the [template’s reviewer identities](https://github.com/VanillaIceCube/fullstack-template/blob/main/docs/SETUP.md#reviewer-identities).
 
 ### Agent switches
 
-Follow the [application settings](https://github.com/VanillaIceCube/fullstack-template/blob/main/docs/SETUP.md#agent-switches) for this repository’s `REVIEW_GATEWAY_HOST`, [job-specific OIDC policy](https://github.com/VanillaIceCube/infrastructure/blob/main/docs/MAINTENANCE.md#agent-workflow-checks) and separate review, publishing and triage switches. Set `GH_AW_OTEL_METRICS=false` before enabling reviews or triage. Keep `ROBOCOP_TRIAGE_KEY` in Actions only. Disabling reviews blocks same-repository PRs. Board intake continues when triage is off.
+Follow the [application settings](https://github.com/VanillaIceCube/fullstack-template/blob/main/docs/SETUP.md#agent-switches) for this repository’s `OPENAI_REVIEWERS_PROJECT_ID`, [job-specific OIDC policy](https://github.com/VanillaIceCube/infrastructure/blob/main/docs/MAINTENANCE.md#agent-workflow-checks) and review and triage switches. RoboCop reuses its Actions key for alerts. Disabling reviews blocks same-repository PRs. Board intake continues when triage is off.
 
 ### Issue intake
 
-Store `JUDEVERSE_PROJECT_TOKEN`, `CLERK_KENT_PRIVATE_KEY` and the dedicated gateway key `CLERK_KENT_TRIAGE_KEY` as Actions secrets. Set `CLERK_KENT_APP_ID` as an Actions variable. [Board setup](https://github.com/VanillaIceCube/infrastructure/blob/main/docs/SETUP.md#judeverse-project-intake) · [Clerk Kent setup](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/SETUP.md#github-issue-intake)
+Store `JUDEVERSE_PROJECT_TOKEN`, `CLERK_KENT_PRIVATE_KEY` and `CLERK_KENT_OPENAI_API_KEY` as Actions secrets. Set `CLERK_KENT_APP_ID` as an Actions variable. [Board setup](https://github.com/VanillaIceCube/infrastructure/blob/main/docs/SETUP.md#judeverse-project-intake) · [Clerk Kent setup](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/SETUP.md#github-issue-intake)
 
 ### Application credentials
 

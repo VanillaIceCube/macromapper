@@ -16,7 +16,7 @@ Public posting defaults to off. Configure the Actions variables `DJANGO_PUBLIC_F
 
 ## Automatic triage
 
-Django returns the issue URL when GitHub confirms publication. [Triage](SETUP.md#agent-switches) runs separately. The [project workflow](../.github/workflows/triage-project.yml) calls Infrastructure for board membership and forwards new issues to [Clerk Kent](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/SETUP.md#github-issue-intake) for classification and links. Only GitHub Actions needs `CLERK_KENT_TRIAGE_KEY`.
+Django returns the issue URL when GitHub confirms publication. [Triage](SETUP.md#agent-switches) runs separately. The [project workflow](../.github/workflows/triage-project.yml) calls Infrastructure for board membership and forwards new issues to [Clerk Kent](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/SETUP.md#github-issue-intake) for classification and links. Only GitHub Actions needs `CLERK_KENT_OPENAI_API_KEY`.
 
 Before upgrading an existing installation, [retire the old feedback service](https://github.com/VanillaIceCube/infrastructure/blob/main/deploy/README.md#retire-the-feedback-service). Migration 0006 removes the public receipt and job tables. Existing GitHub issues and private feedback stay intact. For a missed triage event, [run Agent Hub on the existing issue](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/SETUP.md#recovery-and-integrations).
 

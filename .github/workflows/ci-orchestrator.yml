@@ -90,7 +90,7 @@ jobs:
       dependency_vulnerability_result: ${{ needs.dependency-vulnerability.result }}
       dependency_malware_result: ${{ needs.dependency-malware.result }}
     secrets:
-      OBI_WAN_REVIEW_KEY: ${{ secrets.OBI_WAN_REVIEW_KEY }}
+      OBI_WAN_OPENAI_API_KEY: ${{ secrets.OBI_WAN_OPENAI_API_KEY }}
       OBI_WAN_CODE_NOBI_PRIVATE_KEY: ${{ secrets.OBI_WAN_CODE_NOBI_PRIVATE_KEY }}
 
   build-review:
@@ -102,7 +102,7 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     uses: VanillaIceCube/agent-hub/.github/workflows/review-build.yml@main
     secrets:
-      LINT_EASTWOOD_REVIEW_KEY: ${{ secrets.LINT_EASTWOOD_REVIEW_KEY }}
+      LINT_EASTWOOD_OPENAI_API_KEY: ${{ secrets.LINT_EASTWOOD_OPENAI_API_KEY }}
       LINT_EASTWOOD_PRIVATE_KEY: ${{ secrets.LINT_EASTWOOD_PRIVATE_KEY }}
     permissions:
       contents: read
@@ -128,7 +128,7 @@ jobs:
       github.event.pull_request.head.repo.full_name == github.repository
     uses: VanillaIceCube/agent-hub/.github/workflows/review-security.yml@main
     secrets:
-      ROBOCOP_REVIEW_KEY: ${{ secrets.ROBOCOP_REVIEW_KEY }}
+      ROBOCOP_OPENAI_API_KEY: ${{ secrets.ROBOCOP_OPENAI_API_KEY }}
       ROBOCOP_PRIVATE_KEY: ${{ secrets.ROBOCOP_PRIVATE_KEY }}
     permissions:
       contents: read
