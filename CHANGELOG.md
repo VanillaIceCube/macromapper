@@ -9,6 +9,10 @@ All notable changes to this project are documented in this file.
 - Browser Back now closes the navigation drawer, Settings, profile and notifications so you can use the previous page.
 - Pulling down slowly from a button at the top of a refreshable page now refreshes the page in mobile Chrome.
 
+### Changed
+
+- PR checks now use Infrastructure's shared Required CI policy. Agent Hub reviews and triage use scoped gateway credentials with separate controls for running agents and publishing reviews.
+
 ## 2026-12-19
 
 ### Fixed

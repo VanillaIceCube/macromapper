@@ -17,9 +17,13 @@ test("issue events and manual runs by number reach the shared project workflow",
   const job = workflow.jobs["add-issue"];
   assert.equal(job.if, "github.repository == 'VanillaIceCube/macromapper'");
   assert.equal(job.uses, "VanillaIceCube/infrastructure/.github/workflows/triage-project.yml@main");
+  assert.deepEqual(workflow.permissions, {});
+  assert.deepEqual(job.permissions, {
+    contents: "read", actions: "read", issues: "read", checks: "read", "pull-requests": "read", "id-token": "write",
+  });
   assert.deepEqual(job.secrets, {
     JUDEVERSE_PROJECT_TOKEN: "${{ secrets.JUDEVERSE_PROJECT_TOKEN }}",
     CLERK_KENT_PRIVATE_KEY: "${{ secrets.CLERK_KENT_PRIVATE_KEY }}",
-    CLERK_KENT_OPENAI_API_KEY: "${{ secrets.CLERK_KENT_OPENAI_API_KEY }}",
+    CLERK_KENT_TRIAGE_KEY: "${{ secrets.CLERK_KENT_TRIAGE_KEY }}",
   });
 });
