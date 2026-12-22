@@ -4,9 +4,9 @@
 
 ## New GitHub issues
 
-[Triage Project](../.github/workflows/triage-project.yml) asks Infrastructure to add opened or reopened issues to the JudeVerse board. For new issues, Infrastructure also calls [Clerk Kent](https://github.com/VanillaIceCube/agent-hub/blob/main/agents/clerk-kent/README.md) to fill missing fields and link related work. RoboCop maintains its own alert tickets.
+[Triage · Issues · Clerk Kent](../.github/workflows/triage-issues.yml) calls [Clerk Kent](https://github.com/VanillaIceCube/agent-hub/blob/main/agents/clerk-kent/README.md) directly. The board job adds opened and reopened issues to JudeVerse even when classification is disabled. With triage enabled, Clerk Kent fills missing fields and links related work for eligible new issues. RoboCop maintains its own alert tickets.
 
-If triage fails, [rerun Triage Project](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/SETUP.md#recovery-and-integrations) on `main` with the existing issue number. Reopening only checks board membership.
+If triage fails, [rerun issue triage](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/SETUP.md#recovery-and-integrations) on `main` with the existing issue number. Reopening only checks board membership.
 
 <a id="on-pull-requests"></a>
 
@@ -37,9 +37,7 @@ flowchart TD
     pr --> dependency_vulnerability
     pr --> dependency_malware
     pr --> secrets
-    dependency_vulnerability & dependency_malware --> code_review
-    lints & tests --> build_review
-    codeql & dependency_vulnerability & dependency_malware & secrets --> security_review
+    lints & tests & codeql & dependency_vulnerability & dependency_malware & secrets --> code_review & build_review & security_review
     lints & tests & codeql & dependency_vulnerability & dependency_malware & secrets & code_review & build_review & security_review --> result
     result --> pr_status["PR status<br/>Checks and review results"]
 ```
@@ -85,10 +83,10 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    midnight["Midnight Pacific every day"] --> codeql["CodeQL Alert"]
-    midnight --> vuln["Vulnerability Alert"]
-    midnight --> malware["Malware Alert"]
-    codeql --> scan["Full CodeQL scan and upload"]
+    midnight["Midnight Pacific every day"] --> codeql["Alert · CodeQL"]
+    midnight --> vuln["Alert · Vulnerability"]
+    midnight --> malware["Alert · Malware"]
+    codeql --> scan["Gate · CodeQL<br/>Full scan and upload"]
     codeql --> feed["Read open code-scanning alerts"]
     vuln --> deps["Read Dependabot vulnerabilities"]
     malware --> advisory["Classify malware advisories"]

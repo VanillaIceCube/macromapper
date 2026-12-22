@@ -14,7 +14,7 @@ test("the daily codeql run sends only its own feed and RoboCop credentials to tr
   assert.deepEqual(workflow.permissions, {});
   assert.equal(job.concurrency ?? workflow.concurrency, "security-alerts-codeql");
   assert.equal(job.uses, "VanillaIceCube/agent-hub/.github/workflows/triage-security.yml@main");
-  assert.deepEqual(job.permissions, { contents: "read" });
+  assert.deepEqual(job.permissions, YAML.parse(fs.readFileSync(path.join(__dirname, "../workflows/ci-orchestrator.yml"), "utf8")).jobs["code-review"].permissions);
   assert.deepEqual(job.with, { feed: "codeql", publish: true });
   assert.deepEqual(job.secrets, {
     ROBOCOP_PRIVATE_KEY: "${{ secrets.ROBOCOP_PRIVATE_KEY }}",
@@ -27,8 +27,8 @@ test("the daily codeql run sends only its own feed and RoboCop credentials to tr
 test("the baseline scan uses Infrastructure and runs independently of issue publication", () => {
   const { scan, aggregate } = workflow.jobs;
   assert.equal(aggregate.needs, undefined);
-  assert.equal(scan.uses, "VanillaIceCube/infrastructure/.github/workflows/alert-codeql.yml@main");
+  assert.equal(scan.uses, "VanillaIceCube/infrastructure/.github/workflows/gate-codeql.yml@main");
   assert.equal(scan.permissions["security-events"], "write");
-  assert.deepEqual(scan.with, { scan_only: true });
+  assert.equal(scan.with, undefined);
   assert.equal(scan.if, "github.event_name == 'schedule' || inputs.scan_only");
 });
