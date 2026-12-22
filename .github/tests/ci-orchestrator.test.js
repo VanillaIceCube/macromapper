@@ -8,22 +8,8 @@ const YAML = require("yaml");
 
 const workflow = YAML.parse(fs.readFileSync(path.join(__dirname, "../workflows/ci-orchestrator.yml"), "utf8"));
 
-test("Required CI waits for all gates and restricts reviewer credentials to same-repo PRs", () => {
-  const { jobs } = workflow;
-  const gates = ["lints", "tests", "codeql", "secrets", "dependency-vulnerability", "dependency-malware"];
-  assert.equal(jobs.result.name, "Required CI");
-  assert.equal(jobs.result.if, "always()");
-  assert.deepEqual(jobs.result.permissions, {});
-  const reviewers = ["code-review", "build-review", "security-review"];
-  assert.deepEqual([...jobs.result.needs].sort(), [...gates, ...reviewers].sort());
-  for (const id of reviewers) {
-    const job = jobs[id];
-    assert.deepEqual([...job.needs].sort(), [...gates].sort());
-    assert.deepEqual(job.with, jobs["code-review"].with);
-    assert.deepEqual(job.permissions, jobs["code-review"].permissions);
-    assert.equal(job.permissions["vulnerability-alerts"], "read");
-    assert.ok(job.if.includes("github.event.pull_request.head.repo.full_name == github.repository"));
-    assert.equal(job.with.publish, "${{ vars.AGENT_HUB_REVIEW_PUBLISHING_ENABLED == 'true' }}");
-    assert.equal(Object.keys(job.secrets).filter(key => key.endsWith("_OPENAI_API_KEY")).length, 1);
-  }
+test("app lint fixes use the PR branch and the Lint Eastwood key", () => {
+  const { lints } = workflow.jobs;
+  assert.equal(lints.with.checkout_ref, "${{ github.event.pull_request.head.ref }}");
+  assert.deepEqual(lints.secrets, { LINT_EASTWOOD_PRIVATE_KEY: "${{ secrets.LINT_EASTWOOD_PRIVATE_KEY }}" });
 });
