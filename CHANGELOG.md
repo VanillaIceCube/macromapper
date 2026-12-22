@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-22
+
+### Changed
+
+- Keep Dependabot Policy running under both CI titles while the orchestrator is renamed.
+
 ## 2026-12-20
 
 ### Fixed
