@@ -7,7 +7,7 @@ const test = require("node:test");
 const YAML = require("yaml");
 const { app } = require("../../deploy/production/app.json");
 
-const workflow = YAML.parse(fs.readFileSync(path.join(__dirname, "../workflows/ci-deploy.yml"), "utf8"));
+const workflow = YAML.parse(fs.readFileSync(path.join(__dirname, "../workflows/cd-deploy.yml"), "utf8"));
 
 test("production runs require the owner on env-prod and serialize deployments", () => {
   const job = workflow.jobs["build-and-deploy"];

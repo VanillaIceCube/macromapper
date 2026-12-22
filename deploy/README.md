@@ -177,7 +177,7 @@ MacroMapper serves `https://macromapper.judeandrewalaba.com`. Its backend trusts
 
 ### Release sequence
 
-The [deployment workflow](../.github/workflows/ci-deploy.yml) uploads the app’s Compose file, configuration and environment into a private incoming directory for each attempt. Infrastructure promotes the shared gateway separately and verifies the reviewed source, the executing workflow, and the identities of the original and retrying actors. [Gateway promotion policy](https://github.com/VanillaIceCube/infrastructure/blob/main/gateway/README.md#operations)
+The [deployment workflow](../.github/workflows/cd-deploy.yml) uploads the app’s Compose file, configuration and environment into a private incoming directory for each attempt. Infrastructure promotes the shared gateway separately and verifies the reviewed source, the executing workflow, and the identities of the original and retrying actors. [Gateway promotion policy](https://github.com/VanillaIceCube/infrastructure/blob/main/gateway/README.md#operations)
 
 ```mermaid
 flowchart TD
@@ -205,7 +205,7 @@ If recovery requires the preceding contract, restore both images and their match
 
 ### GitHub Deployment records
 
-Open MacroMapper's **Deployments → production** to find the outcome and exact Actions attempt for an owner-authorized release. The Actions run includes the frontend and backend image digests when the build produced them. After verifying a manual restore, use **Record production deployment** on `main` to record the restored release. [Deployment reporting and recovery](https://github.com/VanillaIceCube/infrastructure/blob/main/deploy/README.md#github-deployment-records)
+Open MacroMapper's **Deployments → production** to find the outcome and exact Actions attempt for an owner-authorized release. The Actions run includes the frontend and backend image digests when the build produced them. After verifying a manual restore, use **CD · Record Deployment** on `main` to record the restored release. [Deployment reporting and recovery](https://github.com/VanillaIceCube/infrastructure/blob/main/deploy/README.md#github-deployment-records)
 
 ### Host preparation and activation
 
