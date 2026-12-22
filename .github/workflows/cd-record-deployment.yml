@@ -1,7 +1,7 @@
-name: Record production deployment
+name: CD · Record Deployment
 on:
   workflow_run:
-    workflows: [Deploy]
+    workflows: [CD · Deploy]
     branches: [env-prod]
     types: [completed]
   workflow_dispatch:
@@ -29,4 +29,4 @@ jobs:
       actions: read
       contents: read
       deployments: write
-    uses: VanillaIceCube/infrastructure/.github/workflows/ci-record-deployment.yml@main
+    uses: VanillaIceCube/infrastructure/.github/workflows/cd-record-deployment.yml@main

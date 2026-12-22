@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented in this file.
 
+## 2026-12-21
+
+### Changed
+
+- All three PR reviewers now wait for the same CI checks and receive the same scan reports. AI triage and review jobs share repository read permissions.
+- Use `cd-deploy.yml` and `cd-record-deployment.yml` for releases. CI and scheduled CodeQL scans now use Infrastructure’s `gate-codeql.yml`.
+- Clerk Kent’s issue workflow adds opened and reopened issues to JudeVerse even when AI triage is off. Use `triage-issues.yml` for manual retries.
+- PR reviewers can read CI logs and artifacts through Agent Hub. CI sends lint and test results directly and leaves log collection to the shared reviewer tools.
+
 ## 2026-12-20
 
 ### Fixed

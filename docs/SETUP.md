@@ -53,7 +53,7 @@ Store `JUDEVERSE_PROJECT_TOKEN`, `CLERK_KENT_PRIVATE_KEY` and `CLERK_KENT_OPENAI
 
 ### Application credentials
 
-Use one server-side meal estimation key in **MacroMapper** for all accounts. The [deployment workflow](../.github/workflows/ci-deploy.yml) reads the Actions secret `MACROMAPPER_OPENAI_API_KEY`. Keep reviewer keys and [Clerk Kent feedback triage](FEEDBACK.md) separate. Use mocks for development. Never copy the production key to a workstation or browser.
+Use one server-side meal estimation key in **MacroMapper** for all accounts. The [deployment workflow](../.github/workflows/cd-deploy.yml) reads the Actions secret `MACROMAPPER_OPENAI_API_KEY`. Keep reviewer keys and [Clerk Kent feedback triage](FEEDBACK.md) separate. Use mocks for development. Never copy the production key to a workstation or browser.
 
 1. During an authorized rollout, verify the project, key inventory and workflow consumers before changing any secret. Production reads the configured key on the next app release.
 2. In **Django admin → Estimates → AI budgets**, confirm the shared monthly limit is **$5**. Choose **Add AI budget**, select the verified owner's account and save a separate **$5** limit before opening paid traffic. Confirm the two rows. Admin privileges alone confer no separate allowance. [Monthly accounting](../backend/README.md#monthly-ai-spending)
