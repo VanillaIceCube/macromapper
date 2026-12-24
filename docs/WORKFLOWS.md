@@ -17,7 +17,8 @@ flowchart TD
     pr["PR to any branch except env-prod<br/>Opened, updated, reopened or ready for review"]
     subgraph gates["Independent gates"]
         lints["Lints<br/>Frontend and backend lint"]
-        tests["Tests<br/>Frontend, backend, automation and images"]
+        tests["Tests<br/>Frontend, backend and automation"]
+        build["Build<br/>Frontend production and development images"]
         codeql["CodeQL<br/>Detect scope and analyze selected languages"]
         dependency_vulnerability["Vulnerability<br/>GitHub Dependency Review"]
         dependency_malware["Malware<br/>Check npm and Python dependency changes"]
@@ -25,20 +26,22 @@ flowchart TD
     end
     subgraph reviewers["AgentHub reviewers · same-repo PRs only"]
         code_review["AI Code Review<br/>Obi-Wan Code-nobi reviews the diff"]
-        build_review["AI Build Sheriff Review<br/>Lint Eastwood reviews lint and test evidence"]
+        build_review["AI Build Sheriff Review<br/>Lint Eastwood reviews lint, test and build evidence"]
         security_review["AI Security Review<br/>RoboCop reviews scanner evidence"]
+        bookkeeping_review["AI Bookkeeping Review<br/>Clerk Kent reviews issues, PR details and docs"]
     end
     subgraph outcome["CI result"]
         result["Required CI<br/>Require all gates and applicable reviews"]
     end
     pr --> lints
     pr --> tests
+    pr --> build
     pr --> codeql
     pr --> dependency_vulnerability
     pr --> dependency_malware
     pr --> secrets
-    lints & tests & codeql & dependency_vulnerability & dependency_malware & secrets --> code_review & build_review & security_review
-    lints & tests & codeql & dependency_vulnerability & dependency_malware & secrets & code_review & build_review & security_review --> result
+    lints & tests & build & codeql & dependency_vulnerability & dependency_malware & secrets --> code_review & build_review & security_review & bookkeeping_review
+    lints & tests & build & codeql & dependency_vulnerability & dependency_malware & secrets & code_review & build_review & security_review & bookkeeping_review --> result
     result --> pr_status["PR status<br/>Checks and review results"]
 ```
 
