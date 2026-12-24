@@ -8,6 +8,10 @@ All notable changes to this project are documented in this file.
 
 - Pull requests now show independent build results and a Clerk Kent review of linked issues, PR details, documentation and changelogs.
 
+### Changed
+
+- Operators can track OpenAI usage separately for PR reviews, issue triage and security triage. Configure `CLERK_KENT_REVIEW_OPENAI_API_KEY` for reviews and `ROBOCOP_TRIAGE_OPENAI_API_KEY` for alerts.
+
 ## 2026-12-22
 
 ### Fixed

@@ -14,6 +14,8 @@ test("app builds and bookkeeping participate in Required CI", () => {
   assert.ok(result.needs.includes("build"));
   assert.ok(result.needs.includes("bookkeeping-review"));
   assert.equal(clerk.with.build_result, "${{ needs.build.result }}");
+  assert.equal(clerk.secrets.CLERK_KENT_OPENAI_API_KEY, "${{ secrets.CLERK_KENT_REVIEW_OPENAI_API_KEY }}");
+  assert.equal(workflow.jobs["security-review"].secrets.ROBOCOP_OPENAI_API_KEY, "${{ secrets.ROBOCOP_OPENAI_API_KEY }}");
 });
 
 test("app lint fixes use the PR branch and the Lint Eastwood key", () => {
