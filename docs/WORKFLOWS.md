@@ -94,3 +94,7 @@ flowchart TD
 ```
 
 For manual dispatch, see [which alert runs scan or update tickets](https://github.com/VanillaIceCube/infrastructure/blob/main/docs/WORKFLOWS.md#manual-alert-runs).
+
+## Checking review delivery
+
+When checking a pull request, compare the commit shown on each review with the latest PR head. A review of an earlier commit does not verify a later change.
