@@ -41,11 +41,11 @@ MacroMapper uses the FullStackTemplate application baseline for Actions permissi
 
 ### Reviewer credentials
 
-Set `OPENAI_REVIEWERS_PROJECT_ID` to the existing **MacroMapper** OpenAI project ID. Keep the three reviewers’ private keys and individual OpenAI keys in both this repo’s Actions and Dependabot secret stores. RoboCop also handles security alerts. [Reviewer identities](https://github.com/VanillaIceCube/fullstack-template/blob/main/docs/SETUP.md#reviewer-identities)
+Set `OPENAI_REVIEWERS_PROJECT_ID` to the existing **MacroMapper** OpenAI project ID. Keep the four reviewers’ private keys and individual OpenAI keys in both this repo’s Actions and Dependabot secret stores. RoboCop also handles security alerts. [Reviewer identities](https://github.com/VanillaIceCube/fullstack-template/blob/main/docs/SETUP.md#reviewer-identities)
 
 ### Agent switches
 
-Set `AGENT_HUB_PR_REVIEW_ENABLED=true` to run and publish all three PR reviews and `AGENT_HUB_SECURITY_TRIAGE_ENABLED=true` to maintain alert tickets. Enable Clerk Kent with `AGENT_HUB_ISSUE_TRIAGE_ENABLED=true` after configuring access and retiring any Django feedback worker. Each task defaults to `gpt-6-luna` with `medium` reasoning. [Configure model and effort independently](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/SETUP.md#agent-switches).
+Set `AGENT_HUB_PR_REVIEW_ENABLED=true` to run and publish all four PR reviews and `AGENT_HUB_SECURITY_TRIAGE_ENABLED=true` to maintain alert tickets. Enable Clerk Kent with `AGENT_HUB_ISSUE_TRIAGE_ENABLED=true` after configuring access and retiring any Django feedback worker. Each task defaults to `gpt-6-luna` with `medium` reasoning. [Configure model and effort independently](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/SETUP.md#agent-switches).
 
 ### Issue intake
 
@@ -63,4 +63,4 @@ Use one server-side meal estimation key in **MacroMapper** for all accounts. The
 
 Protect `main` with reviewed pull requests and resolved review threads. Require the common, application, and reviewer check profiles from GitHub Actions and preserve the existing PR-only bypass. Compare the exact contexts and reviewer results on fresh human and Dependabot heads before changing the ruleset. [Required check profiles](https://github.com/VanillaIceCube/infrastructure/blob/main/.github/config/required-checks.json) · [Application ruleset and activation sequence](https://github.com/VanillaIceCube/fullstack-template/blob/main/docs/SETUP.md#main-branch-required-checks)
 
-After changing reviewer settings, verify a same-repository PR and a Dependabot PR independently. Confirm that the three native verdicts and required checks belong to the current head. After changing a meal-estimation key, test a non-catalog estimate in the affected environment. [Pipeline triggers](WORKFLOWS.md)
+After changing reviewer settings, verify a same-repository PR and a Dependabot PR independently. Confirm that the four native verdicts and required checks belong to the current head. After changing a meal-estimation key, test a non-catalog estimate in the affected environment. [Pipeline triggers](WORKFLOWS.md)
