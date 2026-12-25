@@ -47,7 +47,9 @@ Store the separate [triage keys](https://github.com/VanillaIceCube/agent-hub/blo
 
 ### Agent switches
 
-Set `AGENT_HUB_PR_REVIEW_ENABLED=true` to run and publish all four PR reviews. Configure Clerk Kent and RoboCop and retire any previous Django feedback worker before setting `AGENT_HUB_TRIAGE_ENABLED=true`. This enables both issue classification and security alert ticket updates. [Review and triage settings](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/SETUP.md#agent-switches) default to `gpt-6-luna` with `medium` reasoning.
+Set `AGENT_HUB_PR_REVIEW_ENABLED=true` to run and publish all four PR reviews.
+
+Configure Clerk Kent and RoboCop and retire any previous Django feedback worker before setting `AGENT_HUB_TRIAGE_ENABLED=true`. Issue classification and security alert triage share `AGENT_HUB_TRIAGE_MODEL` (default `gpt-6-luna`) and `AGENT_HUB_TRIAGE_REASONING_EFFORT` (default `medium`). [Review and triage settings](https://github.com/VanillaIceCube/agent-hub/blob/main/docs/SETUP.md#agent-switches)
 
 ### Issue intake
 
